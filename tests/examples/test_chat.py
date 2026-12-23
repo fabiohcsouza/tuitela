@@ -27,12 +27,6 @@ from tuitela.testing import Tester
 from tuitela.widget import Copies
 
 
-@pytest.fixture(autouse=True)
-def no_disk_writes(tmp_path, monkeypatch):
-    """No writing to the real ~/.local/state during the tests."""
-    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
-
-
 def make_tester(**kw):
     # the header and the side panel show the folder and the branch: fixed, so the screen does not depend on where
     # the tests run (a long folder name pushes text out of the header)

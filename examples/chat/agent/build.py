@@ -1,12 +1,14 @@
 """The agent: a model of one of your providers + Pydantic AI Harness capabilities.
 
-- LocalWorkspace + FileSystem: read, search and edit files only inside the current folder
-- Shell: run commands (rm and the like are blocked by the Shell itself)
+- ProjectWorkspace + FileSystem: read, search and edit files only inside the current folder
+- Shell: run commands (rm and the like are blocked by the Shell itself); one that needs a secret has its own tool
 - Permissions: asks before writes/commands according to the mode; "don't ask again" lasts for the conversation
 - AskUser: the model can ask multiple-choice questions
 - CurrentTime and web search (DuckDuckGo), which asks for permission through an 'ask' rule
 - SubAgents: hands work to the team in team.py, also in the background, with the same permissions
-- RepoContext: follows the project's AGENTS.md or CLAUDE.md; Memory: notes kept between conversations (project.py)
+- RepoContext: follows the project's AGENTS.md or CLAUDE.md; Memory: notes kept between conversations (notes.py)
+- guardrails.py: what holds in every mode, such as keys that never reach the model
+- servers.py: the tools of your MCP servers, for the assistant alone
 - Planning: a list of steps, shown in the side panel
 - Trace: what the agents do, for the debug pane (trace.py)
 - Peers: finds the other open conversations and writes to them (mail.py)
@@ -14,13 +16,14 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import MutableSet
 from functools import partial
 from pathlib import Path
 from typing import Any
 
 from pydantic_ai import Agent, Tool
-from pydantic_ai.capabilities import HandleDeferredToolCalls, LocalWorkspace
+from pydantic_ai.capabilities import HandleDeferredToolCalls
 from pydantic_ai.common_tools.duckduckgo import duckduckgo_search_tool
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.models.openrouter import OpenRouterModel
@@ -33,21 +36,25 @@ from pydantic_ai_harness import AskUser, CurrentTime, FileSystem, Permissions, P
 from pydantic_ai_harness.peers import Peers
 from pydantic_ai_harness.permissions import PermissionRule, ask_permissions
 
-from .bridge import Bridge, Traced
+from .bridge import FOR_EVERY_PROJECT, Bridge, Traced
 from .config import INSTRUCTIONS, SEARCH_RESULTS
 from .env import env_text, in_effect, variables
+from .guardrails import final_rules, guardrails
 from .hooks import load_hooks
 from .mail import Office
-from .project import MEMORY_WRITES, OWN, memory, own_inside, own_instructions
+from .notes import GENERAL_WRITES, MEMORY_WRITES, memories
+from .project import OWN, own_inside, own_instructions
 from .providers import NO_KEY_NEEDED, Provider, provider_of, split_model
-from .shell import shell
+from .servers import server_tools
+from .shell import secret_tools, shell
 from .team import team
 from .trace import Trace
 from .vault import AUTH_FILE
+from .workspace import ProjectWorkspace
 
 SEARCH_TOOL = "duckduckgo_search"
 # what the file tools never open, even when the project is the home folder: the keys, with what a crash left of a save,
-# your hooks and instructions, which only you write, and the logs of the commands, which the harness does not mask
+# your hooks and instructions, which only you write, and the logs of the commands, which nobody masks
 CLOSED = (f"**/{AUTH_FILE}*", f"**/{OWN}/**", "**/.pydantic-ai-harness/**")
 
 
@@ -88,9 +95,9 @@ def search_tool() -> Tool:
     goes back to the model as text, so it can try other words or answer without it."""
     inner = duckduckgo_search_tool(max_results=SEARCH_RESULTS)
 
-    async def duckduckgo_search(query: str) -> Any:
-        try:
-            return await inner.function(query)
+    async def duckduckgo_search(query: str) -> str:
+        try:  # as text: the guardrails look for keys in it
+            return json.dumps(await inner.function(query), ensure_ascii=False)
         except Exception as e:  # noqa: BLE001 - any failure building the agent is shown to the user
             return f"search failed ({type(e).__name__}: {e}). Try different words, or answer without searching."
 
@@ -102,12 +109,13 @@ def guards(who: str = "", *, bridge: Bridge, mode: str, remembered: MutableSet) 
 
     def deferred(ctx, requests):
         """Tool calls that need approval: the user answers in a dialog."""
-        return ask_permissions(requests, partial(bridge.approve, who=who))
+        return ask_permissions(requests, partial(bridge.approve, mode=mode, who=who))
 
-    rules = [PermissionRule("ask", tools=[SEARCH_TOOL], reason="web search")]
+    rules = [PermissionRule("ask", tools=[SEARCH_TOOL], reason="web search"),
+             PermissionRule("ask", tools=GENERAL_WRITES, reason=FOR_EVERY_PROJECT), *final_rules()]
     if mode == "read-only":  # a note is read by every later conversation of the project
         rules.append(PermissionRule("ask", tools=MEMORY_WRITES, reason="notes for later conversations"))
-    return [Permissions(mode, remembered=remembered, rules=rules),
+    return [Permissions(mode=mode, remembered=remembered, rules=rules),
             HandleDeferredToolCalls(handler=deferred, id="permissions")]
 
 
@@ -116,8 +124,8 @@ def hook_said(bridge: Bridge, text: str) -> None:
 
 
 def watch(bridge: Bridge, root: Path, hooks: list, who: str) -> list:
-    """What goes on a sub-agent as on the assistant: the record of what it does, and your hooks."""
-    return [*hooks, Trace(bridge, root, who)]
+    """What goes on a sub-agent as on the assistant: the record of what it does, your hooks and the guardrails."""
+    return [*hooks, *guardrails(), Trace(bridge, root, who)]
 
 
 def told(mine: list[str], about_env: str, commands: bool) -> list[str]:
@@ -136,20 +144,22 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
     return Agent(
         model,
         instructions=[text for text in (INSTRUCTIONS, *mine, about_env) if text],
-        tools=[search_tool()],
+        tools=[search_tool(), *secret_tools(known, bridge)],
+        toolsets=server_tools(root, known, bridge, mode=mode, remembered=remembered),
         capabilities=[
-            LocalWorkspace(root),
+            ProjectWorkspace(root),
             FileSystem(denied_patterns=denied),
             shell(known),
             CurrentTime(),
             AskUser(answerer=bridge.answer),
             *ask_first(),
             *hooks,
+            *guardrails(),
             HandleDeferredToolCalls(handler=bridge.approve_other, id="other_approvals"),
             team(ask_first, partial(watch, bridge, root, hooks), partial(told, mine, about_env), partial(shell, known),
-                 denied),
+                 partial(secret_tools, known, bridge), denied),
             RepoContext(),
-            memory(root),
+            *memories(root),
             Planning(store=bridge.plan),
             Trace(bridge, root),
             Peers(Office(bridge, number, root), inbox=inbox),

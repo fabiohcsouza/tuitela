@@ -10,16 +10,25 @@ change in any minor version.
   protocol) in a form that asks for its key and keeps it, readable only by your user. `/model` lists the models of all
   of them, and the next chat starts with the one picked last.
 - Chat: `/env` keeps tokens and settings for the commands of the agent, each with a description that tells it when to
-  use them. The agent reads the name and the description; a hidden value is masked in what a command prints.
+  use them. A secret goes only to a command that names it, after you allow it, in every permission mode, and is masked in
+  what that command prints. With bubblewrap (Linux), commands do not see the folder with your keys.
+- Chat: rules that hold in every permission mode. Keys in files, pages, output and messages are masked before the model
+  reads them, `git push`, `sudo` and the like always ask, and an agent that repeats itself is told so.
+- Chat: `/mcp` adds MCP servers, each one off until you turn it on for a project.
 - Chat: `/hooks` opens a Python file of Pydantic AI hooks, which run around the tools of the agents and can refuse a
   call. `/instructions` opens your own instructions. Both are for every project or for one, and stay out of the
-  repository. `/memory` can edit a note.
+  repository.
+- Chat: `/memory` has a second notebook, read in every project, and can write, edit, archive and bring back a note. The
+  assistant asks before it writes a note for every project, in every permission mode.
 
 ### Changed
 - Chat: the panels, the messages and the field line up, the side panel leaves out the sections with nothing to show,
   and the welcome card goes away with the first message. Without the header, the permission mode shows on the field.
 
 ### Fixed
+- Chat: the permission dialog shows the whole command: a long line was cut without a sign.
+- A child with `grow` keeps its `min_height` (`min_width` in a row) when there is little room.
+- The buttons of `fx.choose` go to another line when the terminal is too narrow for them.
 - A `Form` taller than the `Viewport` around it scrolls to the field with the focus.
 
 ## [0.3.12] - 2026-12-23

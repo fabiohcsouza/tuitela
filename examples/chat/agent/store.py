@@ -6,10 +6,12 @@ Lives in $XDG_STATE_HOME/tuitela-chat (default ~/.local/state/tuitela-chat). Eve
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import time
 from dataclasses import dataclass, field
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -21,10 +23,40 @@ MAX_SESSIONS_LISTED = 50
 TITLE_CHARS = 60
 CHARS_PER_TOKEN = 4  # rough size of a token, to estimate the context of old sessions
 
+HASH_CHARS = 12  # of the path: two folders with one name keep apart
+
+
+def named_state_dir() -> Path:
+    """The state folder by the name it was given, with its links."""
+    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state").absolute() / "tuitela-chat"
+
 
 def state_dir() -> Path:
-    base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
-    return base / "tuitela-chat"
+    return _real(named_state_dir())
+
+
+@cache
+def _real(folder: Path) -> Path:
+    """Where the links lead, looked up once: a command of the agent could put another folder in the place of a link."""
+    return folder.resolve()
+
+
+def loose_link(path: Path) -> Path | None:
+    """A link on the way to `path` that a command could replace, for the next start to follow the new one."""
+    here = Path(path.anchor)
+    parts = path.parts[1:]
+    for i, part in enumerate(parts):
+        step = here / part
+        if step.is_symlink():
+            on = Path(os.path.normpath(here / step.readlink()))  # `here` has no links, so `..` is the real parent
+            return step if os.access(here, os.W_OK) else loose_link(on.joinpath(*parts[i + 1:]))
+        here = step
+    return None
+
+
+def project_key(root: Path) -> str:
+    """The name of the folder of a project in the chat's own."""
+    return f"{root.name or 'root'}-{hashlib.sha256(str(root).encode()).hexdigest()[:HASH_CHARS]}"
 
 
 def new_session_id() -> str:

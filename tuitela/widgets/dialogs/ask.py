@@ -18,7 +18,7 @@ from ...core.keys import Key
 from ...core.state import Field, Model
 from ...core.update import Update
 from ...layout.overlay import Modal
-from ...layout.stack import Spacer
+from ...layout.stack import Spacer, Wrap
 from ...render.node import Row, Text
 from ..frame.footer import Help
 from ..input.button import Button
@@ -109,7 +109,7 @@ def _choice_view(c: Choice) -> Modal:
         Text(c.question),
         *c.body,
         Text(""),
-        Row(*buttons, gap=2),
+        Wrap(*buttons, gap=2),
         Text(""),
         Help([("←/→", "choose"), ("enter", "confirm"), ("1-9", "shortcut"), ("esc", "cancel")], wrap=False),
         title=c.title,

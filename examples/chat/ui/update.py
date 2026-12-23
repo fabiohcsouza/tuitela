@@ -7,10 +7,11 @@ from pathlib import Path
 from explorer.update import DISK_LOOK
 from explorer.update import update as explorer_update
 
-from tuitela import Change, Click, Key, Scroll, SetLook, Update, set_at
+from tuitela import Change, Click, Key, Scroll, SetLook, Update, fx, set_at
 
 from ..agent.background import CommandSeen
 from ..agent.bridge import Ask, Changed, Traced
+from ..agent.guardrails import masked
 from ..agent.mail import Mailed, MailWaiting, WhoIsOpen, look_at_mail
 from ..agent.models import ModelsFailed, ModelsLoaded
 from ..agent.project import look
@@ -69,6 +70,7 @@ from .tool_text import short_result
 from .turns import begin
 
 MAX_PROMPTS = 500
+KEY_HIDDEN = "Your message had a key: the agent got it masked. /env keeps one for its commands."
 COMMAND_POLL = 2.0  # seconds between two looks at the background commands
 SAVED_FIELDS = ("role", "text", "detail", "open", "received")  # what a resumed message brings back
 
@@ -94,13 +96,15 @@ def send_prompt(m: Chat):
         return m
     if not m.ready:
         return need_model(m)  # the message stays in the field
+    typed, prompt = prompt, masked(prompt)  # the screen, the saved conversation and the model never get a key
     full, read = attach_files(m.root, prompt)
     m, answer = begin(m, full)
     m = m.add(Entry("user", prompt)).set(draft=m.draft.clear(), scroll=0, menu=0, hist_pos=-1, woken=0,
                                          prompts=(m.prompts + (prompt,))[-MAX_PROMPTS:])
     for name, lines in read:
         m = m.add(Entry("read", name, counted(lines, "line")))
-    return m, [answer, save_prompt(prompt), autosave(m)]
+    said = [fx.toast(KEY_HIDDEN, "warning")] if typed != prompt else []
+    return m, [answer, save_prompt(prompt), autosave(m), *said]
 
 
 # ---------------------------------------------------------------- stream

@@ -9,14 +9,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic_ai import Agent
-from pydantic_ai.capabilities import LocalWorkspace
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from .env import Variable, in_effect, variables
 from .shell import STOP, is_over, shell
-
-UNMASKED = "its output is hidden: the variables could not be read, and it could show one (/env says why)"
+from .workspace import ProjectWorkspace
 
 
 @dataclass(frozen=True)
@@ -29,7 +26,7 @@ class CommandSeen:
     stopped: bool = False  # it ended because it was asked to
 
 
-async def _call(root: Path, tool: str, command_id: str, known: tuple[Variable, ...]) -> str:
+async def _call(root: Path, tool: str, command_id: str) -> str:
     """Call one tool of the harness Shell without a model: a scripted one asks for it and ends."""
 
     def script(messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
@@ -37,7 +34,7 @@ async def _call(root: Path, tool: str, command_id: str, known: tuple[Variable, .
         part = TextPart(results[-1]) if results else ToolCallPart(tool, {"command_id": command_id})
         return ModelResponse(parts=[part])
 
-    agent = Agent(FunctionModel(script), capabilities=[LocalWorkspace(root), shell(known, tools=(tool,))])
+    agent = Agent(FunctionModel(script), capabilities=[ProjectWorkspace(root), shell((), tools=(tool,))])
     return (await agent.run("go")).output
 
 
@@ -46,14 +43,10 @@ def command_tool(root: Path, tool: str, command_id: str):
 
     async def run() -> CommandSeen:
         try:
-            known = in_effect(variables(root))  # it masks the hidden ones in what the command printed
-        except (OSError, ValueError):  # a command must stop all the same
-            known = None
-        try:
-            text = await _call(root, tool, command_id, known or ())
+            text = await _call(root, tool, command_id)
         except Exception as e:  # noqa: BLE001 - shown as its output; it may still run, so it stays in the list
             return CommandSeen(command_id, f"{type(e).__name__}: {e}", True)
-        return CommandSeen(command_id, UNMASKED if known is None else text, not is_over(text), tool == STOP)
+        return CommandSeen(command_id, text, not is_over(text), tool == STOP)
 
     return run
 

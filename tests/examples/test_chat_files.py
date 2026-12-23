@@ -24,11 +24,6 @@ from tuitela.testing import Tester
 WIDE, NARROW = (150, 36), (80, 24)
 
 
-@pytest.fixture(autouse=True)
-def no_disk_writes(tmp_path, monkeypatch):
-    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
-
-
 @pytest.fixture
 def root(tmp_path) -> Path:
     base = tmp_path / "api"

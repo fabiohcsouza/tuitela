@@ -4,24 +4,44 @@ from __future__ import annotations
 
 from functools import partial
 
-from tuitela import Box, Code, Text, fx
+from tuitela import Box, Text, Viewport, fx
+from tuitela.widget import Buffer, Rect
 
 from ..agent.bridge import Ask
 from .question import question
 from .state import Chat
 
+MIN_ROWS, MAX_ROWS = 3, 10  # of what is asked about
+MORE = "more below: wheel, ← then pgdn"  # fits in 40 columns
+
+
+class Whole(Viewport):
+    """What is asked about, wrapped and never cut: what is not on the screen is what a hostile command would hide. When
+    it does not fit, the last row says so. It takes the room the buttons leave, and in a very
+    short terminal it comes before them."""
+
+    __slots__ = ()
+
+    def __init__(self, text: str, reason: str) -> None:
+        why = (f"{reason}\n", "$muted") if reason else ""  # first: a long command cannot push it out
+        super().__init__(Box(Text(why, text), style="on $bg", padding=(0, 1)), focusable=True, grow=1,
+                         min_height=MIN_ROWS, max_height=MAX_ROWS)
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        if self.child.measure(rect.w - 1)[1] > rect.h:  # 1: the scroll bar
+            rect = Rect(rect.x, rect.y, rect.w, max(0, rect.h - 1))
+            Text(MORE, style="$warning", wrap=False).render(buf, Rect(rect.x, rect.y + rect.h, rect.w, 1))
+        super()._render(buf, rect)
+
 
 def request_dialog(aid: int, msg: Ask):
     """The dialog of request `aid`: the agent waits on its future until `answer` is called."""
-    subject = Code(msg.subject, msg.language, line_numbers=False) if msg.language else Text(msg.subject)
-    body = [Text(""), Box(subject, style="on $bg", padding=(0, 1))]
-    if msg.reason:
-        body.append(Text(msg.reason, style="$muted"))
     reply = partial(answer, aid=aid)
     if msg.kind == "question":
         return question(msg.subject, msg.options, title=msg.title, about=msg.about, many=msg.many, on_close=reply)
     who = msg.who or "The assistant"  # a sub-agent asks by its name
-    return fx.choose(f"{who} wants to:", msg.options, title=msg.title, on_pick=reply, on_cancel=reply, body=body)
+    return fx.choose(f"{who} wants to:", msg.options, title=msg.title, on_pick=reply, on_cancel=reply,
+                     body=[Whole(msg.subject, msg.reason)])
 
 
 def answer(m: Chat, value: str | tuple[str, ...] | None = None, *, aid: int) -> Chat:

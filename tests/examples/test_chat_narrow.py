@@ -17,11 +17,6 @@ from tuitela import App, AppKeys
 from tuitela.testing import Tester
 
 
-@pytest.fixture(autouse=True)
-def no_disk_writes(tmp_path, monkeypatch):
-    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
-
-
 def chat_at(size: tuple[int, int]) -> Tester:
     chat = Chat(root=Path("/work/project"), branch="main")
     return Tester(App(chat, update, view, keys=AppKeys(quit=("ctrl+c",)), confirm_quit=commands.exit_question), size)

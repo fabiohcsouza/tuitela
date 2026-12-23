@@ -1136,15 +1136,44 @@ first. `f7` is focus mode: only the conversation, the files when they are open, 
 The panel on the right (`ctrl+b`) shows how full the context is, the plan the assistant wrote, its tasks, the files it
 changed and read, the tools it used, the instructions it follows and what it remembers. A changed file opens its diff,
 and a conversation stays Ready for review until you have looked at them all. The instructions are the project's
-`AGENTS.md` or `CLAUDE.md`. The memory is a folder of notes per project, kept in `~/.local/state/tuitela-chat`, outside
-the repository; in `read-only` a new note asks first. On a narrow terminal, which has no panel, `/plan`, `/tasks`,
-`/changes` and `/memory` open the same things.
+`AGENTS.md` or `CLAUDE.md`. On a narrow terminal, which has no panel, `/plan`, `/tasks`, `/changes` and `/memory` open
+the same things.
+
+`/memory` has two notebooks: one of the project, and one read in every project. You and the assistant write in both; you
+can also edit, archive, bring back and delete a note. An archived one leaves what the assistant reads. In `read-only`
+the assistant asks before it writes a note, and for the notebook of every project it asks in every mode. The notes are
+in `~/.local/state/tuitela-chat`, outside the repository.
 
 `/env` keeps the tokens and settings the commands of the agent need, for every project or for one, each with a line that
-says when to use it. The agent reads the name and that line, and its commands get the value. A hidden value is masked in
-what a command prints and never shows again. A command can still send it away or write it to a file, so in `auto` and
-`full`, where commands run without asking, add only what you would trust the agent with. What a
-background command prints is also in its log, unmasked, in `.pydantic-ai-harness` inside the project, which git ignores.
+says when to use it. The agent reads the name and that line, never the value of a secret. A secret goes only to a
+command that asks for it by name, and the chat asks you each time, whatever the permission mode: the dialog shows the
+command and the secrets it would read. Its value is masked in what the command prints. A command you allow can still
+send it away, so read it first. The other commands, and those left running, have no secret. On Linux with
+[bubblewrap](https://github.com/containers/bubblewrap) installed, commands do not see the folder where the chat keeps
+your keys, nor the sockets of your session and of tmux. A service that starts programs for you, such as Docker, or a
+file that runs later, such as `.bashrc`, is still a way around. Without it, a command can read that folder as any
+program of yours can.
+
+Some rules hold in every permission mode, `full` included:
+
+- A key found in a file the agent opens, in a page or in what a command printed is masked before the model reads it, by
+  its known shape (OpenAI, GitHub, AWS, a private key and others). `AGENTS.md` and the notes go as they are. One you
+  paste in a message is masked too, and `/env` is offered.
+- The agent cannot write a masked key over the real one.
+- `git push`, `git reset --hard`, `git clean`, `sudo` and publishing (a package, a container image) ask every time, and
+  so does what looks like them, such as `git stash push`. `rm`, `dd`, `shutdown` and the like do not run at all.
+- The file tools stay inside the project, and never open the keys, your hooks or your instructions.
+- An agent that repeats the same step is told to try something else.
+- The question shows the whole command: a long one wraps and scrolls.
+
+They read the text of a command, so a script the agent writes can get around them. For work you do not trust, run the
+chat in a container.
+
+`/mcp` gives the assistant more tools, from [MCP](https://modelcontextprotocol.io) servers: a command that runs on your
+computer (`uvx mcp-server-git --repository {project}`, where `{project}` is its folder) or an address. Each server is
+off until you turn it on for a project, and a repository cannot bring one. It gets only the variables of `/env` you name
+in its form, without asking again: a command as its environment, an address as its token. The chat asks before each new
+tool, except in `full`, and masks keys in the answers. Sub-agents do not have these tools.
 
 `/instructions` opens your own instructions in the editor, and `/hooks` a Python file with the
 [hooks](https://pydantic.dev/docs/ai/core-concepts/hooks/) of Pydantic AI, both for every project or for one. A hook runs before or after a
@@ -1154,7 +1183,7 @@ tool of the assistant and its sub-agents, and can refuse it:
 from pydantic_ai import ModelRetry
 
 
-@hooks.on.before_tool_execute(tools=["run_command", "start_command"])
+@hooks.on.before_tool_execute(tools=["run_command", "start_command", "run_with_secrets"])
 async def no_push(ctx, *, call, tool_def, args):
     if "git push" in args["command"]:
         raise ModelRetry("I push the commits myself")
@@ -1162,7 +1191,8 @@ async def no_push(ctx, *, call, tool_def, args):
 ```
 
 These files stay in the chat's own folder, so a repository cannot bring hooks, and the agent's file tools do not open
-them. What a hook prints shows in the debug pane. A file with an error stops the turn until you fix it.
+them. They cannot be links, as in a folder of dotfiles: a command could change what is behind one. What a hook prints
+shows in the debug pane. A file with an error stops the turn until you fix it.
 
 `f8` opens the debug pane: each request to the model, answer and tool of the assistant and its sub-agents, with how long
 it took; a click on a step shows its full text, up to 8,000 characters.

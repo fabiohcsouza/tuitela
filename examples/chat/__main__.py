@@ -20,6 +20,7 @@ from chat.agent.models import fetch_models
 from chat.agent.project import look
 from chat.agent.providers import load_providers
 from chat.agent.store import load_model, load_prefs, load_prompts, new_session_id
+from chat.agent.workspace import state_problem
 from chat.ui import closing
 from chat.ui.commands import exit_question
 from chat.ui.state import Chat, Entry, Prefs
@@ -30,6 +31,8 @@ from tuitela import App, AppKeys
 
 def main() -> None:
     logging.getLogger().addHandler(logging.NullHandler())  # else Python prints over the screen; f8 has the errors
+    if problem := state_problem():
+        sys.exit(problem)
     known = Prefs.__dataclass_fields__
     prefs = Prefs(**{k: v for k, v in load_prefs().items() if k in known})
     providers, error = load_providers()

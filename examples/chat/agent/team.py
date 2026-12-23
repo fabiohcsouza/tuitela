@@ -10,7 +10,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from pydantic_ai import Agent, RunContext
+from pydantic_ai import Agent, RunContext, Tool
 from pydantic_ai.messages import FunctionToolCallEvent
 from pydantic_ai_harness import FileSystem, RepoContext, Shell, SubAgent, SubAgents
 from pydantic_ai_harness.sub_agents import (
@@ -57,12 +57,14 @@ def tools(who: Member, guards: Callable[[str], list], denied: Sequence[str], she
 
 
 def team(guards: Callable[[str], list], watch: Callable[[str], list], told: Callable[[bool], list[str]],
-         shell: Callable[..., Shell], denied: Sequence[str]) -> SubAgents:
+         shell: Callable[..., Shell], secrets: Callable[[str], list[Tool]], denied: Sequence[str]) -> SubAgents:
     """`guards(name)`: the capabilities that ask the person before the sub-agent `name` writes or runs something.
     `watch(name)`: those that see all it does. `told(commands)`: more instructions, for one that runs commands or not.
-    `shell` makes its shell. `denied`: patterns of files no sub-agent opens."""
+    `shell` makes its shell, `secrets(name)` its tool to give secrets to a command. `denied`:
+    patterns of files no sub-agent opens."""
     agents = [SubAgent(Agent(name=who.name, description=who.about,
                              instructions=[who.instructions, *told(who.writes)],
+                             tools=secrets(who.name) if who.writes else [],
                              capabilities=[RepoContext(), *tools(who, guards, denied, shell), *watch(who.name)]),
                        timeout_seconds=TIMEOUT) for who in MEMBERS]
     return SubAgents(agents=agents, contain_errors=True,

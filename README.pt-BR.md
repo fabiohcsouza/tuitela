@@ -1147,16 +1147,45 @@ arquivo aberto acompanha o que o agente grava; um com mudanças não salvas fica
 O painel da direita (`ctrl+b`) mostra quanto do contexto está em uso, o plano que o assistente escreveu, as tarefas, os
 arquivos que ele mudou e leu, as ferramentas que usou, as instruções que segue e o que ele lembra. Um arquivo mudado
 abre o diff, e a conversa fica em Ready for review até você olhar todos. As instruções são o `AGENTS.md` ou o
-`CLAUDE.md` do projeto. A memória é uma pasta de notas por projeto, guardada em `~/.local/state/tuitela-chat`, fora do
-repositório; em `read-only` uma nota nova pergunta antes. Numa tela estreita, sem o painel, `/plan`, `/tasks`,
-`/changes` e `/memory` abrem as mesmas coisas.
+`CLAUDE.md` do projeto. Numa tela estreita, sem o painel, `/plan`, `/tasks`, `/changes` e `/memory` abrem as mesmas
+coisas.
+
+`/memory` tem dois cadernos: um do projeto e um lido em todos os projetos. Você e o assistente escrevem nos dois; você
+também pode editar, arquivar, trazer de volta e apagar uma nota. Uma arquivada sai do que o assistente lê. Em
+`read-only` o assistente pergunta antes de escrever uma nota, e no caderno de todos os projetos ele pergunta em qualquer
+modo. As notas ficam em `~/.local/state/tuitela-chat`, fora do repositório.
 
 `/env` guarda os tokens e as configurações de que os comandos do agente precisam, para todos os projetos ou para um, cada
-um com uma linha que diz quando usar. O agente lê o nome e essa linha, e os comandos dele recebem o valor. Um valor
-oculto é mascarado no que o comando imprime e não aparece mais. Um comando ainda pode enviá-lo para fora ou gravá-lo num
-arquivo. Por isso, em `auto` e `full`, onde os comandos rodam sem perguntar, adicione só o que você confiaria ao agente. O que um
-comando em segundo plano imprime também fica no log dele, sem máscara, em `.pydantic-ai-harness` dentro do projeto, que
-o git ignora.
+um com uma linha que diz quando usar. O agente lê o nome e essa linha, nunca o valor de um segredo. Um segredo só vai
+para um comando que o pede pelo nome, e o chat pergunta a você todas as vezes, em qualquer modo de permissão: o diálogo
+mostra o comando e os segredos que ele leria. O valor é mascarado no que o comando imprime. Um comando que você permitiu
+ainda pode enviá-lo para fora, então leia antes. Os outros comandos, e os que ficam rodando, não têm segredo nenhum. No
+Linux com o [bubblewrap](https://github.com/containers/bubblewrap) instalado, os comandos não veem a pasta onde o chat
+guarda as suas chaves, nem os sockets da sua sessão e do tmux. Um serviço que inicia programas para você, como o Docker,
+ou um arquivo que roda depois, como o `.bashrc`, ainda é um caminho. Sem ele, um comando lê essa pasta como qualquer
+programa seu.
+
+Algumas regras valem em todos os modos de permissão, inclusive `full`:
+
+- Uma chave encontrada num arquivo que o agente abre, numa página ou no que um comando imprimiu é mascarada antes de o
+  modelo ler, pelo formato conhecido (OpenAI, GitHub, AWS, chave privada e outros). O `AGENTS.md` e as notas vão como
+  estão. Uma que você cola numa mensagem também é mascarada, e o chat indica o `/env`.
+- O agente não consegue gravar uma chave mascarada por cima da verdadeira.
+- `git push`, `git reset --hard`, `git clean`, `sudo` e publicar (um pacote, uma imagem de contêiner) perguntam todas as
+  vezes, e também o que se parece com eles, como `git stash push`. `rm`, `dd`, `shutdown` e parecidos nem rodam.
+- As ferramentas de arquivo ficam dentro do projeto, e nunca abrem as chaves, os seus hooks ou as suas instruções.
+- Um agente que repete o mesmo passo é avisado para tentar outra coisa.
+- A pergunta mostra o comando inteiro: um longo quebra a linha e rola.
+
+Elas leem o texto do comando, então um script que o agente escreva consegue contorná-las. Para um trabalho em que você
+não confia, rode o chat num contêiner.
+
+`/mcp` dá mais ferramentas ao assistente, de servidores [MCP](https://modelcontextprotocol.io): um comando que roda no
+seu computador (`uvx mcp-server-git --repository {project}`, em que `{project}` é a pasta dele) ou um endereço. Cada
+servidor fica desligado até você ligar para um projeto, e um repositório não consegue trazer um. Ele recebe só as
+variáveis do `/env` que você indicar no formulário, sem perguntar de novo: um comando, no ambiente; um endereço, como
+token. O chat pergunta antes de cada ferramenta nova, menos em `full`, e mascara as chaves nas respostas. Os sub-agentes
+não têm essas ferramentas.
 
 `/instructions` abre as suas instruções no editor, e `/hooks` um arquivo Python com os
 [hooks](https://pydantic.dev/docs/ai/core-concepts/hooks/) do Pydantic AI, os dois para todos os projetos ou para um. Um hook roda antes ou
@@ -1166,7 +1195,7 @@ depois de uma ferramenta do assistente e dos subagentes, e pode recusá-la:
 from pydantic_ai import ModelRetry
 
 
-@hooks.on.before_tool_execute(tools=["run_command", "start_command"])
+@hooks.on.before_tool_execute(tools=["run_command", "start_command", "run_with_secrets"])
 async def no_push(ctx, *, call, tool_def, args):
     if "git push" in args["command"]:
         raise ModelRetry("I push the commits myself")
@@ -1174,8 +1203,8 @@ async def no_push(ctx, *, call, tool_def, args):
 ```
 
 Esses arquivos ficam na pasta do próprio chat, então um repositório não consegue trazer hooks, e as ferramentas de
-arquivo do agente não os abrem. O que um hook imprime aparece no painel de debug. Um arquivo com erro para o turno até
-você corrigir.
+arquivo do agente não os abrem. Eles não podem ser links, como numa pasta de dotfiles: um comando poderia trocar o que
+está do outro lado. O que um hook imprime aparece no painel de debug. Um arquivo com erro para o turno até você corrigir.
 
 `f8` abre o painel de debug: cada pedido ao modelo, resposta e ferramenta do assistente e dos subagentes, com o tempo que
 levou; um clique num passo mostra o texto completo, até 8.000 caracteres.

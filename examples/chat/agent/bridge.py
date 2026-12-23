@@ -17,6 +17,10 @@ from pydantic_ai_harness.ask_user import AskUserAnswer, AskUserRequest, AskUserR
 from pydantic_ai_harness.permissions import PermissionDecision, PermissionRequest
 from pydantic_ai_harness.planning import InMemoryPlanStore
 
+from .guardrails import is_final, needless
+from .notes import GENERAL_WRITES
+
+FOR_EVERY_PROJECT = "Every conversation of every project will read it."
 YES, ALWAYS, NO = "Yes", "Yes, and don't ask again", "No"
 TITLES = {"command": "Run command?", "write": "Change file?"}
 
@@ -32,7 +36,6 @@ class Ask:
     subject: str
     reason: str
     options: tuple[str, ...]
-    language: str | None = None  # to show the subject as code ("bash" for a command)
     about: tuple[tuple[str, str], ...] = ()  # (option, description) of the options that have one
     many: bool = False  # the person can choose several options
     who: str = ""  # the sub-agent that asks; empty for the assistant
@@ -79,21 +82,37 @@ class Bridge:
     def note(self, step: Traced | Changed) -> None:
         self.queue.put_nowait(step)
 
-    async def approve(self, request: PermissionRequest, *, who: str = "") -> PermissionDecision:
+    async def approve(self, request: PermissionRequest, *, mode: str, who: str = "") -> PermissionDecision:
         """Approver for the harness `ask_permissions` (writes and commands)."""
-        command = request.action == "command"
+        if needless(request, mode):
+            return PermissionDecision(approved=True)
         answer = await self._ask(kind="permission", title=TITLES.get(request.action, "Allow?"),
                                  subject=request.subject, reason=request.reason or "",
-                                 options=(YES, ALWAYS, NO), language="bash" if command else None, who=who)
+                                 options=(YES, NO) if is_final(request) else (YES, ALWAYS, NO), who=who)
         return PermissionDecision(approved=answer in (YES, ALWAYS), remember=answer == ALWAYS)
+
+    async def give_secrets(self, command: str, names: tuple[str, ...], *, who: str = "") -> bool:
+        """Whether a command may have these secrets. No "don't ask again": the same command can run a script that
+        changed since."""
+        return await self._ask(kind="permission", title="Give secrets to a command?", subject=command,
+                               reason=f"It reads {', '.join(names)} and can send it anywhere.", options=(YES, NO),
+                               who=who) == YES
+
+    async def allow_tool(self, tool: str, args: dict[str, Any], server: str) -> tuple[bool, bool]:
+        """Whether a tool of an MCP server may run, and whether to stop asking about it."""
+        text = ", ".join(f"{k}={v!r}" for k, v in args.items())
+        answer = await self._ask(kind="permission", title="Allow tool?", subject=f"{tool}({text})",
+                                 reason=f"From the MCP server {server}.", options=(YES, ALWAYS, NO))
+        return answer in (YES, ALWAYS), answer == ALWAYS
 
     async def approve_other(self, ctx: RunContext, requests: DeferredToolRequests) -> DeferredToolResults:
         """Approvals that `ask_permissions` lets through (e.g. the 'ask' rule of web search)."""
         approvals: dict[str, bool] = {}
         for call in requests.approvals:
             args = ", ".join(f"{k}={v!r}" for k, v in call.args_as_dict().items())
+            reason = FOR_EVERY_PROJECT if call.tool_name in GENERAL_WRITES else ""
             answer = await self._ask(kind="permission", title="Allow tool?",
-                                     subject=f"{call.tool_name}({args})", reason="", options=(YES, NO))
+                                     subject=f"{call.tool_name}({args})", reason=reason, options=(YES, NO))
             approvals[call.tool_call_id] = answer == YES
         return DeferredToolResults(approvals=approvals)
 

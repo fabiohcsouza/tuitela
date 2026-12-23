@@ -1,4 +1,4 @@
-"""/env: your variables, each with the description that tells the agent when to use it. The value of a hidden one is
+"""/env: your variables, each with the description that tells the agent when to use it. The value of a secret is
 typed as a password and never shows again."""
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ def form_view(c: VariableForm):
 
 
 def items(old: Variable | None) -> tuple[FormItem, ...]:
-    hint = "empty keeps the one saved" if old else f"{MIN_HIDDEN} characters or more when hidden"
+    hint = "empty keeps the one saved" if old else f"a secret has {MIN_HIDDEN} characters or more"
     v = old or Variable("", "")
     return (
         FormItem("name", "Name", required=True, value=v.name, max_length=MAX_NAME, allowed=r"[A-Za-z0-9_]",
@@ -40,8 +40,8 @@ def items(old: Variable | None) -> tuple[FormItem, ...]:
         FormItem("about", "When to use it", required=True, value=v.about, max_length=MAX_ABOUT,
                  placeholder="read the issues of our repositories with gh", hint="the agent reads this"),
         FormItem("value", "Value", password=True, required=old is None, hint=hint),
-        FormItem("hidden", "Hidden from the agent", "switch", value=v.hidden,
-                 hint="masked in what the commands print"),
+        FormItem("hidden", "Secret", "switch", value=v.hidden,
+                 hint="you are asked before a command gets it"),
         FormItem("where", "For", "choice", options=(THIS, EVERY), value=EVERY if old and not old.project else THIS),
     )
 
@@ -66,7 +66,7 @@ def closed(m: Chat, new: Variable | None = None, *, old: Variable | None):
 
 def row(v: Variable) -> tuple[str, str, str]:
     where = THIS if v.project else EVERY
-    return v.name, f"{v.project}:{v.name}", f"{v.about} · {where}{'' if v.hidden else ' · not hidden'}"
+    return v.name, f"{v.project}:{v.name}", f"{v.about} · {where}{'' if v.hidden else ' · not secret'}"
 
 
 def cmd_env(m: Chat, _arg: str = ""):

@@ -1,6 +1,6 @@
 """Your variables: tokens and settings the commands of the agent run with. The agent reads the name and the description
-of each one, to know when to use it, and never the value of a hidden one: the harness gives it to the command and masks
-it in what the command prints."""
+of each one, to know when to use it, and never the value of a hidden one (a secret): it goes only to a command that
+names it, after you allow it, and is masked in what that command prints."""
 
 from __future__ import annotations
 
@@ -15,8 +15,9 @@ PART = "variables"  # of the vault
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 MIN_HIDDEN = 8  # characters: a shorter value would be masked in every place it shows up by chance
 HEADER = (
-    "Every command you run has these variables of the user in its environment. Use one when its description fits the "
-    "task, by its name ($NAME). You do not see the value of a hidden one, and must not try to: do not print it, "
+    "The user keeps these variables for your commands. Use one when its description fits the task, by its name "
+    "($NAME). Every command has the ones not marked as secret. A secret is only in a command that names it, run with "
+    "run_with_secrets, which asks the user each time. You do not see its value, and must not try to: do not print it, "
     "transform it, write it to a file, or send it anywhere its description does not say."
 )
 
@@ -36,7 +37,7 @@ def name_error(name: str) -> str | None:
 
 def value_error(value: str, *, hidden: bool) -> str | None:
     if hidden and len(value) < MIN_HIDDEN:
-        return f"a hidden value needs {MIN_HIDDEN} characters or more: a short one shows up by chance in other text"
+        return f"a secret needs {MIN_HIDDEN} characters or more: a short one shows up by chance in other text"
     return None
 
 
@@ -81,4 +82,4 @@ def env_text(found: tuple[Variable, ...]) -> str:
     """What the agent is told; empty without variables."""
     if not found:
         return ""
-    return "\n".join((HEADER, *(f"- {v.name}{' (hidden)' if v.hidden else ''}: {v.about}" for v in found)))
+    return "\n".join((HEADER, *(f"- {v.name}{' (secret)' if v.hidden else ''}: {v.about}" for v in found)))

@@ -42,6 +42,7 @@ from .mentions import match_files, mention_at_cursor
 from .notes import cmd_memory
 from .own import cmd_hooks, cmd_instructions
 from .plan import cmd_plan
+from .servers import cmd_mcp
 from .state import Chat, Entry, counted
 from .tasks import cmd_tasks
 
@@ -318,6 +319,7 @@ COMMANDS = (
     Command("compact", "summarize the conversation to free context", cmd_compact),
     Command("connect", "add a provider and its API key, or remove one", cmd_connect, anytime=True),
     Command("env", "tokens and settings the agent can use, each with when to use it", cmd_env, anytime=True),
+    Command("mcp", "servers with more tools, on or off for this project", cmd_mcp, anytime=True),
     Command("instructions", "write your own instructions for the agent", cmd_instructions, anytime=True),
     Command("hooks", "write Python that runs around the tools of the agent", cmd_hooks, anytime=True),
     Command("model", "switch the model (type to filter)", cmd_model,
@@ -329,7 +331,7 @@ COMMANDS = (
     Command("tasks", "see the sub-agents and background commands, or stop one", cmd_tasks, anytime=True),
     Command("plan", "see the steps the assistant wrote for itself", cmd_plan, anytime=True),
     Command("changes", "see the files the assistant changed", cmd_changes, anytime=True),
-    Command("memory", "read, edit or delete what the assistant remembers of the project", cmd_memory, anytime=True),
+    Command("memory", "what the assistant remembers, of this project and of every one", cmd_memory, anytime=True),
     Command("debug", "show or hide each step of the agents", cmd_debug, anytime=True),
     Command("files", "show or hide the files of the project", cmd_files, anytime=True),
     Command("edit", "open a file in the editor", cmd_edit, edit_options, anytime=True),

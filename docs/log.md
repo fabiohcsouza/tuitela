@@ -20,7 +20,39 @@ One entry per work session, newest first. What each release changed for users is
   → close every place a tool writes raw output → `tests/examples/test_chat_own.py`.
 - Checked: `task lint`, `task type`, `task sec` and the whole test suite, on Linux; a security review of the change, its
   five findings fixed with a test each.
-- RFC: [0001](rfc/0001-chat-workspace.md) (draft)
+- Did: the images live in `assets/images`. Why: one place for them, as in the other projects.
+- Did: a secret of `/env` goes only to a command that names it and that the person allows, in every mode; commands do
+  not see the state folder of the chat where bubblewrap runs. Why: in `auto` and `full` any command could send one away,
+  and the log of a background command kept it. The masks for old values went away with that.
+- Did: guardrails for every mode: keys masked before the model reads them, no masked key written back, what cannot be
+  undone asks, loops are noticed. The command rules of the harness ask about any command with a `$`; outside
+  `read-only` the chat says yes to those.
+- Did: `/mcp`, the MCP servers of each project. The `chat` group gets the `mcp` extra of `pydantic-ai-slim`. Phase 2 of
+  the RFC.
+- Did: `/memory` has a notebook for every project beside the one of the project, and can archive a note. Phase 5 of the
+  RFC.
+- Bug: a command could rename the parent of the hidden state folder, or start a program outside through the user's
+  systemd → only the folder was covered → mount its parents and hide the sockets of the session →
+  `test_a_command_does_not_see_the_state_folder`.
+- Bug: the permission dialog cut a long command without a sign → `Code` does not wrap → what a person approves is shown
+  whole → `test_the_question_shows_a_command_to_its_end`.
+- Bug: the row count that decides on the scroll warning was a guess by length → wrong for wide characters and narrow
+  screens → the node that draws the text measures it →
+  `test_a_long_command_says_there_is_more_and_the_buttons_stay`.
+- Bug: `git -C "R&D" push` ran without asking, and a commit message with the word push asked → patterns over the text of
+  a command do not know quotes → use the rules of the harness, which split a command as a shell does →
+  `test_what_cannot_be_undone_asks_in_the_mode_that_never_asks`.
+- Bug: with a state folder behind a link, a command could change the link and the next start would run its hooks → only
+  the real folder was hidden → the chat takes no link, on the way to the folder or in it →
+  `test_a_state_folder_behind_a_link_is_refused`, `test_a_link_in_the_state_folder_is_refused`. The same way out through
+  a running tmux →
+  `test_a_command_does_not_reach_the_tmux_of_the_person`.
+- Bug: an MCP server started in the project, where `npx` and `python -m` look for programs first → a repository could
+  put its own in the place of yours → it starts outside, and `{project}` names the folder →
+  `test_a_server_that_is_on_gives_its_tools_and_runs_outside_the_project`.
+- Bug: new tests wrote to the real state folder of whoever ran them → each file had to remember the fixture → it is in
+  `tests/examples/conftest.py`, for all of them.
+- RFC: [0001](rfc/0001-chat-workspace.md) (accepted)
 - Did: `SequenceView(compact=True)` and `detail=` in the steps of a `Sequence`; the call ladder of the demo uses both,
   and `d` switches what the detail shows. Why: a call of ten messages did not fit on a screen.
 - Did: `graphics/sequence.py` is now a folder (`model`, `layout`, `view`). Why: it passed 800 lines.

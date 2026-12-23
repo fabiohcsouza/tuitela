@@ -11,7 +11,8 @@ from explorer.state import start as explore
 
 from tuitela import Model
 
-from ...agent.project import OWN, notebook
+from ...agent.notes import memory_dir
+from ...agent.project import OWN
 from ...agent.store import state_dir
 
 
@@ -33,4 +34,5 @@ class Bench(Model):
 
 def new_bench(root: Path) -> Bench:
     files = explore(root)
-    return Bench(root, files, Editor(root=files.root, within=(files.root, state_dir() / OWN, notebook(root))))
+    yours = (state_dir() / OWN, memory_dir(root), memory_dir(root, general=True))
+    return Bench(root, files, Editor(root=files.root, within=(files.root, *yours)))

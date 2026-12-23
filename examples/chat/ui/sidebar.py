@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from tuitela import Box, Clickable, Col, Collapsible, Progress, Row, Text, Viewport
 
+from ..agent.notes import Note
 from .bench.update import cmd_edit
 from .changes import change_row
 from .commands import cmd_rename, toggle_section
@@ -59,9 +60,9 @@ def file_row(name: str):
                      tip="open in the editor")
 
 
-def note_row(name: str):
-    return Clickable(Text(name, style="$secondary", wrap=False), on_click=open_note, value=name, key=("note", name),
-                     tip="read the note, or delete it")
+def note_row(note: Note):
+    return Clickable(Text(note.label, style="$secondary", wrap=False), on_click=open_note, value=note,
+                     key=("note", note.label), tip="read, edit, archive or delete the note")
 
 
 def file_read(e: Entry) -> str:

@@ -689,7 +689,7 @@ class Stack(Container):
 
     def _share(self, sizes: list[int], free: int, total_grow: int, last: int) -> None:
         """The children with grow (a negative size so far) share the `free` cells by their weight; the last
-        one takes what the rounding left. A row respects a child's `max_width`."""
+        one takes what the rounding left. The child's own minimum and maximum hold."""
         kids = self.children
         given = 0
         for i, s in enumerate(sizes):
@@ -697,7 +697,8 @@ class Stack(Container):
                 continue
             share = free - given if i == last else free * (-s) // total_grow
             limit = kids[i].max_width if self.horizontal else kids[i].max_height
-            sizes[i] = share if limit is None else min(share, limit)
+            least = kids[i].min_width if self.horizontal else kids[i].min_height
+            sizes[i] = max(least or 0, share if limit is None else min(share, limit))
             given += sizes[i]
 
     def _render(self, buf: Buffer, rect: Rect) -> None:

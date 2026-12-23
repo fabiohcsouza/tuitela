@@ -25,11 +25,6 @@ from tuitela.testing import Tester
 WIDE, NARROW = (150, 36), (100, 32)
 
 
-@pytest.fixture(autouse=True)
-def no_disk_writes(tmp_path, monkeypatch):
-    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
-
-
 def opened(*, size: tuple[int, int] = WIDE, **kw) -> Tester:
     start: dict[str, Any] = {"model": TestModel(), "root": Path("/work/api"), "branch": "main", "session": "s1", **kw}
     app = App(Chat(**start), update, view, keys=AppKeys(quit=("ctrl+c",)), confirm_quit=commands.exit_question)

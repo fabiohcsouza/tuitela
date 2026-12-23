@@ -1,6 +1,6 @@
 # 0001: The chat example becomes a workspace for agents
 
-- Status: draft
+- Status: accepted
 - Date: 2026-12-23
 
 ## Context
@@ -40,14 +40,16 @@ and the MCP servers it uses. A server is a command that runs on your machine or 
 off until you turn it on for that project, and its tools go through the permission dialog. A repository can never turn
 one on by itself. Needs the `mcp` extra of `pydantic-ai-slim`.
 
-Your instructions are built: `/instructions` opens them, for every project or for one, and sub-agents get them too.
+Built, without a page of their own: `/mcp`, and `/instructions`, which opens yours for every project or for one.
+Sub-agents get the instructions too.
 
 ### 3. Variables and secrets
 
 `/env` lists variables, each with a name, a value and a description of when to use it, for every project or for one. The
-agent is told the names and the descriptions, and its commands run with the values. A value is hidden unless you say
-otherwise: the harness masks it in what a command prints, and no page shows it again. Values are kept in `auth.json`,
-under the same rules as the keys. Built.
+agent is told the names and the descriptions, and its commands run with the values. A value is a secret unless you say
+otherwise: only a command that names it gets it, after you allow it, in every permission mode; the harness masks it in
+what that command prints, and no page shows it again. A command left running has no secret, since its log is not masked.
+Values are kept in `auth.json`, under the same rules as the keys. Built.
 
 ### 4. Hooks
 
@@ -61,7 +63,7 @@ Built.
 
 A page with two notebooks: the general one, read in every project, and the one of the project. Notes can be added,
 edited, removed, archived and brought back. The agent writes to the notebook of the project; a note in the general one
-always asks first, because every project reads it.
+always asks first, because every project reads it. Built: `/memory`.
 
 ### 6. The lasting chat
 
@@ -82,8 +84,8 @@ is deleted: an archived note leaves the prompt and can come back.
   file only the user can read is what `opencode`, `gh` and the AWS tools do.
 - **A field `provider` in each conversation.** Two fields that must always change together, and saved conversations
   would need a second one. The provider in the name is one value.
-- **Asking before each use of a secret.** The permission dialog already shows the command, with the name of the variable
-  in it. A second question for the same command would be answered without reading.
+- **Every command with every secret, masked in what it prints.** It was built first. In `auto` and `full` a command could
+  send one away without anyone seeing the command, and the log of a background one kept it.
 - **Hooks as shell commands in a settings file**, as in Claude Code. They work with any language, but Pydantic AI already
   has hooks in Python, with the arguments as objects and a way to answer the agent.
 - **A new repository now.** The parts still change with the library; moving later costs one folder.
@@ -92,9 +94,8 @@ is deleted: an archived note leaves the prompt and can come back.
 ## Consequences
 
 - Better: any provider, one place per project, and a memory that can be read and corrected.
-- Worse: a key on disk. In `auto` and `full` the agent runs commands without asking, and a command can read any file
-  your user can, this one included.
-- Worse: a command can send a secret away or print it in another form, which no mask sees. In `read-only` the dialog
-  shows each command first.
+- Worse: a key on disk. With bubblewrap (Linux) commands do not see its folder; elsewhere, in `auto` and `full`, a
+  command that nobody was asked about can read it, as any program of your user can.
+- Worse: a command you allow can send a secret away or print it in another form, which no mask sees.
 - To watch: the money spent by an agent that goes on alone, and a web page or a file that asks the agent to save a
   note: a note is read by every later conversation.

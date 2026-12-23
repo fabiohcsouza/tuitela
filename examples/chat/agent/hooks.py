@@ -26,7 +26,7 @@ from pydantic_ai import ModelRetry
 
 # Before a tool runs. ModelRetry stops it, and tells the agent why:
 #
-# @hooks.on.before_tool_execute(tools=["run_command", "start_command"])
+# @hooks.on.before_tool_execute(tools=["run_command", "start_command", "run_with_secrets"])
 # async def no_push(ctx, *, call, tool_def, args):
 #     if "git push" in args["command"]:
 #         raise ModelRetry("I push the commits myself")

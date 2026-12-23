@@ -13,6 +13,7 @@ from tuitela import Field, ListState, Model
 
 from ..agent.config import MODEL, MODELS, ROOT
 from ..agent.mail import LocalPeerInbox
+from ..agent.notes import Note
 from ..agent.providers import Provider, provider_of
 
 WORKING = "Working"
@@ -85,7 +86,7 @@ class Talk(Model):
     root: Path = ROOT  # the project: the agent's tools work only inside it
     branch: str = ""
     instructions: str = ""  # the file of the project the agent follows (AGENTS.md or CLAUDE.md)
-    notes: tuple[str, ...] = ()  # what the agent remembers of the project: the names of the notes
+    notes: tuple[Note, ...] = ()  # what the agent remembers, of the project and in general
     model: Any = MODEL  # name (agent/providers.py), or a ready Model (e.g. TestModel in tests)
     effort: str = "low"  # thinking: off, low, medium, high
     mode: str = "read-only"  # harness Permissions: read-only, auto or full

@@ -154,16 +154,23 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   `examples/explorer/files.py`: the path stays under the opened folder (links resolved), names are one path
   component, nothing is replaced.
 - Editor: writes are atomic (a temp file in the same folder, then a rename).
-- Chat: the API keys come from the form of `/connect` or from `OPENROUTER_API_KEY`. They are kept in `auth.json` in the
-  chat's state folder (mode 0600), and never reach a prompt, a conversation, a log or the project.
-  The values of `/env` are in the same file, under the same rules: a hidden one goes only to the environment of a
-  command, through `agent/shell.py`, which masks it in the output, also after it changes; a command that another run
-  of the chat started shows only its status. The logs of the commands are
-  not masked: `.pydantic-ai-harness` is closed to the file tools and to mentions. The hooks and instructions of the user are in
-  `tuitela-own` in the state folder; the agent's file tools refuse it, also through links, and hooks are never loaded from the project.
-  File and shell tools work only inside the project folder; `@` mentions refuse secrets (`.env`, keys, SSH files) and
-  paths outside the project, also after following links. Writes and commands go through the permission dialog, `read-only` by default.
-  The agent's notes about a project stay in the chat's state folder, never in the project; in `read-only` they ask too.
+- Chat: the API keys come from the form of `/connect` or from `OPENROUTER_API_KEY`. They are kept in `auth.json` in
+  the chat's state folder (mode 0600), and never reach a prompt, a conversation, a log or the project. The values of
+  `/env` are in the same file, under the same rules. A hidden one (a secret) goes only to the environment of a command
+  that names it, through `run_with_secrets` in `agent/shell.py`, which asks the person every time, in every mode, and
+  masks it in the output. No other command gets it, nor one left running: the logs in `.pydantic-ai-harness` are not
+  masked, and are closed to the file tools and to mentions. Where bubblewrap runs, commands do not see the state
+  folder nor the sockets of the session and of tmux, and the chat does not start with a link on the way to that folder
+  or in it: a command could change what is behind one (`agent/workspace.py`). An MCP server (`agent/servers.py`) is on
+  only for the projects where the person turned it on, never from a file of the project, and gets only the variables
+  named in its form. What holds in every mode is in `agent/guardrails.py`: keys masked before the model reads them, no
+  masked key written back, what cannot be undone asks (`IRREVERSIBLE`, rules of the harness, never with "don't ask
+  again"). The hooks and instructions of the user are in `tuitela-own` in the state folder; the agent's file tools
+  refuse it, a link in it stops the turn, and hooks are never loaded from the project. File and shell tools work only
+  inside the project folder; `@` mentions refuse secrets (`.env`, keys, SSH files) and paths outside the project, also
+  after following links. Writes and commands go through the permission dialog, `read-only` by default. The agent's
+  notes about a project stay in the chat's state folder, never in the project; in `read-only` they ask too. One for
+  every project asks in every mode (`GENERAL_WRITES` in `agent/notes.py`).
 - Subprocesses take argv lists, never a shell string. No secrets in code, tests or snapshots.
 
 ## Commits and docs
