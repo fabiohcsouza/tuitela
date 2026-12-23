@@ -7,20 +7,31 @@ import time
 from pydantic_ai import CancellationToken
 
 from ..agent.build import resolve_model
+from ..agent.goals import Work
 from ..agent.guardrails import masked
 from ..agent.stream import Request, ask
 from .chats import new_run
-from .state import Chat
+from .state import Chat, Entry
+
+SPOKEN = {"user": "user", "assistant": "assistant", "tool": "tool", "peer": "another agent"}
 
 
-def begin(m: Chat, prompt: str, *, guest: bool = False):
+def said(entries: tuple[Entry, ...]) -> tuple[tuple[str, str], ...]:
+    """(who, text) of what was said, with the whole results of the tools."""
+    return tuple((SPOKEN[e.role], "\n".join(part for part in (e.text, e.detail, e.received) if part))
+                 for e in entries if e.role in SPOKEN)
+
+
+def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None):
     """(model, cmd) of the conversation on the screen answering `prompt`. With `guest`, what started it did not come
     from you, so it asks before every write and command, whatever you allowed in this conversation. Only these turns
-    read the messages: one that came in the middle of your own turn would act with the permissions you gave it."""
-    mode, remembered = ("read-only", set()) if guest else (m.mode, m.remembered)
+    read the messages: one that came in the middle of your own turn would act with the permissions you gave it. With
+    `work`, it goes on alone towards a goal, in the mode you chose for that."""
+    mode, remembered = ("read-only", set()) if guest else (m.acting_mode, m.allowed)
     m = new_run(m)
     req = Request(resolve_model(m.model, m.providers), masked(prompt), m.history, m.run, CancellationToken(), m.effort,
-                  mode, remembered, m.root, m.number, m.inbox if guest else None, m.plan)
+                  mode, remembered, m.root, m.number, m.inbox if guest else None, m.plan,
+                  said(m.entries), m.limits.get(m.model_name, (0,))[0], work)
     m = m.set(busy=True, started=time.monotonic(), token=req.token, team=req.tasks, failed=False,
               edits=tuple(e.set(seen=True) for e in m.edits))  # going on means they were seen
     return m, ask(req)

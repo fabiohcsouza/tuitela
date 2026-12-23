@@ -1155,6 +1155,21 @@ também pode editar, arquivar, trazer de volta e apagar uma nota. Uma arquivada 
 `read-only` o assistente pergunta antes de escrever uma nota, e no caderno de todos os projetos ele pergunta em qualquer
 modo. As notas ficam em `~/.local/state/tuitela-chat`, fora do repositório.
 
+`/tidy` cuida delas. O modelo lê as conversas do projeto que terminaram e propõe o que escrever, o que juntar e o que
+arquivar, como uma nota sem uso há 60 dias. Uma lista mostra cada mudança com o texto, e você aceita ou recusa. Nada é
+apagado: um texto substituído vai para o arquivo. Com "Look after the memory" em `/settings`, desligado no início porque
+gasta tokens, o chat lê sozinho quando cinco ou mais conversas terminaram. Ele confere isso uma vez a cada vez que é
+aberto, depois de uma resposta, e a lista espera por você no painel lateral.
+
+Uma conversa pode continuar pelo tempo que você quiser: antes de a janela do modelo encher, os turnos antigos viram um
+resumo. Tudo continua na tela e no disco, e o assistente pode pesquisar. `/compact` faz o mesmo a qualquer momento.
+
+`/goals` deixa o assistente continuar sozinho. Você escreve uma lista de objetivos e define os limites: quantos turnos,
+quantos dólares (quando o preço do modelo é conhecido) e o modo de permissão, que termina junto com os objetivos, assim
+como o que você permitir no meio. Ele cuida de um objetivo por vez e passa ao próximo quando diz que aquele foi
+cumprido. Para num limite, quando um turno falha ou com `esc`, e espera por você quando tem uma pergunta ou precisa de
+uma permissão. O último pedido pode passar um pouco dos dólares, porque o preço dele só é conhecido no fim.
+
 `/env` guarda os tokens e as configurações de que os comandos do agente precisam, para todos os projetos ou para um, cada
 um com uma linha que diz quando usar. O agente lê o nome e essa linha, nunca o valor de um segredo. Um segredo só vai
 para um comando que o pede pelo nome, e o chat pergunta a você todas as vezes, em qualquer modo de permissão: o diálogo

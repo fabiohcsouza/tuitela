@@ -5,6 +5,18 @@ One entry per work session, newest first. What each release changed for users is
 
 ## 2026-12-23
 
+- Did: the lasting chat and the upkeep of the memory, phases 6 and 7 of the RFC: old turns become a summary on their
+  own, a tool searches the whole conversation, `/goals` goes on alone within limits, `/tidy` proposes changes to the
+  notes.
+- Bug: OpenRouter gives the price -1 for the models that route to others → used as a number, it would make the money
+  spent go down and a limit never come → a price below zero counts as unknown →
+  `test_dollars_need_a_model_with_a_price`.
+- Bug: a change to a note, accepted late, replaced a line written after the model read the note → it held only the new
+  text → what a person accepts keeps the text the model read, and is left out when that changed →
+  `test_a_note_that_changed_since_is_left_alone`, `test_a_note_written_while_the_model_reads_is_left_alone`.
+- Checked: `task lint`, `task type`, `task sec` and the whole test suite; an adversarial review of the change,
+  its findings fixed with a test each.
+
 - Did: the chat example takes its providers and keys from a form (`/connect`) instead of only `OPENROUTER_API_KEY`, and
   its panels line up. Why: a key could not be set from the screen. Phase 1 of the RFC.
 - Bug: a key could reach the screen, the saved conversation and the next prompt inside the text of an error (a service

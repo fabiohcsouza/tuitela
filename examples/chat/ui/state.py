@@ -66,6 +66,28 @@ class Task(Model):
     ended: float = 0.0
 
 
+class Quest(Model):
+    """The goals the assistant goes through by itself, and how far it may go."""
+
+    goals: tuple[str, ...]
+    turns: int  # at most
+    dollars: float | None  # at most; None: no limit
+    mode: str  # of the permissions, while it goes
+    cost_before: float = 0.0  # of the conversation, when it began
+    used: int = 0  # turns
+    met: int = 0  # goals, in their order
+    met_in: int = 0  # the turn of the last one met
+    going: bool = True
+    remembered: Any = field(default_factory=set, compare=False, repr=False)  # "don't ask again", until they end
+
+    @property
+    def left(self) -> tuple[str, ...]:
+        return self.goals[self.met:]
+
+    def spent(self, cost: float) -> float:
+        return cost - self.cost_before
+
+
 class Prefs(Model):
     """What the screen shows; changed in /settings (f2) and saved between conversations."""
 
@@ -76,6 +98,7 @@ class Prefs(Model):
     sidebar: bool = True  # side panel: session, files and tools
     chats: bool = True  # list of open conversations at the left
     intro: bool = True  # pixel animation when the chat opens
+    upkeep: bool = False  # read the conversations that ended, by itself
     compact: bool = False  # agent steps without a blank line between them
 
 
@@ -102,6 +125,7 @@ class Talk(Model):
     cost: float = 0.0  # dollars spent in this conversation
     edits: tuple[Edit, ...] = ()  # files the agent changed
     plan: tuple[PlanItem, ...] = ()  # the steps the agent wrote for itself
+    quest: Quest | None = None  # the goals of /goals
     trace: ListState = ListState()  # every step of the agents, for the debug pane
     tasks: tuple[Task, ...] = ()  # sub-agents and background commands
     inbox: Any = field(default_factory=LocalPeerInbox, compare=False, repr=False)  # what other conversations wrote
@@ -122,6 +146,16 @@ class Talk(Model):
     @property
     def model_name(self) -> str:
         return self.model if isinstance(self.model, str) else type(self.model).__name__
+
+    @property
+    def acting_mode(self) -> str:
+        """The permissions in effect: those chosen for the goals while they go."""
+        return self.quest.mode if self.quest is not None and self.quest.going else self.mode
+
+    @property
+    def allowed(self) -> Any:
+        """What you said not to ask again: the goals start with nothing allowed, and what you allow ends with them."""
+        return self.quest.remembered if self.quest is not None and self.quest.going else self.remembered
 
     @property
     def idle(self) -> bool:
@@ -169,6 +203,9 @@ class Chat(Talk):
     models: tuple[tuple[str, str], ...] = MODELS  # replaced by the lists of the providers when they arrive
     limits: Any = field(default_factory=dict)  # model -> (window, input price, output price), from the API
     prefs: Prefs = Prefs()
+    tidying: bool = False  # the conversations that ended are being read
+    reviewed: Any = None  # the `Reviewed` whose changes to the notes wait for you
+    tended: frozenset = frozenset()  # projects whose conversations were read by themselves since the chat opened
     ask_seq: int = 0
     run_seq: int = 0  # the last run given out; it only goes up, so a closed conversation never lends its run
     closed: frozenset = frozenset()  # collapsed side panel sections

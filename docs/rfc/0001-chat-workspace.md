@@ -70,13 +70,14 @@ always asks first, because every project reads it. Built: `/memory`.
 One conversation that never ends. Old turns are summarized on their own as the window fills, the whole text stays on
 disk, and the agent has a tool to search it. It can go on by itself through a list of goals, within limits set
 before it starts: a number of turns, an amount of money, and the permission mode. It stops at a limit, when it needs an
-answer, or with esc.
+answer, or with esc. Built: `/goals`; the money needs a model whose price is known.
 
 ### 7. Upkeep of the memory
 
 A mode in which the agent reads the conversations that ended, writes what is worth keeping, merges notes that say the
 same, and archives those not used for a while. It shows what it wants to change as a list to accept or refuse. Nothing
-is deleted: an archived note leaves the prompt and can come back.
+is deleted: an archived note leaves the prompt and can come back. Built: `/tidy`, and a setting, off at first, that
+reads them by itself.
 
 ## Alternatives
 

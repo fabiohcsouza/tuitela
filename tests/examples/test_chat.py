@@ -354,7 +354,7 @@ def test_settings_hide_parts_change_mode_and_are_saved():
     _, save = commands.setting_changed(t.model, Change("compact", True))  # the Tester runs no cmds: run it here
     save()
     assert store.load_prefs() == {"markdown": True, "thinking": False, "tools": False, "header": True,
-                                  "sidebar": True, "chats": True, "intro": True, "compact": True}
+                                  "sidebar": True, "chats": True, "intro": True, "upkeep": False, "compact": True}
     assert "● read-only" in screen and "thinking low" in screen and "▾ Context" in screen
     t.press("shift+tab")
     assert t.model.mode == "auto" and t.screen().count("● auto") == 1  # only in the header

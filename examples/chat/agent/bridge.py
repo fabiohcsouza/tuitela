@@ -64,11 +64,29 @@ class Traced:
     context: int = 0  # tokens the conversation takes, in an answer
 
 
+@dataclass(frozen=True)
+class Shortened:
+    """Old turns became a summary, to make room; both sizes in tokens, about."""
+
+    run: int
+    before: int
+    after: int
+
+
+@dataclass(frozen=True)
+class GoalMet:
+    run: int
+    report: str
+
+
+Step = Traced | Changed | Shortened | GoalMet  # what an agent tells the screen without waiting for an answer
+
+
 class Bridge:
     def __init__(self, run: int) -> None:
         self.run = run
         self.plan = InMemoryPlanStore()  # the harness Planning writes it, the stream reads it
-        self.queue: asyncio.Queue[Any] = asyncio.Queue()  # `Ask`, `Traced`, and what the mail needs
+        self.queue: asyncio.Queue[Any] = asyncio.Queue()  # `Ask`, `Step`, and what the mail needs
 
     async def _ask(self, **fields) -> Any:
         future = asyncio.get_running_loop().create_future()
@@ -79,7 +97,7 @@ class Bridge:
                          f"{fields['title']}\n{fields['subject']}", time.monotonic() - since, fields.get("who", "")))
         return answer
 
-    def note(self, step: Traced | Changed) -> None:
+    def note(self, step: Step) -> None:
         self.queue.put_nowait(step)
 
     async def approve(self, request: PermissionRequest, *, mode: str, who: str = "") -> PermissionDecision:

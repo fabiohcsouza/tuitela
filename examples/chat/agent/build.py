@@ -9,6 +9,8 @@
 - RepoContext: follows the project's AGENTS.md or CLAUDE.md; Memory: notes kept between conversations (notes.py)
 - guardrails.py: what holds in every mode, such as keys that never reach the model
 - servers.py: the tools of your MCP servers, for the assistant alone
+- lasting.py: old turns become a summary when the window fills, and the agent can search all of them
+- goals.py: what it needs to go on alone, through a list of goals
 - Planning: a list of steps, shown in the side panel
 - Trace: what the agents do, for the debug pane (trace.py)
 - Peers: finds the other open conversations and writes to them (mail.py)
@@ -32,15 +34,25 @@ from pydantic_ai.providers.ollama import OllamaProvider
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.providers.openai_compatible import OpenAICompatibleProvider
 from pydantic_ai.providers.openrouter import OpenRouterProvider
-from pydantic_ai_harness import AskUser, CurrentTime, FileSystem, Permissions, Planning, RepoContext
+from pydantic_ai_harness import (
+    AskUser,
+    CurrentTime,
+    FileSystem,
+    Permissions,
+    Planning,
+    RepoContext,
+    WrapUpAtLimits,
+)
 from pydantic_ai_harness.peers import Peers
 from pydantic_ai_harness.permissions import PermissionRule, ask_permissions
 
 from .bridge import FOR_EVERY_PROJECT, Bridge, Traced
 from .config import INSTRUCTIONS, SEARCH_RESULTS
 from .env import env_text, in_effect, variables
+from .goals import ALONE, Purse, Work, finish_tool
 from .guardrails import final_rules, guardrails
 from .hooks import load_hooks
+from .lasting import ABOUT_THE_PAST, past_tool, shortening
 from .mail import Office
 from .notes import GENERAL_WRITES, MEMORY_WRITES, memories
 from .project import OWN, own_inside, own_instructions
@@ -123,9 +135,10 @@ def hook_said(bridge: Bridge, text: str) -> None:
     bridge.note(Traced(bridge.run, "hook", text.partition("\n")[0], text))
 
 
-def watch(bridge: Bridge, root: Path, hooks: list, who: str) -> list:
-    """What goes on a sub-agent as on the assistant: the record of what it does, your hooks and the guardrails."""
-    return [*hooks, *guardrails(), Trace(bridge, root, who)]
+def watch(bridge: Bridge, root: Path, more: list, who: str) -> list:
+    """What goes on a sub-agent as on the assistant: the record of what it does, the guardrails and `more`, your hooks
+    and the limit of money."""
+    return [*more, *guardrails(), Trace(bridge, root, who)]
 
 
 def told(mine: list[str], about_env: str, commands: bool) -> list[str]:
@@ -134,17 +147,21 @@ def told(mine: list[str], about_env: str, commands: bool) -> list[str]:
 
 
 def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet, root: Path, number: int = 1,
-                inbox: Any = None) -> Agent:
+                inbox: Any = None, said: tuple[tuple[str, str], ...] = (), window: int = 0,
+                work: Work | None = None) -> Agent:
     """One agent per question: the bridge (queue of requests to the screen) belongs to that run. `number` and
-    `inbox` are those of the conversation, for the other agents to write to it."""
+    `inbox` are those of the conversation, for the other agents to write to it; `said`, `window` and `work` are in
+    `stream.Request`."""
     ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered)
     known = in_effect(variables(root))
     about_env, mine, denied = env_text(known), own_instructions(root), closed(root)
     hooks = load_hooks(root, partial(hook_said, bridge))  # after `ask_first`: they run once, for what will run
+    purse = [Purse(work)] if work else []
+    alone = ALONE.format(goal=work.goal) if work else ""
     return Agent(
         model,
-        instructions=[text for text in (INSTRUCTIONS, *mine, about_env) if text],
-        tools=[search_tool(), *secret_tools(known, bridge)],
+        instructions=[text for text in (INSTRUCTIONS, ABOUT_THE_PAST, *mine, about_env, alone) if text],
+        tools=[search_tool(), past_tool(said), *secret_tools(known, bridge), *([finish_tool(bridge)] if work else [])],
         toolsets=server_tools(root, known, bridge, mode=mode, remembered=remembered),
         capabilities=[
             ProjectWorkspace(root),
@@ -156,9 +173,12 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
             *hooks,
             *guardrails(),
             HandleDeferredToolCalls(handler=bridge.approve_other, id="other_approvals"),
-            team(ask_first, partial(watch, bridge, root, hooks), partial(told, mine, about_env), partial(shell, known),
-                 partial(secret_tools, known, bridge), denied),
+            team(ask_first, partial(watch, bridge, root, [*hooks, *purse]), partial(told, mine, about_env),
+                 partial(shell, known), partial(secret_tools, known, bridge), denied),
             RepoContext(),
+            shortening(bridge, model, window),  # before what it must not take for a message: the notes
+            *purse,
+            WrapUpAtLimits(),  # an answer, not an error, when a turn makes too many requests
             *memories(root),
             Planning(store=bridge.plan),
             Trace(bridge, root),

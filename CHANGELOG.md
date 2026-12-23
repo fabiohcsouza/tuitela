@@ -20,6 +20,12 @@ change in any minor version.
   repository.
 - Chat: `/memory` has a second notebook, read in every project, and can write, edit, archive and bring back a note. The
   assistant asks before it writes a note for every project, in every permission mode.
+- Chat: `/tidy` reads the conversations that ended and proposes notes to write, merge or archive, in a list to accept or
+  refuse. A setting makes it read them by itself.
+- Chat: a conversation no longer fills the window of the model: old turns become a summary on their own, and the
+  assistant can search all that was said.
+- Chat: `/goals` lets the assistant go on by itself through a list of goals, up to a number of turns and of dollars, in
+  the permission mode you choose for it.
 
 ### Changed
 - Chat: the panels, the messages and the field line up, the side panel leaves out the sections with nothing to show,

@@ -46,7 +46,7 @@ def elsewhere(m: Chat, there: Talk, msg: Any, update: Callable[[Chat, Any], Any]
     when it needs you or ends. A request waits there: its dialog opens with the conversation."""
     result = update(switch(m, there.number), msg)
     moved, effects = result if isinstance(result, tuple) else (result, None)
-    ended = isinstance(msg, (Done, Failed, Compacted))
+    ended = isinstance(msg, (Done, Failed, Compacted)) and not moved.busy  # with goals, the next turn began
     if ended:
         moved = moved.set(unseen=True)
     news = fx.toast(moved.name, TOAST_KINDS.get(moved.status, "success"), moved.status)

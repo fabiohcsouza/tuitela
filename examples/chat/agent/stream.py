@@ -24,12 +24,14 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.openrouter import OpenRouterModel, OpenRouterModelSettings
 from pydantic_ai.settings import ModelSettings
+from pydantic_ai.usage import RunUsage
 from pydantic_ai_harness.planning import PlanItem
 from pydantic_ai_harness.sub_agents import DelegationTasks
 
-from .bridge import Bridge, Changed, Traced
+from .bridge import Bridge, Step
 from .build import build_agent
 from .config import ROOT
+from .goals import Work
 from .providers import error_text
 from .team import Reports, task_news
 
@@ -85,6 +87,7 @@ class Failed:
     run: int
     error: str
     history: tuple = ()  # the turn that failed (prompt + what went wrong), so the model knows about it next time
+    tokens: tuple[int, int] = (0, 0)
 
 
 def failed_turn(history: tuple, prompt: str, error: str) -> tuple:
@@ -133,16 +136,19 @@ class Request:
     number: int = 1  # of the conversation
     inbox: Any = None  # what other conversations wrote to this one, when this answer is to read it
     plan: tuple[PlanItem, ...] = ()  # as the last answer left it
+    said: tuple[tuple[str, str], ...] = ()  # (who, text) of all the conversation, for the agent to search
+    window: int = 0  # tokens the model takes, when the provider says
+    work: Work | None = None  # the goal, when the agent goes on alone
     tasks: DelegationTasks = field(default_factory=DelegationTasks)  # its sub-agents: `tasks.cancel(id)` stops one
 
 
-async def last_steps(bridge: Bridge, waiting: asyncio.Future) -> list[Traced | Changed]:
+async def last_steps(bridge: Bridge, waiting: asyncio.Future) -> list[Step]:
     """The steps still in the queue when a turn ends. A request there has nobody left waiting for its answer."""
     await asyncio.sleep(0)  # what was put in the queue reaches `waiting`
     left = [waiting.result()] if waiting.done() else []
     while not bridge.queue.empty():
         left.append(bridge.queue.get_nowait())
-    return [step for step in left if isinstance(step, (Traced, Changed))]
+    return [step for step in left if isinstance(step, Step)]
 
 
 async def told(ev: Any, bridge: Bridge, run: int) -> list[Any]:
@@ -192,22 +198,25 @@ def ask(req: Request):
         bridge = Bridge(req.run)
         await bridge.plan.set_items(list(req.plan))
         pending: set[asyncio.Future] = set()
-        mine = str(req.number)
+        mine, used = str(req.number), RunUsage()
         try:
             agent = build_agent(req.model, bridge, mode=req.mode, root=req.root, number=req.number, inbox=req.inbox,
-                                remembered=req.remembered if req.remembered is not None else set())
+                                remembered=req.remembered if req.remembered is not None else set(), said=req.said,
+                                window=req.window, work=req.work)
             async with req.tasks.opened(), agent.run_stream_events(
                     req.prompt, message_history=list(req.history), model_settings=thinking(req.model, req.effort),
-                    cancellation_token=req.token, conversation_id=mine,
+                    cancellation_token=req.token, conversation_id=mine, usage=used,
                     capabilities=[Reports(req.tasks, conversation_id=mine, priority="asap")]) as events:
                 with req.tasks.bind():
                     async for msg in merged(events.__aiter__(), bridge, req.run, pending):
                         yield msg
         except RunCancelled:
-            yield Failed(req.run, STOPPED, failed_turn(req.history, req.prompt, "the user stopped it"))
+            yield Failed(req.run, STOPPED, failed_turn(req.history, req.prompt, "the user stopped it"),
+                         (used.input_tokens, used.output_tokens))
         except Exception as e:  # noqa: BLE001 - any failure of a turn is shown in the conversation
             error = error_text(e, req.model)
-            yield Failed(req.run, error, failed_turn(req.history, req.prompt, error))
+            yield Failed(req.run, error, failed_turn(req.history, req.prompt, error),
+                         (used.input_tokens, used.output_tokens))
         finally:
             for f in pending:
                 f.cancel()

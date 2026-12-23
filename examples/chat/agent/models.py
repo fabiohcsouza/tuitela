@@ -59,6 +59,8 @@ def _model_limits(item: dict) -> tuple[int, float, float]:
         prices = float(pricing.get("prompt", "")), float(pricing.get("completion", ""))
     except (TypeError, ValueError):
         prices = 0.0, 0.0
+    if min(prices) < 0:  # -1: it depends on the model that a router picks
+        prices = 0.0, 0.0
     return (ctx if isinstance(ctx, int) and ctx > 0 else 0, *prices)
 
 

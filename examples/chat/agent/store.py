@@ -223,6 +223,13 @@ def list_sessions() -> list[tuple[str, str]]:
     return out
 
 
+def ended_sessions(root: Path) -> list[tuple[str, tuple[tuple[str, str], ...]]]:
+    """[(id, ((role, text) of each message))] of the saved conversations of a project, newest first."""
+    return [(name, tuple((str(e.get("role")), str(e.get("text", ""))) for e in data.get("entries") or ()
+                         if isinstance(e, dict)))
+            for name, data in _saved() if data.get("root") == str(root)]
+
+
 def saved_projects() -> tuple[Path, ...]:
     """The folders of the saved conversations that still exist, the latest first."""
     roots = dict.fromkeys(str(data.get("root") or "") for _, data in _saved())

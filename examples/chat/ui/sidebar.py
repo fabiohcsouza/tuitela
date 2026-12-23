@@ -10,10 +10,12 @@ from .bench.update import cmd_edit
 from .changes import change_row
 from .commands import cmd_rename, toggle_section
 from .config import PENCIL
+from .goals import goal_rows
 from .notes import open_note
 from .plan import progress, step_row
 from .state import Chat, Entry, counted
 from .tasks import running_summary, task_row
+from .tidy import cmd_tidy
 from .tool_text import arguments
 
 SIDEBAR_WIDTH = 36
@@ -82,6 +84,8 @@ def sections(m: Chat):
         if e.role == "tool":
             tools[e.text] = tools.get(e.text, 0) + 1
     yield context_section(m)
+    if m.quest:
+        yield side_section(m, "Goals", f"{m.quest.met}/{len(m.quest.goals)}", *goal_rows(m))
     if m.plan:
         yield side_section(m, "Plan", progress(m), *map(step_row, m.plan))
     if m.tasks:
@@ -96,7 +100,13 @@ def sections(m: Chat):
     yield side_section(m, "Instructions", m.instructions or "none",
                        file_row(m.instructions) if m.instructions else Text(NO_INSTRUCTIONS, style="$muted"))
     yield side_section(m, "Memory", counted(len(m.notes), "note"),
-                       *(map(note_row, m.notes) if m.notes else [Text("none yet", style="$muted")]))
+                       *(map(note_row, m.notes) if m.notes else [Text("none yet", style="$muted")]),
+                       *([changes_row(m)] if m.reviewed else []))
+
+
+def changes_row(m: Chat):
+    text = f"{counted(len(m.reviewed.proposals), 'change')} to look at"
+    return Clickable(Text(text, style="$secondary"), on_click=cmd_tidy, key="tidy", tip="accept or refuse them (/tidy)")
 
 
 def sidebar(m: Chat):

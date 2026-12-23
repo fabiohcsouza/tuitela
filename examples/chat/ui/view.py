@@ -193,8 +193,8 @@ def body(text: str, markdown: bool):
 
 
 def mode_badge(m: Chat):
-    color = MODE_COLORS.get(m.mode, "$muted")
-    badge = Text(("● ", color), (m.mode, f"bold {color}"), wrap=False)
+    color = MODE_COLORS.get(m.acting_mode, "$muted")
+    badge = Text(("● ", color), (m.acting_mode, f"bold {color}"), wrap=False)
     return Clickable(badge, on_click=next_mode if m.idle else None, key="mode",
                      tip="permission mode: click or shift+tab to switch")
 
@@ -274,7 +274,7 @@ def view(m: Chat):
 
 def focus(m: Chat, talk: Node, room: bool = False):
     """Focus mode: the conversation and the field, in a column that is easy to read. The permissions stay in sight."""
-    note = f"{m.mode} · {FOCUS_KEY} ends focus"
+    note = f"{m.acting_mode} · {FOCUS_KEY} ends focus"
     if m.bench_shown or not room:
         yield Col(*middle(m, talk, beside=room, summed=False, note=note), gap=1, grow=1)
         return
@@ -295,7 +295,7 @@ def screen(m: Chat, talk: Node, *, wide: bool = False, beside: bool = False, cha
     with Dock(top=top, left=chat_list(m) if chats else None, right=sidebar(m) if side else None,
               bottom=footer, gap=1, grow=1), Col(gap=1):
         # without the header, what is in effect shows on the border of the field
-        note = "" if m.prefs.header else f"permissions: {m.mode} · thinking: {m.effort} · {m.model_name}"
+        note = "" if m.prefs.header else f"permissions: {m.acting_mode} · thinking: {m.effort} · {m.model_name}"
         yield from middle(m, talk, beside=beside, summed=not chats, note=note)
 
 

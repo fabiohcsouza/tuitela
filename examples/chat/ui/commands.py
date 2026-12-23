@@ -38,6 +38,7 @@ from .config import NO_PROVIDER, TERMINAL_KEY
 from .connect import cmd_connect, use_model
 from .debug import cmd_debug
 from .env import cmd_env
+from .goals import cmd_goals
 from .mentions import match_files, mention_at_cursor
 from .notes import cmd_memory
 from .own import cmd_hooks, cmd_instructions
@@ -45,6 +46,7 @@ from .plan import cmd_plan
 from .servers import cmd_mcp
 from .state import Chat, Entry, counted
 from .tasks import cmd_tasks
+from .tidy import cmd_tidy
 
 SHORTCUTS = (
     ("enter", "send the message"),
@@ -123,7 +125,8 @@ def cmd_clear(m: Chat, _arg: str):
 def do_clear(m: Chat) -> Chat:
     # a background command goes on, so it stays in sight
     return m.set(entries=(), history=(), tokens=(0, 0), context=0, cost=0.0, scroll=0, title="", edits=(),
-                 failed=False, unseen=False, tasks=m.commands, plan=(), trace=ListState(), woken=0)
+                 failed=False, unseen=False, tasks=m.commands, plan=(), trace=ListState(), woken=0,
+                 quest=None)
 
 
 MAX_TITLE = 60
@@ -223,6 +226,7 @@ PREFS = (  # (Prefs field, label, help)
     ("chats", "Chat list", "open conversations and what each one is doing (f4)"),
     ("sidebar", "Side panel", "context, plan, changes, files, tools, instructions and memory (ctrl+b)"),
     ("intro", "Opening animation", "the pixel logo when the chat opens"),
+    ("upkeep", "Look after the memory", "read ended conversations and propose changes to the notes (costs tokens)"),
     ("compact", "Compact", "group the agent steps (thinking, tools); the rest stays apart"),
 )
 
@@ -328,6 +332,8 @@ COMMANDS = (
             mode_options),
     Command("thinking", "how much the model thinks", _choice("effort", EFFORTS, "thinking"),
             effort_options),
+    Command("tidy", "read the conversations that ended and look after the memory", cmd_tidy, anytime=True),
+    Command("goals", "let the assistant go on by itself through a list of goals", cmd_goals),
     Command("tasks", "see the sub-agents and background commands, or stop one", cmd_tasks, anytime=True),
     Command("plan", "see the steps the assistant wrote for itself", cmd_plan, anytime=True),
     Command("changes", "see the files the assistant changed", cmd_changes, anytime=True),

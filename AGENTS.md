@@ -170,7 +170,9 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   inside the project folder; `@` mentions refuse secrets (`.env`, keys, SSH files) and paths outside the project, also
   after following links. Writes and commands go through the permission dialog, `read-only` by default. The agent's
   notes about a project stay in the chat's state folder, never in the project; in `read-only` they ask too. One for
-  every project asks in every mode (`GENERAL_WRITES` in `agent/notes.py`).
+  every project asks in every mode (`GENERAL_WRITES` in `agent/notes.py`). What `/tidy` proposes is written only after
+  the person accepts it, seeing the whole text, and never from the result of a tool (`agent/upkeep.py`). An agent that
+  goes on alone (`/goals`) has a limit of turns, one of money when the price is known, and the questions of any turn.
 - Subprocesses take argv lists, never a shell string. No secrets in code, tests or snapshots.
 
 ## Commits and docs

@@ -1,0 +1,62 @@
+"""An agent that goes on alone, from one goal to the next: what it is told, how it says that a goal is met, and the
+money it may spend. The screen (ui/goals.py) starts each turn and counts them."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from pydantic_ai import RunContext, Tool
+from pydantic_ai.capabilities import AbstractCapability
+from pydantic_ai.exceptions import UsageLimitExceeded
+from pydantic_ai.models import ModelRequestContext
+
+from .bridge import Bridge, GoalMet
+
+SPENT = "the money for these goals is spent"
+ALONE = """You work alone through a list of goals of the user, one at a time, turn after turn. The goal now:
+
+{goal}
+
+Do what brings it closer, and nothing beyond it. When it is met, check the result, then call finish_goal. Without that
+call you get another turn for the same goal. When only the user can decide or do something, use ask_user_question."""
+
+
+@dataclass(frozen=True)
+class Work:
+    """The part of the goals that one turn needs."""
+
+    goal: str
+    dollars: float | None = None  # left to spend; None: no limit
+    prices: tuple[float, float] = (0.0, 0.0)  # of an input and an output token
+
+
+def finish_tool(bridge: Bridge) -> Tool:
+    async def finish_goal(report: str) -> str:
+        """Say that the goal is met. Call it only after you checked the result.
+
+        Args:
+            report: what was done and how it was checked, in a few lines.
+        """
+        bridge.note(GoalMet(bridge.run, report))
+        return "Noted. End your answer: the next goal comes in another turn."
+
+    return Tool(finish_goal)
+
+
+@dataclass
+class Purse(AbstractCapability[Any]):
+    """Stops the turn when its money is spent. The assistant and its sub-agents count together.
+
+    shortcut: the price of a request is known when it ends, so the last one can go over; reserve its largest cost if
+    that ever matters."""
+
+    work: Work
+
+    async def before_model_request(self, ctx: RunContext[Any], request_context: ModelRequestContext,
+                                   ) -> ModelRequestContext:
+        price_in, price_out = self.work.prices
+        spent = ctx.usage.input_tokens * price_in + ctx.usage.output_tokens * price_out
+        if self.work.dollars is not None and spent >= self.work.dollars:
+            raise UsageLimitExceeded(SPENT)
+        return request_context

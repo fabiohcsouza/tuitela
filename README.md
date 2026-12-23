@@ -1144,6 +1144,22 @@ can also edit, archive, bring back and delete a note. An archived one leaves wha
 the assistant asks before it writes a note, and for the notebook of every project it asks in every mode. The notes are
 in `~/.local/state/tuitela-chat`, outside the repository.
 
+`/tidy` looks after them. The model reads the conversations of the project that ended and proposes what to write, what
+to merge and what to archive, such as a note not used in 60 days. A list shows each change with its text, and you accept
+or refuse them. Nothing is deleted: a text that is replaced goes to the archive. With "Look after the memory" in
+`/settings`, off at first because it costs tokens, the chat reads them by itself when five or more have ended. It checks
+that once each time it is open, after an answer, and the list waits for you in the side panel.
+
+A conversation can go on for as long as you want: before the window of the model is full, its old turns become a
+summary. All of it stays on the screen and on disk, and the assistant can search it. `/compact` does the same at any
+time.
+
+`/goals` lets the assistant go on by itself. You write a list of goals and set the limits: how many turns, how many
+dollars (when the price of the model is known) and the permission mode, which ends with the goals, as does what you
+allow meanwhile. It takes one goal at a time and goes to the next when it says that one is met. It stops at a limit,
+when a turn fails or with `esc`, and waits for you when it has a question or needs a permission. The last request can go
+a little over the dollars, since its price is known when it ends.
+
 `/env` keeps the tokens and settings the commands of the agent need, for every project or for one, each with a line that
 says when to use it. The agent reads the name and that line, never the value of a secret. A secret goes only to a
 command that asks for it by name, and the chat asks you each time, whatever the permission mode: the dialog shows the
