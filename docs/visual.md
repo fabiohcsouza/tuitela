@@ -9,7 +9,7 @@ The Visual pages of the demo (`uv run tuitela`): what each one shows, how it loo
 Charts: Progress (with smooth animation, gradient, a stack, and a look that changes with a key), Sparkline,
 BarChart and a Spinner whose kind changes with a key.
 
-![Charts](images/pages/visual-charts.gif)
+![Charts](../assets/images/pages/visual-charts.gif)
 
 ```python
 Progress(m.value, label=True)      Progress(0.8, gradient=("$primary", "$success"))
@@ -29,7 +29,7 @@ The whole page: [tuitela/demo/pages/visual/charts.py](../tuitela/demo/pages/visu
 Chart options, each switched live with a key on one chart: the colors of a Heatmap, a LineChart without its axis
 labels, a Plot with its own limits and no legend, the three modes of a Canvas; and the protocol of an Image.
 
-![Chart options](images/pages/visual-chart-options.gif)
+![Chart options](../assets/images/pages/visual-chart-options.gif)
 
 ```python
 Heatmap(grid, colors=("$surface", "$primary"))       # from the least to the most
@@ -46,7 +46,7 @@ The whole page: [tuitela/demo/pages/visual/options.py](../tuitela/demo/pages/vis
 
 Graphics: animated Canvas, Plot (line, points and bars), QRCode, Pixels and Image.
 
-![Graphics](images/pages/visual-graphics.gif)
+![Graphics](../assets/images/pages/visual-graphics.gif)
 
 ```python
 Canvas(40, 10).circle(40, 20, 12, "$muted").line(0, 0, 79, 39, "$primary")
@@ -65,7 +65,7 @@ Diagrams written as text (flowchart and sequence, redrawn while you type) or bui
 GraphView and a Sequence drawn by SequenceView, also as a SIP call that grows, in the compact form: mark a step to
 read its message, and show the address and the codec of its SDP under the arrow.
 
-![Diagrams](images/pages/visual-diagrams.gif)
+![Diagrams](../assets/images/pages/visual-diagrams.gif)
 
 ```python
 Diagram("""
@@ -87,7 +87,7 @@ The whole page: [tuitela/demo/pages/visual/diagrams.py](../tuitela/demo/pages/vi
 Node editor: boxes with ports, wires dragged from an output to an input, keyboard wiring, and a callback for
 every change or for each kind of it.
 
-![Node editor](images/pages/visual-node-editor.gif)
+![Node editor](../assets/images/pages/visual-node-editor.gif)
 
 ```python
 boxes = (NodeBox("a", outputs=("out",)), NodeBox("b", at=(20, 0), inputs=("in",)))
@@ -108,7 +108,7 @@ The whole page: [tuitela/demo/pages/visual/nodes.py](../tuitela/demo/pages/visua
 Timers: a stopwatch and a countdown (TimerState) that count by themselves, on_done, Gauge, Heatmap, and
 Progress of tasks (Task) with their count, rate and ETA on the same clock.
 
-![Timers](images/pages/visual-timers.gif)
+![Timers](../assets/images/pages/visual-timers.gif)
 
 ```python
 watch: TimerState = TimerState()     timer: TimerState = TimerState(10)  # model
@@ -128,7 +128,7 @@ The whole page: [tuitela/demo/pages/visual/timers.py](../tuitela/demo/pages/visu
 Animations: a Tween whose easing changes with a key (and plays again), a Spring, pulse, blend, typed text and
 BigText in a gradient, all on the App's clock.
 
-![Animations](images/pages/visual-animations.gif)
+![Animations](../assets/images/pages/visual-animations.gif)
 
 ```python
 tween = Tween(0, 1, frames=40, ease="out").started()       # in update
@@ -146,7 +146,7 @@ The whole page: [tuitela/demo/pages/visual/animations.py](../tuitela/demo/pages/
 
 Effects: text reveal and decode, matrix rain, snow and fireworks, each behind a card; all play by themselves.
 
-![Effects](images/pages/visual-effects.gif)
+![Effects](../assets/images/pages/visual-effects.gif)
 
 ```python
 Reveal("Hello", speed=2)        Reveal("ACCESS GRANTED", decode=True, on_done=unlock)
@@ -164,7 +164,7 @@ Effect variants: one ambient effect (Rain, Snow or Fireworks) whose color and de
 Logo in two colors at a fixed scale, a Reveal with no cursor, one that decodes from its own seed, and a Shimmer in
 other colors. Enter plays them again.
 
-![Effect variants](images/pages/visual-effect-variants.gif)
+![Effect variants](../assets/images/pages/visual-effect-variants.gif)
 
 ```python
 Rain(color="$primary", density=1.0)     Snow(color="$secondary", density=0.8)
@@ -182,7 +182,7 @@ The whole page: [tuitela/demo/pages/visual/variants.py](../tuitela/demo/pages/vi
 
 Logo: big pixel letters that appear pixel by pixel, in the wide or small font, with a subtitle and rain.
 
-![Logo](images/pages/visual-logo.gif)
+![Logo](../assets/images/pages/visual-logo.gif)
 
 ```python
 Logo("myapp", subtitle="v1.0", rain=True)        # plays by itself on the App's clock
@@ -198,7 +198,7 @@ The whole page: [tuitela/demo/pages/visual/logo.py](../tuitela/demo/pages/visual
 
 BigText: block letters for numbers and short words, in one style or a gradient per column.
 
-![BigText](images/pages/visual-bigtext.gif)
+![BigText](../assets/images/pages/visual-bigtext.gif)
 
 ```python
 BigText("12:45")                                 # style="$primary" by default
@@ -214,7 +214,7 @@ The whole page: [tuitela/demo/pages/visual/bigtext.py](../tuitela/demo/pages/vis
 
 Widgets+: braille LineChart, clickable Calendar and Diff.
 
-![Widgets+](images/pages/visual-widgets.gif)
+![Widgets+](../assets/images/pages/visual-widgets.gif)
 
 ```python
 LineChart([cpu, mem], colors=("$primary", "$secondary"))
@@ -230,7 +230,7 @@ The whole page: [tuitela/demo/pages/visual/widgets.py](../tuitela/demo/pages/vis
 
 Dashboard: a Grid of cards with live data and sections that open and close.
 
-![Dashboard](images/pages/visual-dashboard.gif)
+![Dashboard](../assets/images/pages/visual-dashboard.gif)
 
 ```python
 Grid(*cards, columns=4, gap=1)

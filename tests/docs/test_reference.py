@@ -19,8 +19,9 @@ from tuitela.demo.page import GROUPS, Page
 from tuitela.render.node import Node
 
 DOCS = Path(__file__).parents[2] / "docs"
+IMAGES = "../assets/images"  # from docs/
 START, END = "<!-- reference: written by tests/docs/test_reference.py -->", "<!-- reference: end -->"
-EXAMPLE = {"Terminal": "images/terminal-demo.gif"}  # a page shown by an example's animation, not by its own image
+EXAMPLE = {"Terminal": f"{IMAGES}/terminal-demo.gif"}  # pages shown by the animation of an example
 FORMATS = ("gif", "svg")  # a page's image: the animation when it has one, else the still
 
 
@@ -38,7 +39,7 @@ def image(page: Page) -> str:
     """The page's image, as a path from docs/: the first of FORMATS that exists (the still's name when none does)."""
     if page.name in EXAMPLE:
         return EXAMPLE[page.name]
-    paths = [f"images/pages/{slug(f'{page.group} {page.name}')}.{kind}" for kind in FORMATS]
+    paths = [f"{IMAGES}/pages/{slug(f'{page.group} {page.name}')}.{kind}" for kind in FORMATS]
     return next((path for path in paths if (DOCS / path).exists()), paths[-1])
 
 
@@ -138,5 +139,5 @@ def test_every_public_node_is_in_a_sample():
 
 def test_a_page_has_one_image_only():
     twice = [slug(f"{page.group} {page.name}") for page in demo.PAGES
-             if all((DOCS / f"images/pages/{slug(f'{page.group} {page.name}')}.{kind}").exists() for kind in FORMATS)]
+             if all((DOCS / f"{IMAGES}/pages/{slug(f'{page.group} {page.name}')}.{kind}").exists() for kind in FORMATS)]
     assert not twice, f"an animation and a still of the same page: {twice}"

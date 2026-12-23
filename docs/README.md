@@ -10,93 +10,93 @@ demo page with its image and its code
 
 **The banner**: the `Logo` widget drawing the name over rain, as the chat example opens.
 
-![Banner](images/banner.gif)
+![Banner](../assets/images/banner.gif)
 
 **The demo**: moving through the pages, typing in a form, opening the command finder and a confirm dialog.
 
-![The demo](images/demo.gif)
+![The demo](../assets/images/demo.gif)
 
 **Counter**: `+` and `-`, then the buttons; below zero the value turns red.
 
-![Counter](images/counter-demo.gif)
+![Counter](../assets/images/counter-demo.gif)
 
 **Todo**: adding a task, checking it, and clearing the done ones through the confirm dialog.
 
-![Todo](images/todo-demo.gif)
+![Todo](../assets/images/todo-demo.gif)
 
 **Pomodoro**: a one-minute focus cycle, from the start to the break.
 
-![Pomodoro](images/pomodoro-demo.gif)
+![Pomodoro](../assets/images/pomodoro-demo.gif)
 
 **Countdown**: a preset and a custom timer, big digits then the arc, fireworks when it ends.
 
-![Countdown](images/countdown-demo.gif)
+![Countdown](../assets/images/countdown-demo.gif)
 
 **Explorer**: a text file, Markdown, an image and code in the preview.
 
-![Explorer](images/explorer-demo.gif)
+![Explorer](../assets/images/explorer-demo.gif)
 
 **Monitor**: live (simulated) readings, the process tree and a filter.
 
-![Monitor](images/monitor-demo.gif)
+![Monitor](../assets/images/monitor-demo.gif)
 
 **Editor**: a change, the file tree, and a substitution.
 
-![Editor](images/editor-demo.gif)
+![Editor](../assets/images/editor-demo.gif)
 
 **Pipeline**: a number changes and the values flow; a box is added, moved and wired with the mouse.
 
-![Pipeline](images/pipeline-demo.gif)
+![Pipeline](../assets/images/pipeline-demo.gif)
 
 **Terminal**: a few commands in a shell inside a panel.
 
-![Terminal](images/terminal-demo.gif)
+![Terminal](../assets/images/terminal-demo.gif)
 
 **Mux**: a split to the right, one below, a command in each pane and a zoom.
 
-![Mux](images/mux-demo.gif)
+![Mux](../assets/images/mux-demo.gif)
 
 **Inline**: a question, a choice and a progress bar inside a plain script.
 
-![Inline](images/inline-demo.gif)
+![Inline](../assets/images/inline-demo.gif)
 
 **Stress**: every load at once, with the frame meter.
 
-![Stress](images/stress-demo.gif)
+![Stress](../assets/images/stress-demo.gif)
 
 **Chat**: the opening logo, the `/` menu and the `/model` picker.
 
-![Chat](images/chat-demo.gif)
+![Chat](../assets/images/chat-demo.gif)
 
 **Snake**: the snake goes after the food and grows.
 
-![Snake](images/snake-demo.gif)
+![Snake](../assets/images/snake-demo.gif)
 
 **Merge**: tiles slide and merge into bigger ones.
 
-![Merge](images/merge-demo.gif)
+![Merge](../assets/images/merge-demo.gif)
 
 **Blocks**: pieces moved, turned and dropped into the well.
 
-![Blocks](images/blocks-demo.gif)
+![Blocks](../assets/images/blocks-demo.gif)
 
 ## Still images of the examples
 
 | | |
 |---|---|
-| **Counter** ![Counter](images/counter.svg) | **Todo** ![Todo](images/todo.svg) |
-| **Monitor** ![Monitor](images/monitor.svg) | **Explorer** ![Explorer](images/explorer.svg) |
-| **Editor** ![Editor](images/editor.svg) | **Chat** ![Chat](images/chat.svg) |
-| **Stress** ![Stress](images/stress.svg) | |
+| **Counter** ![Counter](../assets/images/counter.svg) | **Todo** ![Todo](../assets/images/todo.svg) |
+| **Monitor** ![Monitor](../assets/images/monitor.svg) | **Explorer** ![Explorer](../assets/images/explorer.svg) |
+| **Editor** ![Editor](../assets/images/editor.svg) | **Chat** ![Chat](../assets/images/chat.svg) |
+| **Stress** ![Stress](../assets/images/stress.svg) | |
 
 ## Demo pages
 
 | | |
 |---|---|
-| **Text and styles** ![Text and styles](images/demo-text.svg) | **Layout** ![Layout](images/demo-layout.svg) |
-| **Form** ![Form](images/demo-form.svg) | **Table** ![Table](images/demo-table.svg) |
-| **Charts** ![Charts](images/demo-charts.svg) | **Graphics** ![Graphics](images/demo-graphics.svg) |
-| **Dashboard** ![Dashboard](images/demo-dashboard.svg) | **A dialog over a page** ![Dialog](images/demo-dialog.svg) |
+| **Text and styles** ![Text and styles](../assets/images/demo-text.svg) | **Layout** ![Layout](../assets/images/demo-layout.svg) |
+| **Form** ![Form](../assets/images/demo-form.svg) | **Table** ![Table](../assets/images/demo-table.svg) |
+| **Charts** ![Charts](../assets/images/demo-charts.svg) | **Graphics** ![Graphics](../assets/images/demo-graphics.svg) |
+| **Dashboard** ![Dashboard](../assets/images/demo-dashboard.svg) | **A dialog over a page** ![Dialog](../assets/images/demo-dialog.svg) |
 
 <!-- reference: written by tests/docs/test_reference.py -->
 

@@ -1,6 +1,6 @@
 # tuitela
 
-![tuitela](docs/images/banner.gif)
+![tuitela](assets/images/banner.gif)
 
 [![lint](https://github.com/oornnery/tuitela/actions/workflows/lint.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/lint.yml)
 [![test](https://github.com/oornnery/tuitela/actions/workflows/test.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/test.yml)
@@ -14,7 +14,7 @@ Terminal UIs in pure Python. Your app is one immutable model, an `update` that t
 model, and a `view` that draws the model as a tree of widgets. Python 3.10+, no dependencies, Linux, macOS and
 Windows 10+.
 
-![The demo: moving through the pages and opening a dialog](docs/images/demo.gif)
+![The demo: moving through the pages and opening a dialog](assets/images/demo.gif)
 
 ## The idea
 
@@ -100,7 +100,7 @@ if __name__ == "__main__":
     print(f"ended at {final.count}")
 ```
 
-![The counter](docs/images/counter.svg)
+![The counter](assets/images/counter.svg)
 
 The view yields its nodes from top to bottom, and `with` puts what is yielded in its block inside a container
 (here a column, in a panel, in the center). `+` and `-` call `inc` and `dec`. Tab moves between the two buttons;
@@ -911,7 +911,7 @@ To see where the time goes, run any app with `TUITELA_PROFILE=1`: it prints per-
 render, diff, write) when the app ends. `App(meter=True)` with a `FrameMeter()` in the view shows the same
 numbers live.
 
-![The stress example: every load at once with the frame meter](docs/images/stress.svg)
+![The stress example: every load at once with the frame meter](assets/images/stress.svg)
 
 ## Catalog
 
@@ -1040,73 +1040,73 @@ Run them from a clone of the repository. Every screenshot and animation is in th
 **Counter** (`uv run python examples/counter.py`): the first app above. `+` and `-` or the buttons change the value,
 which turns red below zero.
 
-![Counter: the keys, then the buttons](docs/images/counter-demo.gif)
+![Counter: the keys, then the buttons](assets/images/counter-demo.gif)
 
-[Still image](docs/images/counter.svg)
+[Still image](assets/images/counter.svg)
 
 **Todo** (`uv run python examples/todo.py`): a list, a text field, a confirm dialog, focus moves and an undo
 for the task just deleted.
 
-![Todo: adding a task, checking it and clearing the done ones](docs/images/todo-demo.gif)
+![Todo: adding a task, checking it and clearing the done ones](assets/images/todo-demo.gif)
 
-[Still image](docs/images/todo.svg)
+[Still image](assets/images/todo.svg)
 
 **Pomodoro** (`uv run python examples/pomodoro.py`): focus and break cycles with `@update.every`, `BigText`, a
 gradient `Progress` and a `Slider` for the length. Every fourth break is a long one.
 
-![Pomodoro: a one-minute cycle, paused, then skipped to the break](docs/images/pomodoro-demo.gif)
+![Pomodoro: a one-minute cycle, paused, then skipped to the break](assets/images/pomodoro-demo.gif)
 
 **Countdown** (`uv run python examples/countdown.py`): several timers at once, with a name when you type one
 (`tea 3:00`), big digits or an arc, and fireworks when one ends.
 
-![Countdown: a preset and a custom timer, digits then the arc, fireworks at the end](docs/images/countdown-demo.gif)
+![Countdown: a preset and a custom timer, digits then the arc, fireworks at the end](assets/images/countdown-demo.gif)
 
 **Explorer** (`uv run python examples/explorer [folder]`): a file tree with image, code, Markdown and hex
 previews, bookmarks, sizes and guarded file actions. The preview follows a file that another program changes.
 
-![Explorer: a text file, Markdown, an image and code in the preview](docs/images/explorer-demo.gif)
+![Explorer: a text file, Markdown, an image and code in the preview](assets/images/explorer-demo.gif)
 
-[Still image](docs/images/explorer.svg)
+[Still image](assets/images/explorer.svg)
 
 **Monitor** (`uv run python examples/monitor`): a chart per metric (cores, memory, network, disks) and a process
 table or tree, read from `/proc` on Linux and simulated elsewhere.
 
-![Monitor: live readings, the process tree and a filter](docs/images/monitor-demo.gif)
+![Monitor: live readings, the process tree and a filter](assets/images/monitor-demo.gif)
 
-[Still image](docs/images/monitor.svg)
+[Still image](assets/images/monitor.svg)
 
 **Editor** (`uv run python -m examples.editor [file]`): a modal editor with buffers, a file tree, a finder and
 project search. It asks before saving over a file that changed on disk; `:e!` reads it again.
 
-![Editor: a change, the file tree and a substitution](docs/images/editor-demo.gif)
+![Editor: a change, the file tree and a substitution](assets/images/editor-demo.gif)
 
-[Still image](docs/images/editor.svg)
+[Still image](assets/images/editor.svg)
 
 **Pipeline** (`uv run python examples/pipeline.py`): dataflow on the node editor. Boxes and wires move with the
 mouse or the keys, and every value is recomputed when something changes.
 
-![Pipeline: a number changes, then a box is added and undone](docs/images/pipeline-demo.gif)
+![Pipeline: a number changes, then a box is added and undone](assets/images/pipeline-demo.gif)
 
 **Terminal** (`uv run python examples/terminal.py`): your shell inside a panel (`cmd.exe` on Windows).
 
-![Terminal: a few commands in a shell](docs/images/terminal-demo.gif)
+![Terminal: a few commands in a shell](assets/images/terminal-demo.gif)
 
 **Mux** (`uv run python examples/mux.py`): a terminal multiplexer with splits, tabs, zoom and typing into every
 pane at once.
 
-![Mux: a split to the right, one below, a command in each pane and a zoom](docs/images/mux-demo.gif)
+![Mux: a split to the right, one below, a command in each pane and a zoom](assets/images/mux-demo.gif)
 
 **Inline** (`uv run python -m examples.inline [name]`): small UIs inside a plain script: confirm, lists, text,
 masked input, password, progress, spinner and table. Without a name they run one after the other.
 
-![Inline: a question, a choice and a progress bar inside a plain script](docs/images/inline-demo.gif)
+![Inline: a question, a choice and a progress bar inside a plain script](assets/images/inline-demo.gif)
 
 **Stress** (`uv run python examples/stress.py`): a 100,000-row table, a log fed thousands of lines a second,
 charts at 60 fps and a long Markdown document, all at once, with the frame meter.
 
-![Stress: every load at once, with the frame meter](docs/images/stress-demo.gif)
+![Stress: every load at once, with the frame meter](assets/images/stress-demo.gif)
 
-[Still image](docs/images/stress.svg)
+[Still image](assets/images/stress.svg)
 
 **Chat** (`uv run --group chat python -m examples.chat`): an AI chat that streams answers, mentions files with
 `@`, runs `/commands` and asks before writing files or running commands. The file
@@ -1167,11 +1167,11 @@ them. What a hook prints shows in the debug pane. A file with an error stops the
 `f8` opens the debug pane: each request to the model, answer and tool of the assistant and its sub-agents, with how long
 it took; a click on a step shows its full text, up to 8,000 characters.
 
-![Chat: the assistant at work, with its plan, the files it changed and the debug pane](docs/images/chat-agent.svg)
+![Chat: the assistant at work, with its plan, the files it changed and the debug pane](assets/images/chat-agent.svg)
 
-![Chat: the opening logo, the / menu and the /model picker](docs/images/chat-demo.gif)
+![Chat: the opening logo, the / menu and the /model picker](assets/images/chat-demo.gif)
 
-[Still image](docs/images/chat.svg)
+[Still image](assets/images/chat.svg)
 
 **Games**, each one file: models, keys and timers, and a board drawn by a small `Node` of its own.
 
@@ -1182,9 +1182,9 @@ it took; a click on a step shows its full text, up to 8,000 characters.
 - **Blocks** (`uv run python examples/blocks.py`): falling pieces with a landing shadow, the next three pieces, a
   hold slot and rows that clear.
 
-![Snake: the snake goes after the food](docs/images/snake-demo.gif)
-![Merge: tiles slide and merge into bigger ones](docs/images/merge-demo.gif)
-![Blocks: pieces moved, turned and dropped into the well](docs/images/blocks-demo.gif)
+![Snake: the snake goes after the food](assets/images/snake-demo.gif)
+![Merge: tiles slide and merge into bigger ones](assets/images/merge-demo.gif)
+![Blocks: pieces moved, turned and dropped into the well](assets/images/blocks-demo.gif)
 
 ## The demo
 
@@ -1196,10 +1196,10 @@ theme and `f12` saves an SVG of the screen. The
 
 | | |
 |---|---|
-| ![Text and styles](docs/images/demo-text.svg) | ![Layout](docs/images/demo-layout.svg) |
-| ![Form](docs/images/demo-form.svg) | ![Table](docs/images/demo-table.svg) |
-| ![Charts](docs/images/demo-charts.svg) | ![Graphics](docs/images/demo-graphics.svg) |
-| ![Dashboard](docs/images/demo-dashboard.svg) | ![A confirm dialog over a page](docs/images/demo-dialog.svg) |
+| ![Text and styles](assets/images/demo-text.svg) | ![Layout](assets/images/demo-layout.svg) |
+| ![Form](assets/images/demo-form.svg) | ![Table](assets/images/demo-table.svg) |
+| ![Charts](assets/images/demo-charts.svg) | ![Graphics](assets/images/demo-graphics.svg) |
+| ![Dashboard](assets/images/demo-dashboard.svg) | ![A confirm dialog over a page](assets/images/demo-dialog.svg) |
 
 ## Status
 

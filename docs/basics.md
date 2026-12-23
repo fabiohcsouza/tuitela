@@ -8,7 +8,7 @@ The Basics pages of the demo (`uv run tuitela`): what each one shows, how it loo
 
 Text: styled spans, markup, theme colors, wrapping (w switches it) and alignment (a).
 
-![Text](images/pages/basics-text.svg)
+![Text](../assets/images/pages/basics-text.svg)
 
 ```python
 Text(("bold", "bold"), " normal ", ("struck", "strike $muted"))
@@ -26,7 +26,7 @@ The whole page: [tuitela/demo/pages/basics/text.py](../tuitela/demo/pages/basics
 Layout: Row/Col with grow, percentage and alignment (a switches it); Grid with sizes and spans; Fit; Box and
 Panel.
 
-![Layout](images/pages/basics-layout.svg)
+![Layout](../assets/images/pages/basics-layout.svg)
 
 ```python
 Row(Box("a", grow=1), Box("b", grow=2), Box("c", width="20%"), gap=1)
@@ -43,7 +43,7 @@ The whole page: [tuitela/demo/pages/basics/layout.py](../tuitela/demo/pages/basi
 More layout: wrap, padding, Align, the title and the subtitle of a Box on the side `t` picks, a dim Panel and a
 filled one, a sliding drawer (Align slide) and a Table with draggable rows.
 
-![Layout extras](images/pages/basics-layout-extras.gif)
+![Layout extras](../assets/images/pages/basics-layout-extras.gif)
 
 ```python
 Wrap(*chips, gap=1)   Box(child, padding=(1, 2))   Align(child, "right", "bottom")
@@ -64,7 +64,7 @@ Alignment: where a Row or a Col puts its children, switched by key. `align` on t
 the main one (j: the room the children leave free), and `min_height` and `max_height` as limits of a height, as
 `min_width` and `max_width` are of a width.
 
-![Alignment](images/pages/basics-alignment.svg)
+![Alignment](../assets/images/pages/basics-alignment.svg)
 
 ```python
 Col(a, b, align="center")          # "stretch" (the default), "start", "center", "end"
@@ -84,7 +84,7 @@ Boxes: one Box and one Panel of each kind, their options switched by a key: the 
 subtitle of a Box (t), the border of a Panel (b), its highlight pinned on or off (f), a callout (a Panel by kind, k)
 and a badge (a Text by variant, v); and a panel as wide as its text beside one that fills the row with a color.
 
-![Boxes](images/pages/basics-boxes.gif)
+![Boxes](../assets/images/pages/basics-boxes.gif)
 
 ```python
 Box(child, border=True, title="title", title_style="italic $warning")
@@ -106,7 +106,7 @@ Looks: the widgets that have two, drawn once: `s` switches them between the plai
 of color): Button, Checkbox, Switch, RadioGroup, Slider, Stepper, Tabs, Header and Footer. `look.set(solid=True)`
 makes the blocks the default of every widget, the buttons of the dialogs included.
 
-![Looks](images/pages/basics-looks.gif)
+![Looks](../assets/images/pages/basics-looks.gif)
 
 ```python
 Button("Save", solid=m.solid)     Checkbox(m.on, "sound", solid=True)
@@ -126,7 +126,7 @@ The whole page: [tuitela/demo/pages/basics/looks.py](../tuitela/demo/pages/basic
 Frame: Header, Footer and Help (the lines around an app), a Rule whose border and title switch by key (the line
 of a border or any character), Dock (edges around a body), Spacer and Clock.
 
-![Frame](images/pages/basics-frame.gif)
+![Frame](../assets/images/pages/basics-frame.gif)
 
 ```python
 Header("app", "3 tasks", right="v1.2", busy=m.saving, clock=True)   # clock="%H:%M"
@@ -148,7 +148,7 @@ Scrolling: a Viewport that scrolls by itself, one whose position lives in the mo
 with no scrollbar and one scrolled sideways; a vertical SplitPane and a Tooltip shown by a value, not by the
 pointer.
 
-![Scrolling](images/pages/basics-scrolling.gif)
+![Scrolling](../assets/images/pages/basics-scrolling.gif)
 
 ```python
 Viewport(child)                    # scrolls by itself: the wheel, pgup/pgdn, home/end
@@ -167,7 +167,7 @@ The whole page: [tuitela/demo/pages/basics/scroll.py](../tuitela/demo/pages/basi
 
 Custom components: a class with build() that returns the node tree, or yields it.
 
-![Components](images/pages/basics-components.svg)
+![Components](../assets/images/pages/basics-components.svg)
 
 ```python
 class Stat(Component):
@@ -197,7 +197,7 @@ Custom widgets: a Node draws itself (`_measure` and `_render`); a Widget also ta
 with events, which the App hands to `on_<event>`. Here a Level bar (a Node) and a star Rating (a Widget over a plain
 int).
 
-![Custom widgets](images/pages/basics-custom-widgets.gif)
+![Custom widgets](../assets/images/pages/basics-custom-widgets.gif)
 
 ```python
 class Level(Node):                               # only draws
@@ -225,7 +225,7 @@ The whole page: [tuitela/demo/pages/basics/custom.py](../tuitela/demo/pages/basi
 
 Panes: menu bar with submenus, draggable SplitPane, Tooltip, a Clickable with a tip and context menu.
 
-![Panes](images/pages/basics-panes.gif)
+![Panes](../assets/images/pages/basics-panes.gif)
 
 ```python
 bar: MenuState = MenuState(items=[("File", [("Export", ["PNG"])])], horizontal=True)
