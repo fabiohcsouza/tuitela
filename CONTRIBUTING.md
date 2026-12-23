@@ -269,3 +269,18 @@ code. To add one:
    edited by hand. `tests/docs` fails while a page has no image or a public node is in no sample.
 
 New library features also land in the demo and, where it fits, in the chat example.
+
+## The documentation site
+
+```bash
+uv run --group docs task docs          # http://localhost:8000/tuitela/, follows the pages and the docstrings
+uv run --group docs task docs-build    # writes it to build/site, and fails on a broken link
+```
+
+The site is made by [Zensical](https://zensical.org/) (`zensical.toml`), which needs Python 3.12 here. `docs/build.py`
+gathers its pages in `build/docs`: the Markdown of `docs/`, `CHANGELOG.md`, the pictures of `assets/` that they use, and
+one API entry per public name, filled from its docstring. The log and the RFCs stay out.
+
+To add a page, write it in `docs/` and put it in `nav` of `zensical.toml`. Links are the ones that work on GitHub
+(`../assets/images/counter.svg`); the script adjusts them. The code of the hand-written pages runs in
+`tests/docs/test_site.py`.

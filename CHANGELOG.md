@@ -39,6 +39,7 @@ change in any minor version.
 
 ## [0.3.12] - 2026-12-23
 
+- Editors and type checkers find `ListGroup` in `from tuitela import ListGroup`.
 ### Added
 - `SequenceView(compact=True)`: a step per row, with the text in the arrow, the participants without boxes and the
   ladder across the whole width. Long texts are cut with `…`.

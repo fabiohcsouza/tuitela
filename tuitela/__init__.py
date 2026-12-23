@@ -49,6 +49,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .render.style import Style
     from .render.syntax import Code
     from .render.theme import THEMES, Theme
+    from .widgets.common import ListGroup
     from .widgets.data.ast import ast_tree
     from .widgets.data.bullets import Bullets
     from .widgets.data.finder import Finder, FinderState, fuzzy_filter, fuzzy_match

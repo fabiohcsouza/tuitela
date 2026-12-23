@@ -5,6 +5,15 @@ One entry per work session, newest first. What each release changed for users is
 
 ## 2026-12-23
 
+- Did: a documentation site to run on this computer (Zensical and mkdocstrings): home, getting started, one guide, the
+  gallery and an API page per area, from the docstrings. Why: the README has over 1,200 lines, and nothing listed the
+  arguments of each name. The pages are gathered in `build/docs`, because Zensical reads one folder and the pictures are
+  in `assets/`.
+- Bug: `ListGroup` was public but missing from the imports for type checkers → only `_SOURCES` was checked against
+  `__all__` → both lists must have every public name → `test_type_checkers_and_the_api_see_every_public_name`.
+- Checked: `task lint`, `task type`, `task sec`, the whole test suite and `task docs-build`; the pages in a browser,
+  light and dark, 1280 and 375 pixels wide.
+
 - Did: the lasting chat and the upkeep of the memory, phases 6 and 7 of the RFC: old turns become a summary on their
   own, a tool searches the whole conversation, `/goals` goes on alone within limits, `/tidy` proposes changes to the
   notes.

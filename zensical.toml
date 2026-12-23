@@ -1,0 +1,92 @@
+# The documentation site. `docs/build.py` gathers the pages in build/docs and runs Zensical; see the tasks `docs` and
+# `docs-build` in pyproject.toml.
+[project]
+site_name = "tuitela"
+site_description = "Terminal UIs in pure Python: an immutable model, a view, and widgets that wire themselves"
+site_url = "https://oornnery.github.io/tuitela/"
+repo_url = "https://github.com/oornnery/tuitela"
+repo_name = "oornnery/tuitela"
+docs_dir = "build/docs"
+site_dir = "build/site"
+nav = [
+  { "Home" = "index.md" },
+  { "Getting started" = "getting-started.md" },
+  { "Guides" = [
+    { "Model, update and view" = "guides/model-update-view.md" },
+  ] },
+  { "Gallery" = [
+    "gallery.md",
+    { "Basics" = "basics.md" },
+    { "Input" = "input.md" },
+    { "Data" = "data.md" },
+    { "Visual" = "visual.md" },
+    { "App" = "app.md" },
+  ] },
+  { "API" = [
+    "api/index.md",
+    { "App and model" = "api/app.md" },
+    { "Layout" = "api/layout.md" },
+    { "Text, style and themes" = "api/render.md" },
+    { "Input" = "api/input.md" },
+    { "Data" = "api/data.md" },
+    { "Feedback" = "api/feedback.md" },
+    { "Frame and dialogs" = "api/frame.md" },
+    { "Graphics" = "api/graphics.md" },
+    { "Visual effects" = "api/effects.md" },
+    { "Editor and terminal" = "api/editor.md" },
+    { "Effects (fx)" = "api/fx.md" },
+    { "Writing a widget" = "api/widget.md" },
+    { "Testing" = "api/testing.md" },
+  ] },
+  { "Changelog" = "changelog.md" },
+]
+
+[project.theme]
+features = [
+  "content.code.annotate",
+  "content.code.copy",
+  "content.tabs.link",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.tabs",
+  "navigation.top",
+  "search.highlight",
+  "toc.follow",
+]
+
+[project.theme.icon]
+logo = "lucide/square-terminal"
+
+# Without the first one, the theme of the first visit stays when the system changes.
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to the light theme"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to the dark theme"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Follow the system theme"
+
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["."]
+
+[project.plugins.mkdocstrings.handlers.python.options]
+heading_level = 2
+members_order = "source"
+merge_init_into_class = true  # the arguments of a widget are those of its `__init__`, which has no docstring
+show_root_heading = true
+show_root_full_path = false
+show_source = false
+show_bases = false
+show_signature_annotations = true
+separate_signature = true
+line_length = 80
