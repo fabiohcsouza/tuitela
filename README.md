@@ -1129,6 +1129,13 @@ one is doing, with a button to stop it; the commands stop when the chat closes. 
 write to each other: a message wakes an idle one, up to five times in a row until you write again, and what it does
 then always asks first, whatever the mode of its conversation.
 
+`alt+a` goes to Home, a chat that is always there, first in the list and apart from the projects. It opens with the app
+as you left it, and `/clear` is what empties it. Talk to it about anything, or ask it to hand a task to a project: it
+opens a chat there, in the background, and the answer comes back to it as a message. It has no files and no commands; an
+MCP server works there once you turn it on for Home. It only opens chats in projects you have opened before, up to five
+in one answer, and the chat it opens starts in `read-only`. When a message of another chat or a goal started its turn, it asks before each one. With two windows of
+the chat open, Home is in the first.
+
 `f6` opens the files of the project beside the conversation (in its place under 114 columns): the tree and the
 previews of the explorer example, and `enter` or `alt+e` opens a file in the modal editor, which opens and saves only
 inside the project. An open file follows what the agent writes; one with unsaved changes is kept, and saving it asks

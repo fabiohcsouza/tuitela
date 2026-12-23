@@ -166,7 +166,9 @@ def need_model(m: Chat):
 
 
 def use_model(m: Chat, name: str):
-    return m.set(model=name).add(Entry("info", f"model: `{name}`")), save_model(name)
+    """The chat that is always there opens with the app, maybe before any provider: a model it cannot use gives way."""
+    others = tuple(t.set(model=name) if t.home and not m.can_use(t.model) else t for t in m.others)
+    return m.set(model=name, others=others).add(Entry("info", f"model: `{name}`")), save_model(name)
 
 
 def models_failed(m: Chat, msg: ModelsFailed) -> Chat:

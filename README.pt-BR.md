@@ -1141,6 +1141,13 @@ fazendo, com um botão para parar; os comandos param quando o chat fecha. Agente
 para o outro: uma mensagem acorda um que está parado, até cinco vezes seguidas enquanto você não escreve, e o que ele
 faz nessa hora sempre pergunta antes, seja qual for o modo da conversa.
 
+`alt+a` vai para o Home, um chat que está sempre lá, o primeiro da lista e separado dos projetos. Ele abre com o app do
+jeito que você deixou, e é o `/clear` que o esvazia. Converse com ele sobre qualquer coisa, ou peça para passar uma
+tarefa a um projeto: ele abre um chat lá, em segundo plano, e a resposta volta para ele como mensagem. Ele não tem
+arquivos nem comandos; um servidor MCP funciona lá depois que você o liga para o Home. Só abre chats em projetos que você já abriu, até cinco por resposta, e o chat que ele
+abre começa em `read-only`. Quando a mensagem de outro chat ou uma meta começou o turno dele, ele pergunta antes de
+abrir cada um. Com duas janelas do chat abertas, o Home fica na primeira.
+
 `f6` abre os arquivos do projeto ao lado da conversa (no lugar dela com menos de 114 colunas): a árvore e as prévias
 do exemplo explorer, e `enter` ou `alt+e` abre um arquivo no editor modal, que só abre e grava dentro do projeto. Um
 arquivo aberto acompanha o que o agente grava; um com mudanças não salvas fica como está, e salvar pergunta antes.

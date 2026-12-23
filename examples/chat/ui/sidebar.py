@@ -97,8 +97,9 @@ def sections(m: Chat):
     if tools:
         yield side_section(m, "Tools", counted(sum(tools.values()), "call"),
                            *(fact(f"{n}×", name) for name, n in tools.items()))
-    yield side_section(m, "Instructions", m.instructions or "none",
-                       file_row(m.instructions) if m.instructions else Text(NO_INSTRUCTIONS, style="$muted"))
+    if not m.home:
+        yield side_section(m, "Instructions", m.instructions or "none",
+                           file_row(m.instructions) if m.instructions else Text(NO_INSTRUCTIONS, style="$muted"))
     yield side_section(m, "Memory", counted(len(m.notes), "note"),
                        *(map(note_row, m.notes) if m.notes else [Text("none yet", style="$muted")]),
                        *([changes_row(m)] if m.reviewed else []))
@@ -119,4 +120,5 @@ def sidebar(m: Chat):
             if m.branch:
                 yield fact("branch", m.branch)
         yield Viewport(Box(Col(*sections(m), gap=1), padding=BESIDE_BAR), grow=1)
-        yield Box(Text(str(m.root), style="$muted", wrap=False), padding=BESIDE_BAR)
+        where = "apart from the projects" if m.home else str(m.root)
+        yield Box(Text(where, style="$muted", wrap=False), padding=BESIDE_BAR)

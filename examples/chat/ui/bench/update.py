@@ -81,7 +81,7 @@ def ready(m: Chat) -> tuple[Chat, list]:
     """The bench of this project on the screen, made the first time."""
     if m.bench is not None:
         return m.set(bench_open=True), []
-    return on_part(in_editor, m.set(benches=(*m.benches, new_bench(m.root)), bench_open=True), index)
+    return on_part(in_editor, m.set(benches=(*m.benches, new_bench(m.project)), bench_open=True), index)
 
 
 def index(m: Editor):
@@ -137,7 +137,7 @@ def cmd_edit(m: Chat, name: str = ""):
 
 def pick_file(m: Chat):
     """alt+e: find a file of the project and open it."""
-    return m, fx.find(project_files(m.root), title="Open a file", on_pick=cmd_edit)
+    return m, fx.find(project_files(m.project), title="Open a file", on_pick=cmd_edit)
 
 
 def edit_marked(m: Chat):

@@ -29,6 +29,8 @@ change in any minor version.
   assistant can search all that was said.
 - Chat: `/goals` lets the assistant go on by itself through a list of goals, up to a number of turns and of dollars, in
   the permission mode you choose for it.
+- Chat: `alt+a` goes to Home, a chat that is always there, apart from the projects. It keeps what was said between uses,
+  and hands tasks to chats it opens in your projects, whose answers come back to it.
 
 ### Changed
 - Chat: the panels, the messages and the field line up, the side panel leaves out the sections with nothing to show,

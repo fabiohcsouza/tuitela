@@ -5,6 +5,12 @@ One entry per work session, newest first. What each release changed for users is
 
 ## 2026-12-23
 
+- Did: Home, a chat that is always there, apart from the projects (`agent/home.py`, `ui/home.py`): one file, read when
+  the app opens, and a tool that opens a chat in a project with a task. Why: the lasting conversation belonged to a
+  project, and there was no place to ask for work in several. The task goes through the messages between chats, so it
+  gets no permission of yours. One window has it at a time (a lock on a file): two would write over each other.
+  Checked: `tests/examples/test_chat_home.py`, with a scripted model from the request to the report, and the screen at
+  150 columns.
 - Did: the chat has Anthropic among its providers, and the form of another provider asks which API it is compatible
   with, OpenAI or Anthropic. Why: only the OpenAI protocol was there. pydantic-ai stays at 2.71: 2.84 knows the newest
   Claude models by itself, but needs pydantic-ai-harness 1.0, which renamed what the chat uses; `ALWAYS_THINK` in

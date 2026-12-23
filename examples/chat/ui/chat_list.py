@@ -25,14 +25,15 @@ def chat_row(t: Talk, current: bool):
 
 
 def chat_list(m: Chat):
-    """Projects in the order they were opened, their conversations under them."""
+    """The chat that is always there, then the projects in the order they were opened, with their conversations."""
     with Box(style="on $surface", padding=(1, 1), width=LIST_WIDTH, grow=1), Col(gap=1):
         with Box(padding=PAD), Row():
             yield Text("Chats", style="bold", grow=1)
             yield Clickable(Text("+ new", style="$muted", wrap=False), on_click=cmd_new, key="new-chat",
                             tip="new chat in this project (ctrl+n)")
-        talks = m.talks
+        talks = tuple(t for t in m.talks if not t.home)
+        home = [chat_row(t, t.number == m.number) for t in m.talks if t.home]
         groups = [Col(Box(Text(root.name or str(root), style="$muted", wrap=False), padding=PAD),
                       *(chat_row(t, t.number == m.number) for t in talks if t.root == root))
                   for root in dict.fromkeys(map(attrgetter("root"), talks))]
-        yield Viewport(Col(*groups, gap=1), grow=1)
+        yield Viewport(Col(*home, *groups, gap=1), grow=1)

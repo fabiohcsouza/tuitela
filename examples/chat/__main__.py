@@ -23,6 +23,7 @@ from chat.agent.store import load_model, load_prefs, load_prompts, new_session_i
 from chat.agent.workspace import state_problem
 from chat.ui import closing
 from chat.ui.commands import exit_question
+from chat.ui.home import home_talk
 from chat.ui.state import Chat, Entry, Prefs
 from chat.ui.update import update
 from chat.ui.view import view
@@ -37,8 +38,10 @@ def main() -> None:
     prefs = Prefs(**{k: v for k, v in load_prefs().items() if k in known})
     providers, error = load_providers()
     name = os.environ.get(MODEL_ENV) or load_model() or MODEL
+    home = home_talk(name)
     model = Chat(model=name, providers=providers, prompts=load_prompts(), session=new_session_id(), prefs=prefs,
-                 intro=True, entries=(Entry("error", error),) if error else (), **look(ROOT))
+                 intro=True, entries=(Entry("error", error),) if error else (),
+                 others=(home,) if home else (), **look(ROOT))
     app = App(model, update, view, init=[fetch_models(p) for p in providers], keys=AppKeys(quit=("ctrl+c",)),
               confirm_quit=exit_question, hover=True, select=True, border="square")
     closing.run(app)

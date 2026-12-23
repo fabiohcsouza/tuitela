@@ -175,7 +175,10 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   after following links. Writes and commands go through the permission dialog, `read-only` by default. The agent's
   notes about a project stay in the chat's state folder, never in the project; in `read-only` they ask too. One for
   every project asks in every mode (`GENERAL_WRITES` in `agent/notes.py`). What `/tidy` proposes is written only after
-  the person accepts it, seeing the whole text, and never from the result of a tool (`agent/upkeep.py`). An agent that
+  the person accepts it, seeing the whole text, and never from the result of a tool (`agent/upkeep.py`). The chat that is always there
+  (`agent/home.py`) has no file, shell or sub-agent tools. It opens chats only in folders the person opened, its task
+  reaches them as the message of another agent (so `read-only`, asking), and a turn the person did not start asks before
+  each chat. An agent that
   goes on alone (`/goals`) has a limit of turns, one of money when the price is known, and the questions of any turn.
 - Subprocesses take argv lists, never a shell string. No secrets in code, tests or snapshots.
 

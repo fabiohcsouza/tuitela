@@ -13,6 +13,7 @@
 - goals.py: what it needs to go on alone, through a list of goals
 - Planning: a list of steps, shown in the side panel
 - Trace: what the agents do, for the debug pane (trace.py)
+- home.py: the chat that is always there has none of the files, the commands or the sub-agents, and hands out tasks
 - Peers: finds the other open conversations and writes to them (mail.py)
 """
 
@@ -55,6 +56,7 @@ from .config import INSTRUCTIONS, SEARCH_RESULTS
 from .env import env_text, in_effect, variables
 from .goals import ALONE, Purse, Work, finish_tool
 from .guardrails import final_rules, guardrails
+from .home import HOME_INSTRUCTIONS, projects_text, start_tool
 from .hooks import load_hooks
 from .lasting import ABOUT_THE_PAST, past_tool, shortening
 from .mail import Office
@@ -170,40 +172,45 @@ def told(mine: list[str], about_env: str, commands: bool) -> list[str]:
 
 def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet, root: Path, number: int = 1,
                 inbox: Any = None, said: tuple[tuple[str, str], ...] = (), window: int = 0,
-                work: Work | None = None) -> Agent:
+                work: Work | None = None, projects: tuple[Path, ...] | None = None) -> Agent:
     """One agent per question: the bridge (queue of requests to the screen) belongs to that run. `number` and
     `inbox` are those of the conversation, for the other agents to write to it; `said`, `window` and `work` are in
-    `stream.Request`."""
+    `stream.Request`. `projects`: only for the chat that is always there, those it can hand a task to."""
     ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered)
     known = in_effect(variables(root))
     about_env, mine, denied = env_text(known), own_instructions(root), closed(root)
     hooks = load_hooks(root, partial(hook_said, bridge))  # after `ask_first`: they run once, for what will run
     purse = [Purse(work)] if work else []
     alone = ALONE.format(goal=work.goal) if work else ""
+    office = Office(bridge, number, root)
+    if projects is None:
+        main, tools = (INSTRUCTIONS, about_env), secret_tools(known, bridge)
+        hands = [ProjectWorkspace(root), FileSystem(denied_patterns=denied), shell(known)]
+        crew = [team(ask_first, partial(watch, bridge, root, [*hooks, *purse]), partial(told, mine, about_env),
+                     partial(shell, known), partial(secret_tools, known, bridge), denied), RepoContext()]
+    else:
+        main, hands, crew = (HOME_INSTRUCTIONS, projects_text(projects)), [], []
+        tools = [start_tool(bridge, office, projects, asks=inbox is not None or work is not None)]
     return Agent(
         model,
-        instructions=[text for text in (INSTRUCTIONS, ABOUT_THE_PAST, *mine, about_env, alone) if text],
-        tools=[search_tool(), past_tool(said), *secret_tools(known, bridge), *([finish_tool(bridge)] if work else [])],
+        instructions=[text for text in (*main, ABOUT_THE_PAST, *mine, alone) if text],
+        tools=[search_tool(), past_tool(said), *tools, *([finish_tool(bridge)] if work else [])],
         toolsets=server_tools(root, known, bridge, mode=mode, remembered=remembered),
         capabilities=[
-            ProjectWorkspace(root),
-            FileSystem(denied_patterns=denied),
-            shell(known),
+            *hands,
             CurrentTime(),
             AskUser(answerer=bridge.answer),
             *ask_first(),
             *hooks,
             *guardrails(),
             HandleDeferredToolCalls(handler=bridge.approve_other, id="other_approvals"),
-            team(ask_first, partial(watch, bridge, root, [*hooks, *purse]), partial(told, mine, about_env),
-                 partial(shell, known), partial(secret_tools, known, bridge), denied),
-            RepoContext(),
+            *crew,
             shortening(bridge, model, window),  # before what it must not take for a message: the notes
             *purse,
             WrapUpAtLimits(),  # an answer, not an error, when a turn makes too many requests
             *memories(root),
             Planning(store=bridge.plan),
             Trace(bridge, root),
-            Peers(Office(bridge, number, root), inbox=inbox),
+            Peers(office, inbox=inbox),
         ],
     )

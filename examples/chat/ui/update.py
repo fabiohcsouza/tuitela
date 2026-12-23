@@ -13,6 +13,7 @@ from tuitela import Change, Click, Key, Scroll, SetLook, Update, fx, set_at
 from ..agent.background import CommandSeen
 from ..agent.bridge import Ask, Changed, GoalMet, Shortened, Traced
 from ..agent.guardrails import masked
+from ..agent.home import NewChat
 from ..agent.mail import Mailed, MailWaiting, WhoIsOpen, look_at_mail
 from ..agent.models import ModelsFailed, ModelsLoaded
 from ..agent.project import look
@@ -45,6 +46,7 @@ from .chats import (
     next_chat,
     open_chat,
     previous_chat,
+    restored,
 )
 from .commands import (
     autosave,
@@ -67,6 +69,7 @@ from .debug import cmd_debug, traced
 from .env import cmd_env
 from .goals import after_turn, goal_met
 from .goals import ended as goals_ended
+from .home import chat_wanted, cmd_home
 from .intro import end_intro
 from .mail import mail_waiting, mailed, who_is_open
 from .mentions import attach_files
@@ -83,7 +86,6 @@ from .turns import begin
 MAX_PROMPTS = 500
 KEY_HIDDEN = "Your message had a key: the agent got it masked. alt+v keeps one for its commands."
 COMMAND_POLL = 2.0  # seconds between two looks at the background commands
-SAVED_FIELDS = ("role", "text", "detail", "open", "received")  # what a resumed message brings back
 
 update = Update()
 
@@ -123,7 +125,7 @@ def send_prompt(m: Chat):
 
 @update.on((Delta, Thought, ToolCall, ToolResult, Changed, Ask, Done, Failed, Compacted, TaskAssigned, TaskStep,
             TaskDetached, TaskEnded, WhoIsOpen, Mailed, Traced, Planned,
-            Shortened, GoalMet))
+            Shortened, GoalMet, NewChat))
 def by_run(m: Chat, msg):
     """Each message goes to the conversation whose agent sent it; one from an answer already dropped goes nowhere."""
     if msg.run == m.run:
@@ -135,6 +137,8 @@ def by_run(m: Chat, msg):
         settle(msg)  # deny it, so the agent can finish
     if isinstance(msg, WhoIsOpen) and not msg.future.done():
         msg.future.set_result(())
+    if isinstance(msg, NewChat) and not msg.future.done():
+        msg.future.set_result(None)
     return m
 
 
@@ -246,6 +250,7 @@ update.every(COMMAND_POLL, when="commands_running")(look_at_commands)
 update.on(GoalMet)(goal_met)
 update.on(Reviewed)(reviewed)
 update.on(WhoIsOpen)(who_is_open)
+update.on(NewChat)(chat_wanted)
 update.on(Mailed)(mailed)
 update.on(MailWaiting)(mail_waiting)
 
@@ -273,14 +278,10 @@ def session_loaded(m: Chat, msg: SessionLoaded):
     there = next((t for t in m.talks if t.session == msg.id), None)
     if there is not None:
         return open_chat(m, there.number)
-    root = Path(msg.root) if msg.root and Path(msg.root).is_dir() else m.root
+    root = Path(msg.root) if msg.root and Path(msg.root).is_dir() else m.project
     m = moved_to(m, root) if blank(m) else new_talk(m, root)
-    entries = tuple(Entry(**{k: e[k] for k in SAVED_FIELDS if k in e}) for e in msg.entries)
-    note = Entry("info", f"conversation `{msg.id}` resumed ({len(entries)} messages)")
-    tokens = msg.usage.get("tokens") or (0, 0)
-    return m.set(entries=entries + (note,), history=msg.history, session=msg.id, scroll=0, title=msg.title,
-                 tokens=(int(tokens[0]), int(tokens[1])), context=int(msg.usage.get("context") or 0),
-                 cost=float(msg.usage.get("cost") or 0.0), plan=msg.plan)
+    note = Entry("info", f"conversation `{msg.id}` resumed ({len(msg.entries)} messages)")
+    return m.set(**restored(msg)).add(note)
 
 
 @update.on(SessionFailed)
@@ -361,6 +362,7 @@ update.key("f2", when="idle")(cmd_settings)
 update.key("ctrl+p")(open_palette)  # instead of the App's own, which knows only the keys
 update.key("ctrl+n")(cmd_new)
 update.key("ctrl+g")(cmd_chats)
+update.key("alt+a")(cmd_home)
 update.key("alt+up")(previous_chat)
 update.key("alt+down")(next_chat)
 update.key("alt+p")(cmd_project)

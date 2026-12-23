@@ -140,6 +140,7 @@ class Request:
     said: tuple[tuple[str, str], ...] = ()  # (who, text) of all the conversation, for the agent to search
     window: int = 0  # tokens the model takes, when the provider says
     work: Work | None = None  # the goal, when the agent goes on alone
+    projects: tuple[Path, ...] | None = None  # those the chat that is always there can hand a task to
     tasks: DelegationTasks = field(default_factory=DelegationTasks)  # its sub-agents: `tasks.cancel(id)` stops one
 
 
@@ -208,7 +209,7 @@ def ask(req: Request):
         try:
             agent = build_agent(req.model, bridge, mode=req.mode, root=req.root, number=req.number, inbox=req.inbox,
                                 remembered=req.remembered if req.remembered is not None else set(), said=req.said,
-                                window=req.window, work=req.work)
+                                window=req.window, work=req.work, projects=req.projects)
             async with req.tasks.opened(), agent.run_stream_events(
                     req.prompt, message_history=list(req.history), model_settings=thinking(req.model, req.effort),
                     cancellation_token=req.token, conversation_id=mine, usage=used,

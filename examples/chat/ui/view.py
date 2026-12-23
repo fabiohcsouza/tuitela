@@ -78,6 +78,7 @@ WIDE_FROM = 90  # columns (inside the margins) from which the header tells more 
 MODE_COLORS = {"read-only": "$success", "auto": "$warning", "full": "$error"}
 HIDDEN_BY = {"thinking": "thinking", "tool": "tools", "read": "tools"}  # message role: the preference that hides it
 SEP = ("  │  ", "$border")
+HOME_WELCOME = "This chat is always here, apart from your projects. Ask it to hand a task to one of them."
 SCROLL_BAR = 1  # column the conversation keeps for it: what is under the messages ends where they do
 STEPS = ("thinking", "tool", "read")  # agent steps: in compact mode they have no blank line between them
 
@@ -87,7 +88,7 @@ def welcome(m: Chat):
         yield markup(f"[bold $secondary]{LOGO}[/] Welcome to [bold]tuitela chat[/]!")
         with Box(padding=(1, 0, 0, 2)), Col():
             yield markup("ctrl+p [$muted]every option ·[/] / [$muted]chat and agent ·[/] ? [$muted]help")
-            yield Text(f"folder: {m.root}", style="$muted")
+            yield Text(HOME_WELCOME if m.home else f"folder: {m.root}", style="$muted")
             if not m.ready:
                 yield Text(NO_PROVIDER, style="$warning")
 

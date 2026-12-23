@@ -54,6 +54,7 @@ SHORTCUTS = (
     ("alt+i", "write your own instructions for the agent"),
     ("alt+n", "what the agent remembers"),
     ("alt+p", "open another project"),
+    ("alt+a", "the chat that is always there: it hands tasks to your projects"),
     ("alt+e", "open a file in the editor"),
     ("alt+v", "tokens and settings the agent can use, each with when to use it"),
     ("alt+s", "MCP servers: more tools, on or off for this project"),
@@ -116,7 +117,7 @@ def exit_question(m: Chat) -> str:
     stops = f" {counted(left, 'background command')} will be stopped." if left else ""
     changed = unsaved(m)
     loses = f" Unsaved changes in {', '.join(changed)} are lost." if changed else ""
-    return f"Quit tuitela chat?{lost if working else ''}{stops}{loses} Conversations stay saved in /resume."
+    return f"Quit tuitela chat?{lost if working else ''}{stops}{loses} Conversations stay saved."
 
 
 def cmd_clear(m: Chat, _arg: str):
@@ -126,11 +127,11 @@ def cmd_clear(m: Chat, _arg: str):
                       yes="Clear", danger=True, on_yes=do_clear)
 
 
-def do_clear(m: Chat) -> Chat:
+def do_clear(m: Chat):
     # a background command goes on, so it stays in sight
-    return m.set(entries=(), history=(), tokens=(0, 0), context=0, cost=0.0, scroll=0, title="", edits=(),
-                 failed=False, unseen=False, tasks=m.commands, plan=(), trace=ListState(), woken=0,
-                 quest=None)
+    m = m.set(entries=(), history=(), tokens=(0, 0), context=0, cost=0.0, scroll=0, title="", edits=(),
+              failed=False, unseen=False, tasks=m.commands, plan=(), trace=ListState(), woken=0, quest=None)
+    return (m, autosave(m)) if m.home else m  # home opens again with what its file has
 
 
 MAX_TITLE = 60
@@ -177,7 +178,7 @@ def cmd_terminal(m: Chat):
         return m.add(Entry("error", "the terminal pane needs Linux, macOS or Windows 10 1809 or newer"))
     if m.term is not None and m.term.running:
         return m.set(term_open=True), fx.focus("term")
-    term = TerminalState(id=f"chat-terminal-{m.number}", cwd=str(m.root), escape=(TERMINAL_KEY,))
+    term = TerminalState(id=f"chat-terminal-{m.number}", cwd=str(m.project), escape=(TERMINAL_KEY,))
     return m.set(term=term, term_open=True), [term.start(), fx.focus("term")]
 
 

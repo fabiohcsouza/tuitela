@@ -21,6 +21,7 @@ from pydantic_ai_harness.planning import PlanItem
 MAX_PROMPTS = 500
 MAX_SESSIONS_LISTED = 50
 TITLE_CHARS = 60
+HOME_SESSION = "home"  # the chat that is always there (home.py): never in the lists of the saved ones
 CHARS_PER_TOKEN = 4  # rough size of a token, to estimate the context of old sessions
 
 HASH_CHARS = 12  # of the path: two folders with one name keep apart
@@ -172,7 +173,7 @@ def save_session(session_id: str, model: str, entries: list[dict], history: tupl
     """Cmd: write the conversation (screen entries + messages for the model)."""
 
     def run() -> None:
-        path = state_dir() / "sessions" / f"{session_id}.json"
+        path = session_path(session_id)
         data = {
             "id": session_id,
             "model": model,
@@ -195,18 +196,23 @@ def save_session(session_id: str, model: str, entries: list[dict], history: tupl
     return run
 
 
+def session_path(session_id: str) -> Path:
+    return state_dir() / "sessions" / f"{session_id}.json"
+
+
 def session_saved(session_id: str) -> bool:
-    return (state_dir() / "sessions" / f"{session_id}.json").exists()
+    return session_path(session_id).exists()
 
 
 def _saved() -> list[tuple[str, dict]]:
     """[(id, content)] of the saved conversations, newest first; one that cannot be read is left out."""
     folder = state_dir() / "sessions"
     out = []
-    for path in sorted(folder.glob("*.json"), reverse=True)[:MAX_SESSIONS_LISTED]:
+    paths = (p for p in folder.glob("*.json") if p.stem != HOME_SESSION)
+    for path in sorted(paths, reverse=True)[:MAX_SESSIONS_LISTED]:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except (OSError, ValueError):  # not JSON, or not text
             continue
         if isinstance(data, dict):
             out.append((path.stem, data))
@@ -240,13 +246,15 @@ def load_session(session_id: str):
     """Cmd: read a saved conversation and return SessionLoaded (or SessionFailed)."""
 
     def run() -> Any:
-        path = state_dir() / "sessions" / f"{Path(session_id).name}.json"  # .name: no ../
+        path = session_path(Path(session_id).name)  # .name: no ../
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("it is not a conversation")
             history = tuple(ModelMessagesTypeAdapter.validate_python(data.get("history", [])))
             entries = tuple(e for e in data.get("entries", []) if isinstance(e, dict) and "role" in e)
             plan = tuple(PlanItem.model_validate(step) for step in data.get("plan", []))
-        except (OSError, json.JSONDecodeError, ValueError) as e:
+        except (OSError, TypeError, ValueError) as e:
             return SessionFailed(f"{type(e).__name__}: {e}")
         title = data.get("title") if isinstance(data.get("title"), str) else ""
         usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}

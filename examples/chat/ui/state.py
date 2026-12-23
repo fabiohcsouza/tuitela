@@ -12,6 +12,7 @@ from pydantic_ai_harness.planning import PlanItem
 from tuitela import Field, ListState, Model
 
 from ..agent.config import MODEL, MODELS, ROOT
+from ..agent.home import HOME
 from ..agent.mail import LocalPeerInbox
 from ..agent.notes import Note
 from ..agent.providers import Provider, provider_of
@@ -148,6 +149,16 @@ class Talk(Model):
         return self.model if isinstance(self.model, str) else type(self.model).__name__
 
     @property
+    def home(self) -> bool:
+        """The chat that is always there, apart from the projects."""
+        return self.number == HOME
+
+    @property
+    def project(self) -> Path:
+        """Where what you open from here starts; from home, the folder the app was opened in."""
+        return ROOT if self.home else self.root
+
+    @property
     def acting_mode(self) -> str:
         """The permissions in effect: those chosen for the goals while they go."""
         return self.quest.mode if self.quest is not None and self.quest.going else self.mode
@@ -184,6 +195,8 @@ class Talk(Model):
     @property
     def name(self) -> str:
         """Conversation name: the one given in /rename, otherwise the first prompt."""
+        if self.home:
+            return self.title or "Home"
         first = next((e.text for e in self.entries if e.role == "user"), "")
         return self.title or first.split("\n")[0] or "New conversation"
 
@@ -226,7 +239,7 @@ class Chat(Talk):
     @property
     def bench_at(self) -> int:
         """Where in `benches` the one of this conversation's project is; -1 without one."""
-        return next((i for i, b in enumerate(self.benches) if b.root == self.root), -1)
+        return next((i for i, b in enumerate(self.benches) if b.root == self.project), -1)
 
     @property
     def bench(self) -> Any:
@@ -251,8 +264,12 @@ class Chat(Talk):
 
     @property
     def ready(self) -> bool:
-        """Can we chat? A name needs its provider; a ready Model does not."""
-        return not isinstance(self.model, str) or provider_of(self.model, self.providers) is not None
+        """Can we chat?"""
+        return self.can_use(self.model)
+
+    def can_use(self, model: Any) -> bool:
+        """A name needs its provider; a ready Model does not."""
+        return not isinstance(model, str) or provider_of(model, self.providers) is not None
 
     @property
     def playing_intro(self) -> bool:

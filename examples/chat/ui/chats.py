@@ -15,13 +15,14 @@ from ..agent.background import command_tool
 from ..agent.bridge import Ask
 from ..agent.project import look
 from ..agent.shell import STOP
-from ..agent.store import new_session_id, saved_projects, session_saved
+from ..agent.store import SessionLoaded, new_session_id, saved_projects, session_saved
 from ..agent.stream import Compacted, Done, Failed
 from .requests import request_dialog, settle
 from .state import FAILED, NEEDS_INPUT, WORKING, Chat, Entry, Talk, counted
 
 TALK_FIELDS = tuple(f.name for f in fields(Talk))
 TOAST_KINDS = {NEEDS_INPUT: "warning", FAILED: "error"}
+SAVED_FIELDS = ("role", "text", "detail", "open", "received")  # what a resumed message brings back
 OTHER_FOLDER = ""  # the row of the project picker that opens a field for a path
 
 
@@ -99,14 +100,23 @@ def new_talk(m: Chat, root: Path) -> Chat:
     return m.set(**{name: getattr(talk, name) for name in TALK_FIELDS}, others=(*m.others, here), menu=0, hist_pos=-1)
 
 
+def restored(saved: SessionLoaded) -> dict[str, Any]:
+    """The fields of a conversation that come from its file."""
+    tokens = saved.usage.get("tokens") or (0, 0)
+    entries = tuple(Entry(**{k: e[k] for k in SAVED_FIELDS if k in e}) for e in saved.entries)
+    return {"entries": entries, "history": saved.history, "session": saved.id, "title": saved.title, "scroll": 0,
+            "tokens": (int(tokens[0]), int(tokens[1])), "context": int(saved.usage.get("context") or 0),
+            "cost": float(saved.usage.get("cost") or 0.0), "plan": saved.plan}
+
+
 def blank(m: Chat) -> bool:
     """Nothing said yet: the conversation can become another one."""
-    return m.idle and not m.entries and not m.history
+    return m.idle and not m.entries and not m.history and not m.home
 
 
 def cmd_new(m: Chat, _arg: str = ""):
     """new chat"""
-    return m if blank(m) else (new_talk(m, m.root), fx.focus("draft"))
+    return m if blank(m) else (new_talk(m, m.project), fx.focus("draft"))
 
 
 # ---------------------------------------------------------------- finding and closing
@@ -114,7 +124,7 @@ def cmd_new(m: Chat, _arg: str = ""):
 
 def cmd_chats(m: Chat):
     """find a chat"""
-    rows = [(t.name, str(t.number), f"{t.root.name} · {t.status}") for t in m.talks]
+    rows = [(t.name, str(t.number), f"{'every project' if t.home else t.root.name} · {t.status}") for t in m.talks]
     return m, fx.find(rows, title="Chats", on_pick=picked_chat)
 
 
@@ -124,6 +134,8 @@ def picked_chat(m: Chat, number: str):
 
 def cmd_close(m: Chat, _arg: str = ""):
     """/close: take the conversation off the list. It stays saved; what still runs in it is stopped, so it asks."""
+    if m.home:
+        return m, fx.toast("this chat is always here: /clear empties it")
     if m.idle and not m.commands:
         return close(m)
     lost = [] if m.idle else ["The answer being written is lost."]
@@ -153,7 +165,7 @@ def close(m: Chat):
 
 def projects(m: Chat) -> tuple[Path, ...]:
     """The folders of the open conversations, then those of the saved ones."""
-    return tuple(dict.fromkeys((*(t.root for t in m.talks), *saved_projects())))
+    return tuple(dict.fromkeys((*(t.root for t in m.talks if not t.home), *saved_projects())))
 
 
 def moved_to(m: Chat, root: Path) -> Chat:
@@ -174,7 +186,7 @@ def cmd_project(m: Chat):
 
 def picked_project(m: Chat, path: str):
     if path == OTHER_FOLDER:
-        return m, fx.prompt("Folder", title="Open a project", text=str(m.root), on_submit=open_project)
+        return m, fx.prompt("Folder", title="Open a project", text=str(m.project), on_submit=open_project)
     return open_project(m, path)
 
 
@@ -182,7 +194,7 @@ def open_project(m: Chat, path: str):
     """The agent's tools work only inside the folder, so an empty conversation moves there and one that has
     started stays where it is: a new one opens."""
     try:
-        root = (m.root / Path(path.strip()).expanduser()).resolve()
+        root = (m.project / Path(path.strip()).expanduser()).resolve()
         found = root.is_dir()
     except (OSError, RuntimeError, ValueError):  # a user that does not exist (~name), a loop of links, a bad name
         found = False
