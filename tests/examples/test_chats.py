@@ -31,6 +31,11 @@ def opened(*, size: tuple[int, int] = WIDE, **kw) -> Tester:
     return Tester(app, size)
 
 
+def to_project(t: Tester, folder: Path | str) -> Tester:
+    """Types the folder in the picker of alt+p."""
+    return t.press("alt+p").type("another").press("enter", "ctrl+a").type(str(folder)).press("enter")
+
+
 def asked(run: int) -> Ask:
     future = asyncio.new_event_loop().create_future()
     return Ask(run, "permission", "Run command?", "ls -la", "", (YES, NO), future=future)
@@ -110,7 +115,7 @@ def test_failed_and_changed_files_have_their_own_state():
 def test_the_chat_list_is_clicked_and_grouped_by_project(tmp_path):
     (tmp_path / "site").mkdir()
     t = two_chats()
-    t.type(f"/project {tmp_path / 'site'}").press("enter")
+    to_project(t, tmp_path / "site")
     m = t.model
     assert m.root == (tmp_path / "site").resolve() and m.mode == "read-only"
     screen = t.screen()
@@ -121,9 +126,9 @@ def test_the_chat_list_is_clicked_and_grouped_by_project(tmp_path):
 
 def test_an_empty_chat_moves_to_the_project_and_a_wrong_folder_says_so(tmp_path):
     t = opened()
-    t.type(f"/project {tmp_path}").press("enter")
+    to_project(t, tmp_path)
     assert t.model.root == tmp_path.resolve() and t.model.others == ()  # nothing said yet: the same chat moves
-    t.type("/project nowhere").press("enter")
+    to_project(t, "nowhere")
     assert t.model.root == tmp_path.resolve() and "not a folder" in t.model.entries[-1].text
 
 
@@ -170,7 +175,7 @@ def test_a_saved_chat_comes_back_in_its_project_or_is_switched_to(tmp_path):
 
 def test_the_project_picker_lists_the_folders_in_use_and_takes_a_path(tmp_path):
     t = opened(entries=(Entry("user", "hi"),), root=tmp_path)
-    t.type("/project").press("enter")
+    t.press("alt+p")
     assert tmp_path.name in t.screen() and "Another folder…" in t.screen()
     t.type("another").press("enter")
     assert "Open a project" in t.screen()
@@ -223,7 +228,7 @@ def test_each_chat_has_its_own_terminal(tmp_path):
         (tmp_path / name).mkdir()
     t = opened(root=tmp_path / "a", entries=(Entry("user", "x"),)).press("f3")
     first = t.model.term
-    t.press("f3").type(f"/project {tmp_path / 'b'}").press("enter")
+    to_project(t.press("f3"), tmp_path / "b")
     assert t.model.term is None and not t.model.term_open
     t.press("f3")
     assert t.model.term.cwd == str(tmp_path / "b") and t.model.others[0].term is first
@@ -233,9 +238,9 @@ def test_each_chat_has_its_own_terminal(tmp_path):
 
 def test_a_folder_that_cannot_be_resolved_is_an_error_message_and_a_moved_chat_asks_again(tmp_path):
     t = opened(mode="full")
-    t.type("/project ~no-such-user-here/x").press("enter")
+    to_project(t, "~no-such-user-here/x")
     assert "not a folder" in t.model.entries[-1].text
-    t = opened(mode="full", remembered={"ls"}).type(f"/project {tmp_path}").press("enter")
+    t = to_project(opened(mode="full", remembered={"ls"}), tmp_path)
     assert t.model.number == 1 and t.model.mode == "read-only" and t.model.remembered == set()
 
 

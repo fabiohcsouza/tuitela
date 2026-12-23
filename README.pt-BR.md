@@ -1119,17 +1119,19 @@ frames.
 
 [Imagem parada](assets/images/stress.svg)
 
-**Chat** (`uv run --group chat python -m examples.chat`): um chat com IA que transmite as respostas, menciona
-arquivos com `@`, roda `/comandos` e pergunta antes de gravar arquivos ou rodar comandos. As
-ferramentas de arquivo ficam dentro da pasta da conversa, e os comandos começam nela.
+**Chat** (`uv run --group chat python -m examples.chat`): um chat com IA que transmite as respostas, menciona arquivos
+com `@`, roda `/comandos` sobre a conversa e o agente, e pergunta antes de gravar arquivos ou rodar comandos. `ctrl+p`
+lista todas as opções por assunto, cada uma com a sua tecla. As ferramentas de arquivo ficam dentro da pasta da
+conversa, e os comandos começam nela.
 
-`/connect` adiciona quem responde: OpenRouter, OpenAI, DeepSeek, Groq, Ollama na sua máquina, ou qualquer endereço que
-fale o protocolo da OpenAI. Um formulário pede a chave e a guarda em `~/.local/state/tuitela-chat/auth.json`, que só o
-seu usuário lê; `OPENROUTER_API_KEY` no ambiente também funciona. O `/model` lista então os modelos de todos os
-provedores adicionados, e o próximo chat começa com o último que você escolheu.
+`alt+c` adiciona quem responde: OpenRouter, Anthropic, OpenAI, DeepSeek, Groq, Ollama na sua máquina, ou outro
+provedor, em qualquer endereço compatível com a API da OpenAI ou da Anthropic. Um formulário pede a chave e a guarda em
+`~/.local/state/tuitela-chat/auth.json`, que só o seu usuário lê; `OPENROUTER_API_KEY` no ambiente também funciona. O
+`/model` lista então os modelos de todos os provedores adicionados, e o próximo chat começa com o último que você
+escolheu.
 
 Várias conversas rodam ao mesmo tempo, cada uma no seu projeto: `ctrl+n` abre uma enquanto as outras continuam,
-`alt+↑` e `alt+↓` passam de uma para outra, `ctrl+g` acha uma e `/project` abre outra pasta. A lista à esquerda (a
+`alt+↑` e `alt+↓` passam de uma para outra, `ctrl+g` acha uma e `alt+p` abre outra pasta. A lista à esquerda (a
 partir de 134 colunas; numa tela menor, uma linha com o resumo) diz o que cada agente está fazendo: Working, Needs
 input, Ready for review, Failed ou Idle.
 
@@ -1140,7 +1142,7 @@ para o outro: uma mensagem acorda um que está parado, até cinco vezes seguidas
 faz nessa hora sempre pergunta antes, seja qual for o modo da conversa.
 
 `f6` abre os arquivos do projeto ao lado da conversa (no lugar dela com menos de 114 colunas): a árvore e as prévias
-do exemplo explorer, e `enter` ou `/edit` abre um arquivo no editor modal, que só abre e grava dentro do projeto. Um
+do exemplo explorer, e `enter` ou `alt+e` abre um arquivo no editor modal, que só abre e grava dentro do projeto. Um
 arquivo aberto acompanha o que o agente grava; um com mudanças não salvas fica como está, e salvar pergunta antes.
 `f7` é o modo foco: só a conversa, os arquivos quando estão abertos, o campo e o modo de permissão.
 
@@ -1157,9 +1159,9 @@ modo. As notas ficam em `~/.local/state/tuitela-chat`, fora do repositório.
 
 `/tidy` cuida delas. O modelo lê as conversas do projeto que terminaram e propõe o que escrever, o que juntar e o que
 arquivar, como uma nota sem uso há 60 dias. Uma lista mostra cada mudança com o texto, e você aceita ou recusa. Nada é
-apagado: um texto substituído vai para o arquivo. Com "Look after the memory" em `/settings`, desligado no início porque
-gasta tokens, o chat lê sozinho quando cinco ou mais conversas terminaram. Ele confere isso uma vez a cada vez que é
-aberto, depois de uma resposta, e a lista espera por você no painel lateral.
+apagado: um texto substituído vai para o arquivo. Com "Look after the memory" nas configurações (`f2`), desligado no
+início porque gasta tokens, o chat lê sozinho quando cinco ou mais conversas terminaram. Ele confere isso uma vez a
+cada vez que é aberto, depois de uma resposta, e a lista espera por você no painel lateral.
 
 Uma conversa pode continuar pelo tempo que você quiser: antes de a janela do modelo encher, os turnos antigos viram um
 resumo. Tudo continua na tela e no disco, e o assistente pode pesquisar. `/compact` faz o mesmo a qualquer momento.
@@ -1170,21 +1172,21 @@ como o que você permitir no meio. Ele cuida de um objetivo por vez e passa ao p
 cumprido. Para num limite, quando um turno falha ou com `esc`, e espera por você quando tem uma pergunta ou precisa de
 uma permissão. O último pedido pode passar um pouco dos dólares, porque o preço dele só é conhecido no fim.
 
-`/env` guarda os tokens e as configurações de que os comandos do agente precisam, para todos os projetos ou para um, cada
-um com uma linha que diz quando usar. O agente lê o nome e essa linha, nunca o valor de um segredo. Um segredo só vai
-para um comando que o pede pelo nome, e o chat pergunta a você todas as vezes, em qualquer modo de permissão: o diálogo
-mostra o comando e os segredos que ele leria. O valor é mascarado no que o comando imprime. Um comando que você permitiu
-ainda pode enviá-lo para fora, então leia antes. Os outros comandos, e os que ficam rodando, não têm segredo nenhum. No
-Linux com o [bubblewrap](https://github.com/containers/bubblewrap) instalado, os comandos não veem a pasta onde o chat
-guarda as suas chaves, nem os sockets da sua sessão e do tmux. Um serviço que inicia programas para você, como o Docker,
-ou um arquivo que roda depois, como o `.bashrc`, ainda é um caminho. Sem ele, um comando lê essa pasta como qualquer
-programa seu.
+`alt+v` guarda os tokens e as configurações de que os comandos do agente precisam, para todos os projetos ou para um,
+cada um com uma linha que diz quando usar. O agente lê o nome e essa linha, nunca o valor de um segredo. Um segredo só
+vai para um comando que o pede pelo nome, e o chat pergunta a você todas as vezes, em qualquer modo de permissão: o
+diálogo mostra o comando e os segredos que ele leria. O valor é mascarado no que o comando imprime. Um comando que
+você permitiu ainda pode enviá-lo para fora, então leia antes. Os outros comandos, e os que ficam rodando, não têm
+segredo nenhum. No Linux com o [bubblewrap](https://github.com/containers/bubblewrap) instalado, os comandos não veem
+a pasta onde o chat guarda as suas chaves, nem os sockets da sua sessão e do tmux. Um serviço que inicia programas
+para você, como o Docker, ou um arquivo que roda depois, como o `.bashrc`, ainda é um caminho. Sem ele, um comando lê
+essa pasta como qualquer programa seu.
 
 Algumas regras valem em todos os modos de permissão, inclusive `full`:
 
 - Uma chave encontrada num arquivo que o agente abre, numa página ou no que um comando imprimiu é mascarada antes de o
   modelo ler, pelo formato conhecido (OpenAI, GitHub, AWS, chave privada e outros). O `AGENTS.md` e as notas vão como
-  estão. Uma que você cola numa mensagem também é mascarada, e o chat indica o `/env`.
+  estão. Uma que você cola numa mensagem também é mascarada, e o chat indica `alt+v`.
 - O agente não consegue gravar uma chave mascarada por cima da verdadeira.
 - `git push`, `git reset --hard`, `git clean`, `sudo` e publicar (um pacote, uma imagem de contêiner) perguntam todas as
   vezes, e também o que se parece com eles, como `git stash push`. `rm`, `dd`, `shutdown` e parecidos nem rodam.
@@ -1195,16 +1197,16 @@ Algumas regras valem em todos os modos de permissão, inclusive `full`:
 Elas leem o texto do comando, então um script que o agente escreva consegue contorná-las. Para um trabalho em que você
 não confia, rode o chat num contêiner.
 
-`/mcp` dá mais ferramentas ao assistente, de servidores [MCP](https://modelcontextprotocol.io): um comando que roda no
-seu computador (`uvx mcp-server-git --repository {project}`, em que `{project}` é a pasta dele) ou um endereço. Cada
-servidor fica desligado até você ligar para um projeto, e um repositório não consegue trazer um. Ele recebe só as
-variáveis do `/env` que você indicar no formulário, sem perguntar de novo: um comando, no ambiente; um endereço, como
-token. O chat pergunta antes de cada ferramenta nova, menos em `full`, e mascara as chaves nas respostas. Os sub-agentes
-não têm essas ferramentas.
+`alt+s` dá mais ferramentas ao assistente, de servidores [MCP](https://modelcontextprotocol.io): um comando que roda
+no seu computador (`uvx mcp-server-git --repository {project}`, em que `{project}` é a pasta dele) ou um endereço.
+Cada servidor fica desligado até você ligar para um projeto, e um repositório não consegue trazer um. Ele recebe só as
+variáveis (`alt+v`) que você indicar no formulário, sem perguntar de novo: um comando, no ambiente; um endereço, como
+token. O chat pergunta antes de cada ferramenta nova, menos em `full`, e mascara as chaves nas respostas. Os
+sub-agentes não têm essas ferramentas.
 
-`/instructions` abre as suas instruções no editor, e `/hooks` um arquivo Python com os
-[hooks](https://pydantic.dev/docs/ai/core-concepts/hooks/) do Pydantic AI, os dois para todos os projetos ou para um. Um hook roda antes ou
-depois de uma ferramenta do assistente e dos subagentes, e pode recusá-la:
+`alt+i` abre as suas instruções no editor, e `alt+h` um arquivo Python com os
+[hooks](https://pydantic.dev/docs/ai/core-concepts/hooks/) do Pydantic AI, os dois para todos os projetos ou para um.
+Um hook roda antes ou depois de uma ferramenta do assistente e dos subagentes, e pode recusá-la:
 
 ```python
 from pydantic_ai import ModelRetry

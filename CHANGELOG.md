@@ -6,17 +6,20 @@ change in any minor version.
 ## [Unreleased]
 
 ### Added
-- Chat: `/connect` adds a provider (OpenRouter, OpenAI, DeepSeek, Groq, Ollama or any address that speaks the OpenAI
-  protocol) in a form that asks for its key and keeps it, readable only by your user. `/model` lists the models of all
-  of them, and the next chat starts with the one picked last.
-- Chat: `/env` keeps tokens and settings for the commands of the agent, each with a description that tells it when to
+- Chat: `ctrl+p` lists every option by subject, each with its key. It had only the help, the theme and quit. The `/`
+  menu keeps what acts on the conversation and the agent; the configuration, the projects, the files, the panes and the
+  theme are in `ctrl+p`, with keys such as `alt+p` (project), `alt+c` (providers) and `alt+m` (model).
+- Chat: `alt+c` adds a provider (OpenRouter, Anthropic, OpenAI, DeepSeek, Groq, Ollama or any address compatible with
+  the API of OpenAI or of Anthropic) in a form that asks for its key and keeps it, readable only by your user. `/model`
+  lists the models of all of them, and the next chat starts with the one picked last.
+- Chat: `alt+v` keeps tokens and settings for the commands of the agent, each with a description that tells it when to
   use them. A secret goes only to a command that names it, after you allow it, in every permission mode, and is masked in
   what that command prints. With bubblewrap (Linux), commands do not see the folder with your keys.
 - Chat: rules that hold in every permission mode. Keys in files, pages, output and messages are masked before the model
   reads them, `git push`, `sudo` and the like always ask, and an agent that repeats itself is told so.
-- Chat: `/mcp` adds MCP servers, each one off until you turn it on for a project.
-- Chat: `/hooks` opens a Python file of Pydantic AI hooks, which run around the tools of the agents and can refuse a
-  call. `/instructions` opens your own instructions. Both are for every project or for one, and stay out of the
+- Chat: `alt+s` adds MCP servers, each one off until you turn it on for a project.
+- Chat: `alt+h` opens a Python file of Pydantic AI hooks, which run around the tools of the agents and can refuse a
+  call. `alt+i` opens your own instructions. Both are for every project or for one, and stay out of the
   repository.
 - Chat: `/memory` has a second notebook, read in every project, and can write, edit, archive and bring back a note. The
   assistant asks before it writes a note for every project, in every permission mode.
@@ -36,10 +39,10 @@ change in any minor version.
 - A child with `grow` keeps its `min_height` (`min_width` in a row) when there is little room.
 - The buttons of `fx.choose` go to another line when the terminal is too narrow for them.
 - A `Form` taller than the `Viewport` around it scrolls to the field with the focus.
+- Editors and type checkers find `ListGroup` in `from tuitela import ListGroup`.
 
 ## [0.3.12] - 2026-12-23
 
-- Editors and type checkers find `ListGroup` in `from tuitela import ListGroup`.
 ### Added
 - `SequenceView(compact=True)`: a step per row, with the text in the arrow, the participants without boxes and the
   ladder across the whole width. Long texts are cut with `…`.

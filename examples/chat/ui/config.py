@@ -12,7 +12,7 @@ INTRO_HOLD = 2.0  # seconds the finished logo stays, so the subtitle can be read
 MENU_ROWS = 8
 THINK_PREVIEW = 3  # lines of thinking shown while the model thinks
 
-NO_PROVIDER = "no provider yet: /connect adds one with its key"
+NO_PROVIDER = "no provider yet: alt+c adds one with its key"
 
 BULLET = "•"
 RESULT = "└"

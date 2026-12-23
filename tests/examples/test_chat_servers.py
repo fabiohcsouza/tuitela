@@ -205,16 +205,16 @@ def command(t: Tester, line: str) -> Tester:
 
 
 def test_a_server_is_added_on_for_this_project_and_turned_off(root):
-    t = command(command(chat(root), "/mcp"), "")
+    t = chat(root).press("alt+s", "enter")
     t.type("Git").press("tab").type("uvx mcp-server-git").press("ctrl+s")
     assert servers() == (Server("Git", "uvx mcp-server-git", (), (str(root),)),)
-    command(t, "/mcp").type("git")
+    t.press("alt+s").type("git")
     assert "✓ on" in t.screen() and "uvx mcp-server-git" in t.screen()
     t.press("enter", "enter")
     assert servers()[0].projects == ()
 
 
 def test_an_address_with_two_variables_is_refused_and_the_form_stays(root):
-    t = command(command(chat(root), "/mcp"), "")
+    t = chat(root).press("alt+s", "enter")
     t.type("Git").press("tab").type("https://example.com/mcp").press("tab").type("ONE, TWO").press("ctrl+s")
     assert "one variable" in " ".join(t.toasts) and "Variables it gets" in t.screen() and servers() == ()

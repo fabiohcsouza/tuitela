@@ -1,4 +1,4 @@
-"""/mcp: your MCP servers. Each one is on or off for the project of the conversation."""
+"""alt+s: your MCP servers. Each one is on or off for the project of the conversation."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def items(old: Server | None, root: Path) -> tuple[FormItem, ...]:
                  placeholder=f"uvx mcp-server-git --repository {PROJECT}",
                  hint=f"{PROJECT} is the folder of the project"),
         FormItem("uses", "Variables it gets", value=", ".join(s.uses), validate=uses_error,
-                 placeholder="GITHUB_TOKEN", hint="from /env; for an address, the one with its token"),
+                 placeholder="GITHUB_TOKEN", hint="from alt+v; for an address, the one with its token"),
         FormItem("on", "On for this project", "switch", value=old is None or str(root) in s.projects),
     )
 
@@ -78,8 +78,8 @@ def closed(m: Chat, new: Server | None = None, *, old: Server | None):
     return (m, save_server(new, old)) if new else m
 
 
-def cmd_mcp(m: Chat, _arg: str = ""):
-    """/mcp: pick a server to turn on or off, change or remove, or add one."""
+def cmd_mcp(m: Chat):
+    """alt+s: pick a server to turn on or off, change or remove, or add one."""
     try:
         known = servers()
     except (OSError, ValueError) as e:

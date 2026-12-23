@@ -112,7 +112,7 @@ def cmd_new(m: Chat, _arg: str = ""):
 # ---------------------------------------------------------------- finding and closing
 
 
-def cmd_chats(m: Chat, _arg: str = ""):
+def cmd_chats(m: Chat):
     """find a chat"""
     rows = [(t.name, str(t.number), f"{t.root.name} · {t.status}") for t in m.talks]
     return m, fx.find(rows, title="Chats", on_pick=picked_chat)
@@ -165,10 +165,8 @@ def moved_to(m: Chat, root: Path) -> Chat:
     return m.set(root=root, mode="read-only", remembered=set(), term=None, term_open=False, **look(root))
 
 
-def cmd_project(m: Chat, arg: str = ""):
-    """/project folder: a conversation in another folder. Without one, pick a folder used before or type a path."""
-    if arg:
-        return open_project(m, arg)
+def cmd_project(m: Chat):
+    """alt+p: a conversation in another folder, one used before or a path to type."""
     rows = [(p.name or str(p), str(p), str(p)) for p in projects(m)]
     rows.append(("Another folder…", OTHER_FOLDER, "type its path"))
     return m, fx.find(rows, title="Projects", on_pick=picked_project)

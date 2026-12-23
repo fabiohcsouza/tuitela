@@ -89,8 +89,8 @@ def index(m: Editor):
     return m, fx.work(partial(scan, m.root), name=("index", str(m.root)), on_done=editing.scanned)
 
 
-def cmd_files(m: Chat, _arg: str = ""):
-    """/files (f6): show or hide the files of the project."""
+def cmd_files(m: Chat):
+    """f6: show or hide the files of the project."""
     if m.bench_shown:
         return m.set(bench_open=False), fx.focus("draft")
     m, first = ready(m)
@@ -129,14 +129,15 @@ def after_close(m: Chat):
 
 
 def cmd_edit(m: Chat, name: str = ""):
-    """/edit file: open a file of the project in the editor."""
+    """Open a file of the project in the editor."""
     m, first = ready(m)
     m, reading = on_part(in_editor, change(m, editing=True), partial(editing.open_file, name=name))
     return m, [first, reading]
 
 
-def edit_options(m: Chat) -> list[tuple[str, str]]:
-    return [(name, "") for name in project_files(m.root)]
+def pick_file(m: Chat):
+    """alt+e: find a file of the project and open it."""
+    return m, fx.find(project_files(m.root), title="Open a file", on_pick=cmd_edit)
 
 
 def edit_marked(m: Chat):

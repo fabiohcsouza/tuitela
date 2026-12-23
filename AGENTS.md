@@ -158,9 +158,9 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   `examples/explorer/files.py`: the path stays under the opened folder (links resolved), names are one path
   component, nothing is replaced.
 - Editor: writes are atomic (a temp file in the same folder, then a rename).
-- Chat: the API keys come from the form of `/connect` or from `OPENROUTER_API_KEY`. They are kept in `auth.json` in
-  the chat's state folder (mode 0600), and never reach a prompt, a conversation, a log or the project. The values of
-  `/env` are in the same file, under the same rules. A hidden one (a secret) goes only to the environment of a command
+- Chat: the API keys come from the form of `alt+c` or from `OPENROUTER_API_KEY`. They are kept in `auth.json` in
+  the chat's state folder (mode 0600), and never reach a prompt, a conversation, a log or the project. The variables
+  of `alt+v` are in the same file, under the same rules. A hidden one (a secret) goes only to the environment of a command
   that names it, through `run_with_secrets` in `agent/shell.py`, which asks the person every time, in every mode, and
   masks it in the output. No other command gets it, nor one left running: the logs in `.pydantic-ai-harness` are not
   masked, and are closed to the file tools and to mentions. Where bubblewrap runs, commands do not see the state

@@ -1,4 +1,4 @@
-"""Who answers: OpenRouter, another service that speaks the OpenAI protocol, or a model on your machine.
+"""Who answers: OpenRouter, another service that speaks the OpenAI or Anthropic protocol, or a model on your machine.
 
 A model is named `provider:model` ("deepseek:deepseek-flash"); without a provider it is of OpenRouter, whose names have
 a slash. The providers you add, with their keys, are in `auth.json` in the chat's own folder, which only your user can
@@ -21,6 +21,7 @@ PART = "providers"  # of the vault
 NO_KEY_NEEDED = "none"  # without a key the OpenAI client would take OPENAI_API_KEY and send it to another service
 ENV_KEY = "OPENROUTER_API_KEY"  # used when no key of OpenRouter was saved
 OPENROUTER, DEEPSEEK, OLLAMA = "openrouter", "deepseek", "ollama"
+OPENAI_API, ANTHROPIC_API = "OpenAI", "Anthropic"  # the protocols
 
 
 @dataclass(frozen=True)
@@ -30,17 +31,26 @@ class Provider:
     url: str
     key: str = field(default="", repr=False)
     from_env: bool = False  # the key is of the environment: never written to the disk
+    api: str = OPENAI_API
+
+    @property
+    def base(self) -> str:
+        """The address the protocol starts from. The Anthropic one adds /v1 itself, so a /v1 in the address is spare."""
+        url = self.url.rstrip("/")
+        return url.removesuffix("/v1") if self.api == ANTHROPIC_API else url
 
 
 PRESETS = {p.id: p for p in (
     Provider(OPENROUTER, "OpenRouter", "https://openrouter.ai/api/v1"),
+    Provider("anthropic", "Anthropic", "https://api.anthropic.com", api=ANTHROPIC_API),
     Provider("openai", "OpenAI", "https://api.openai.com/v1"),
     Provider(DEEPSEEK, "DeepSeek", "https://api.deepseek.com"),
     Provider("groq", "Groq", "https://api.groq.com/openai/v1"),
     Provider(OLLAMA, "Ollama", "http://localhost:11434/v1"),
 )}
-KEYS_AT = {OPENROUTER: "openrouter.ai/settings/keys", "openai": "platform.openai.com/api-keys",
-           DEEPSEEK: "platform.deepseek.com/api_keys", "groq": "console.groq.com/keys"}
+KEYS_AT = {OPENROUTER: "openrouter.ai/settings/keys", "anthropic": "platform.claude.com/settings/keys",
+           "openai": "platform.openai.com/api-keys", DEEPSEEK: "platform.deepseek.com/api_keys",
+           "groq": "console.groq.com/keys"}
 
 
 # ---------------------------------------------------------------- names
@@ -112,7 +122,8 @@ def url_error(url: str) -> str | None:
 
 def _parse(saved: list) -> dict[str, Provider]:
     try:
-        kept = [Provider(str(p["id"]), str(p["name"]), str(p["url"]), clean_key(str(p["key"]))) for p in saved]
+        kept = [Provider(str(p["id"]), str(p["name"]), str(p["url"]), clean_key(str(p["key"])),
+                         api=str(p.get("api", OPENAI_API))) for p in saved]
     except (KeyError, TypeError) as e:
         raise ValueError(f"{AUTH_FILE} is not a list of providers") from e
     return {p.id: p for p in kept}
@@ -135,7 +146,7 @@ def _put(saved: list, *, key: str, provider: Provider | None) -> list:
     kept.pop(key, None)
     if provider is not None:
         kept[key] = provider
-    return [{"id": p.id, "name": p.name, "url": p.url, "key": p.key} for p in kept.values()]
+    return [{"id": p.id, "name": p.name, "url": p.url, "key": p.key, "api": p.api} for p in kept.values()]
 
 
 def save_provider(provider: Provider):

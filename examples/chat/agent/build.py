@@ -27,13 +27,17 @@ from typing import Any
 from pydantic_ai import Agent, Tool
 from pydantic_ai.capabilities import HandleDeferredToolCalls
 from pydantic_ai.common_tools.duckduckgo import duckduckgo_search_tool
+from pydantic_ai.models.anthropic import AnthropicModel
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.models.openrouter import OpenRouterModel
+from pydantic_ai.profiles.anthropic import AnthropicModelProfile
+from pydantic_ai.providers.anthropic import AnthropicProvider
 from pydantic_ai.providers.deepseek import DeepSeekProvider
 from pydantic_ai.providers.ollama import OllamaProvider
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.providers.openai_compatible import OpenAICompatibleProvider
 from pydantic_ai.providers.openrouter import OpenRouterProvider
+from pydantic_ai.settings import ModelSettings
 from pydantic_ai_harness import (
     AskUser,
     CurrentTime,
@@ -56,7 +60,7 @@ from .lasting import ABOUT_THE_PAST, past_tool, shortening
 from .mail import Office
 from .notes import GENERAL_WRITES, MEMORY_WRITES, memories
 from .project import OWN, own_inside, own_instructions
-from .providers import NO_KEY_NEEDED, Provider, provider_of, split_model
+from .providers import ANTHROPIC_API, NO_KEY_NEEDED, PRESETS, Provider, provider_of, split_model
 from .servers import server_tools
 from .shell import secret_tools, shell
 from .team import team
@@ -65,6 +69,9 @@ from .vault import AUTH_FILE
 from .workspace import ProjectWorkspace
 
 SEARCH_TOOL = "duckduckgo_search"
+# shortcut: pydantic-ai 2.71 does not know that these cannot stop thinking and refuse the thoughts of a history that
+# changed; remove when the chat moves to pydantic-ai 2.84, which knows (it needs pydantic-ai-harness 1.0)
+ALWAYS_THINK = ("claude-opus-5-6", "claude-sonnet-5-6")
 # what the file tools never open, even when the project is the home folder: the keys, with what a crash left of a save,
 # your hooks and instructions, which only you write, and the logs of the commands, which nobody masks
 CLOSED = (f"**/{AUTH_FILE}*", f"**/{OWN}/**", "**/.pydantic-ai-harness/**")
@@ -84,6 +91,8 @@ def resolve_model(model: Any, providers: tuple[Provider, ...]) -> Any:
     if of is None:
         raise ValueError(f"no provider for {model}")
     key = of.key or NO_KEY_NEEDED
+    if of.api == ANTHROPIC_API:
+        return _anthropic(name, of, key)
     match of.id:
         case "openrouter":
             return _only_key(OpenRouterModel(name, provider=OpenRouterProvider(api_key=key, app_title="tuitela chat")))
@@ -94,6 +103,19 @@ def resolve_model(model: Any, providers: tuple[Provider, ...]) -> Any:
         case "ollama":
             return _only_key(OpenAIChatModel(name, provider=OllamaProvider(base_url=of.url, api_key=key)))
     return _only_key(OpenAIChatModel(name, provider=OpenAICompatibleProvider(of.id, base_url=of.url, api_key=key)))
+
+
+def _anthropic(name: str, of: Provider, key: str) -> AnthropicModel:
+    """Anthropic itself also keeps the start of a conversation in its cache, which makes each turn cost less; another
+    service may refuse that field, and does not get the headers of ANTHROPIC_CUSTOM_HEADERS, which can hold a key."""
+    profile = AnthropicModelProfile(thinking_always_enabled=True, anthropic_binds_thinking_blocks=True)
+    own = of.url == PRESETS["anthropic"].url
+    model = AnthropicModel(name, provider=AnthropicProvider(base_url=of.base, api_key=key),
+                           profile=profile if name in ALWAYS_THINK else None,
+                           settings=ModelSettings(cache=True) if own else None)
+    if not own:
+        model.client._custom_headers = {}  # the client has no other way to leave them out
+    return model
 
 
 def _only_key(model: OpenAIChatModel) -> OpenAIChatModel:

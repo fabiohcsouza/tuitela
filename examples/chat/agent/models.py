@@ -8,9 +8,11 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any
 
-from .providers import OPENROUTER, Provider, join_model, url_error, without_key
+from .providers import ANTHROPIC_API, OPENROUTER, Provider, join_model, url_error, without_key
 
 MODELS_TIMEOUT = 15
+ANTHROPIC_VERSION = "2026-10-21"  # the one the client sends with the messages
+ANTHROPIC_PAGE = 1000  # models in one answer: the most it takes, 20 when nobody asks
 PER_MILLION = 1_000_000
 REFUSED = (401, 403)
 
@@ -64,31 +66,42 @@ def _model_limits(item: dict) -> tuple[int, float, float]:
     return (ctx if isinstance(ctx, int) and ctx > 0 else 0, *prices)
 
 
-def _get(url: str, key: str) -> Any:
+def _get(url: str, key: str, query: str = "", **headers: str) -> Any:
     """The JSON at `url`. The key goes in a header that a redirect to another address does not get. The addresses are
     http or https (`url_error`), so the urlopen below cannot open a file."""
     if url_error(url) is not None:
         raise ValueError(f"not an address to ask: {url}")
-    request = urllib.request.Request(url, headers={"User-Agent": "tuitela-chat"})  # noqa: S310 - checked above
+    headers = {"User-Agent": "tuitela-chat", **headers}
+    request = urllib.request.Request(url + query, headers=headers)  # noqa: S310 - checked above
     if key:
         request.add_unredirected_header("Authorization", f"Bearer {key}")
     with urllib.request.urlopen(request, timeout=MODELS_TIMEOUT) as resp:  # noqa: S310  # nosec B310
         return json.load(resp)
 
 
+def _answer(provider: Provider) -> Any:
+    if provider.api == ANTHROPIC_API:
+        return _get(f"{provider.base}/v1/models", provider.key, f"?limit={ANTHROPIC_PAGE}",
+                    **{"anthropic-version": ANTHROPIC_VERSION})
+    return _get(f"{provider.base}/models", provider.key)
+
+
 def _list(provider: Provider) -> ModelsLoaded:
-    """OpenRouter tells what each model can do and costs, so those without tools stay out; the others give only names.
-    It lists its models without looking at the key, so the key is asked about first."""
+    """OpenRouter tells what each model can do and costs, so those without tools stay out; Anthropic tells the window,
+    and the others give only names. OpenRouter lists its models without looking at the key, so the key is asked about
+    first."""
     if provider.id == OPENROUTER:
         _get(f"{provider.url}/key", provider.key)
-    data = _get(f"{provider.url.rstrip('/')}/models", provider.key)
+    data = _answer(provider)
     items = data.get("data") if isinstance(data, dict) else None
     items = items if isinstance(items, list) else []
     if provider.id == OPENROUTER:
         kept = {e: item for item in items if (e := _model_entry(item))}
         return ModelsLoaded(provider.id, tuple(sorted(kept)), {e[0]: _model_limits(item) for e, item in kept.items()})
-    names = sorted({i["id"] for i in items if isinstance(i, dict) and isinstance(i.get("id"), str)})
-    return ModelsLoaded(provider.id, tuple((join_model(provider.id, name), provider.name) for name in names))
+    windows = {join_model(provider.id, i["id"]): i.get("max_input_tokens")
+               for i in items if isinstance(i, dict) and isinstance(i.get("id"), str)}
+    return ModelsLoaded(provider.id, tuple((name, provider.name) for name in sorted(windows)),
+                        {name: (w, 0.0, 0.0) for name, w in windows.items() if isinstance(w, int) and w > 0})
 
 
 def fetch_models(provider: Provider):

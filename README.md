@@ -1108,17 +1108,18 @@ charts at 60 fps and a long Markdown document, all at once, with the frame meter
 
 [Still image](assets/images/stress.svg)
 
-**Chat** (`uv run --group chat python -m examples.chat`): an AI chat that streams answers, mentions files with
-`@`, runs `/commands` and asks before writing files or running commands. The file
+**Chat** (`uv run --group chat python -m examples.chat`): an AI chat that streams answers, mentions files with `@`, runs
+`/commands` on the conversation and the agent, and asks before writing files or running commands. `ctrl+p` lists every
+option by subject, each with its key. The file
 tools stay inside the folder of the conversation, and commands start there.
 
-`/connect` adds who answers: OpenRouter, OpenAI, DeepSeek, Groq, Ollama on your machine, or any address that speaks
-the OpenAI protocol. A form asks for the key and keeps it in `~/.local/state/tuitela-chat/auth.json`, which only your
-user can read; `OPENROUTER_API_KEY` in the environment works too. `/model` then lists the models of every provider you
-added, and the next chat starts with the one you picked last.
+`alt+c` adds who answers: OpenRouter, Anthropic, OpenAI, DeepSeek, Groq, Ollama on your machine, or another provider,
+at any address compatible with the API of OpenAI or of Anthropic. A form asks for the key and keeps it in
+`~/.local/state/tuitela-chat/auth.json`, which only your user can read; `OPENROUTER_API_KEY` in the environment works
+too. `/model` then lists the models of every provider you added, and the next chat starts with the one you picked last.
 
 Several conversations run at once, each in its own project: `ctrl+n` opens one while the others go on, `alt+↑` and
-`alt+↓` move between them, `ctrl+g` finds one and `/project` opens another folder. The list on the left (from 134
+`alt+↓` move between them, `ctrl+g` finds one and `alt+p` opens another folder. The list on the left (from 134
 columns; a summary line on a narrower terminal) says what each agent is doing: Working, Needs input, Ready for
 review, Failed or Idle.
 
@@ -1129,7 +1130,7 @@ write to each other: a message wakes an idle one, up to five times in a row unti
 then always asks first, whatever the mode of its conversation.
 
 `f6` opens the files of the project beside the conversation (in its place under 114 columns): the tree and the
-previews of the explorer example, and `enter` or `/edit` opens a file in the modal editor, which opens and saves only
+previews of the explorer example, and `enter` or `alt+e` opens a file in the modal editor, which opens and saves only
 inside the project. An open file follows what the agent writes; one with unsaved changes is kept, and saving it asks
 first. `f7` is focus mode: only the conversation, the files when they are open, the field and the permission mode.
 
@@ -1145,10 +1146,10 @@ the assistant asks before it writes a note, and for the notebook of every projec
 in `~/.local/state/tuitela-chat`, outside the repository.
 
 `/tidy` looks after them. The model reads the conversations of the project that ended and proposes what to write, what
-to merge and what to archive, such as a note not used in 60 days. A list shows each change with its text, and you accept
-or refuse them. Nothing is deleted: a text that is replaced goes to the archive. With "Look after the memory" in
-`/settings`, off at first because it costs tokens, the chat reads them by itself when five or more have ended. It checks
-that once each time it is open, after an answer, and the list waits for you in the side panel.
+to merge and what to archive, such as a note not used in 60 days. A list shows each change with its text, and you
+accept or refuse them. Nothing is deleted: a text that is replaced goes to the archive. With "Look after the memory"
+in the settings (`f2`), off at first because it costs tokens, the chat reads them by itself when five or more have
+ended. It checks that once each time it is open, after an answer, and the list waits for you in the side panel.
 
 A conversation can go on for as long as you want: before the window of the model is full, its old turns become a
 summary. All of it stays on the screen and on disk, and the assistant can search it. `/compact` does the same at any
@@ -1160,8 +1161,8 @@ allow meanwhile. It takes one goal at a time and goes to the next when it says t
 when a turn fails or with `esc`, and waits for you when it has a question or needs a permission. The last request can go
 a little over the dollars, since its price is known when it ends.
 
-`/env` keeps the tokens and settings the commands of the agent need, for every project or for one, each with a line that
-says when to use it. The agent reads the name and that line, never the value of a secret. A secret goes only to a
+`alt+v` keeps the tokens and settings the commands of the agent need, for every project or for one, each with a line
+that says when to use it. The agent reads the name and that line, never the value of a secret. A secret goes only to a
 command that asks for it by name, and the chat asks you each time, whatever the permission mode: the dialog shows the
 command and the secrets it would read. Its value is masked in what the command prints. A command you allow can still
 send it away, so read it first. The other commands, and those left running, have no secret. On Linux with
@@ -1174,7 +1175,7 @@ Some rules hold in every permission mode, `full` included:
 
 - A key found in a file the agent opens, in a page or in what a command printed is masked before the model reads it, by
   its known shape (OpenAI, GitHub, AWS, a private key and others). `AGENTS.md` and the notes go as they are. One you
-  paste in a message is masked too, and `/env` is offered.
+  paste in a message is masked too, and `alt+v` is offered.
 - The agent cannot write a masked key over the real one.
 - `git push`, `git reset --hard`, `git clean`, `sudo` and publishing (a package, a container image) ask every time, and
   so does what looks like them, such as `git stash push`. `rm`, `dd`, `shutdown` and the like do not run at all.
@@ -1185,15 +1186,15 @@ Some rules hold in every permission mode, `full` included:
 They read the text of a command, so a script the agent writes can get around them. For work you do not trust, run the
 chat in a container.
 
-`/mcp` gives the assistant more tools, from [MCP](https://modelcontextprotocol.io) servers: a command that runs on your
-computer (`uvx mcp-server-git --repository {project}`, where `{project}` is its folder) or an address. Each server is
-off until you turn it on for a project, and a repository cannot bring one. It gets only the variables of `/env` you name
-in its form, without asking again: a command as its environment, an address as its token. The chat asks before each new
-tool, except in `full`, and masks keys in the answers. Sub-agents do not have these tools.
+`alt+s` gives the assistant more tools, from [MCP](https://modelcontextprotocol.io) servers: a command that runs on
+your computer (`uvx mcp-server-git --repository {project}`, where `{project}` is its folder) or an address. Each
+server is off until you turn it on for a project, and a repository cannot bring one. It gets only the variables
+(`alt+v`) you name in its form, without asking again: a command as its environment, an address as its token. The chat
+asks before each new tool, except in `full`, and masks keys in the answers. Sub-agents do not have these tools.
 
-`/instructions` opens your own instructions in the editor, and `/hooks` a Python file with the
-[hooks](https://pydantic.dev/docs/ai/core-concepts/hooks/) of Pydantic AI, both for every project or for one. A hook runs before or after a
-tool of the assistant and its sub-agents, and can refuse it:
+`alt+i` opens your own instructions in the editor, and `alt+h` a Python file with the
+[hooks](https://pydantic.dev/docs/ai/core-concepts/hooks/) of Pydantic AI, both for every project or for one. A hook
+runs before or after a tool of the assistant and its sub-agents, and can refuse it:
 
 ```python
 from pydantic_ai import ModelRetry

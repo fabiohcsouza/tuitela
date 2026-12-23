@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
 
 from explorer.update import DISK_LOOK
@@ -30,11 +31,13 @@ from .bench.update import (
     files_path,
     follow_disk,
     open_picked,
+    pick_file,
 )
 from .chats import (
     blank,
     cmd_chats,
     cmd_new,
+    cmd_project,
     elsewhere,
     moved_to,
     new_run,
@@ -59,14 +62,18 @@ from .commands import (
     toggle_raw,
 )
 from .config import DEBUG_KEY, FILES_KEY, FOCUS_KEY, MENU_ROWS, TERMINAL_KEY
-from .connect import models_failed, models_loaded, need_model, unsaved
+from .connect import cmd_connect, models_failed, models_loaded, need_model, unsaved
 from .debug import cmd_debug, traced
+from .env import cmd_env
 from .goals import after_turn, goal_met
 from .goals import ended as goals_ended
 from .intro import end_intro
 from .mail import mail_waiting, mailed, who_is_open
 from .mentions import attach_files
+from .own import cmd_hooks, cmd_instructions
+from .palette import Chosen, open_palette, run_option
 from .requests import request_dialog, settle
+from .servers import cmd_mcp
 from .state import Chat, Edit, Entry, counted
 from .tasks import assigned, command_seen, detached, ended, follow_command, look_at_commands, settle_agents, stepped
 from .tidy import reviewed, tend
@@ -74,7 +81,7 @@ from .tool_text import short_result
 from .turns import begin
 
 MAX_PROMPTS = 500
-KEY_HIDDEN = "Your message had a key: the agent got it masked. /env keeps one for its commands."
+KEY_HIDDEN = "Your message had a key: the agent got it masked. alt+v keeps one for its commands."
 COMMAND_POLL = 2.0  # seconds between two looks at the background commands
 SAVED_FIELDS = ("role", "text", "detail", "open", "received")  # what a resumed message brings back
 
@@ -351,10 +358,25 @@ def toggle_latest_thinking(m: Chat) -> Chat:
 
 
 update.key("f2", when="idle")(cmd_settings)
+update.key("ctrl+p")(open_palette)  # instead of the App's own, which knows only the keys
 update.key("ctrl+n")(cmd_new)
 update.key("ctrl+g")(cmd_chats)
 update.key("alt+up")(previous_chat)
 update.key("alt+down")(next_chat)
+update.key("alt+p")(cmd_project)
+update.key("alt+c")(cmd_connect)
+update.key("alt+v")(cmd_env)
+update.key("alt+s")(cmd_mcp)
+update.key("alt+h")(cmd_hooks)
+update.key("alt+i")(cmd_instructions)
+update.key("alt+e")(pick_file)
+for name, key in (("model", "alt+m"), ("memory", "alt+n")):
+    update.key(key)(partial(run_option, name=name))
+
+
+@update.on(Chosen)
+def option_chosen(m: Chat, msg: Chosen):
+    return update(m, Key(msg.key))
 
 
 @update.key("f4")

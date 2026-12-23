@@ -1,5 +1,5 @@
-"""The files you write for the agent, in the editor beside the conversation: your instructions (/instructions) and your
-hooks (/hooks), for every project or for this one. They are in the chat's own folder, never in the repository."""
+"""The files you write for the agent, in the editor beside the conversation: your instructions (alt+i) and your
+hooks (alt+h), for every project or for this one. They are in the chat's own folder, never in the repository."""
 
 from __future__ import annotations
 
@@ -40,11 +40,11 @@ def open_own(m: Chat, where: str, *, name: str):
     return cmd_edit(m, str(path))
 
 
-def cmd_instructions(m: Chat, _arg: str = ""):
-    """/instructions: write what the agent should know, for this project or every one."""
+def cmd_instructions(m: Chat):
+    """alt+i: write what the agent should know, for this project or every one."""
     return ask_where(m, name=OWN_INSTRUCTIONS)
 
 
-def cmd_hooks(m: Chat, _arg: str = ""):
-    """/hooks: write what runs around the tools of the agents."""
+def cmd_hooks(m: Chat):
+    """alt+h: write what runs around the tools of the agents."""
     return ask_where(m, name=HOOKS_FILE)

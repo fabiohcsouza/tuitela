@@ -1,4 +1,4 @@
-"""/connect in the chat example: the form of a provider, its key on disk and who may read it, and the model lists."""
+"""alt+c in the chat example: the form of a provider, its key on disk and who may read it, and the model lists."""
 
 import asyncio
 import json
@@ -6,6 +6,7 @@ import os
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any, ClassVar
@@ -46,8 +47,8 @@ def asked(monkeypatch) -> list[tuple[str, str]]:
     """The addresses asked, with their keys; every service has the models "one" and "two"."""
     calls: list[tuple[str, str]] = []
 
-    def get(url: str, key: str) -> Any:
-        calls.append((url, key))
+    def get(url: str, key: str, query: str = "", **_headers: str) -> Any:
+        calls.append((url + query, key))
         return {"data": [{"id": "two"}, {"id": "one"}]}
 
     monkeypatch.setattr(models, "_get", get)
@@ -61,7 +62,7 @@ def chat(**kw) -> Tester:
 
 
 def pick(t: Tester, name: str) -> Tester:
-    return t.type("/connect").press("enter").type(name).press("enter")
+    return t.press("alt+c").type(name).press("enter")
 
 
 def saved() -> Path:
@@ -87,22 +88,39 @@ def test_a_provider_is_added_with_its_key_and_a_model_is_picked(asked):
 
 def test_another_service_asks_for_name_and_address(asked):
     t = pick(chat(), "another")
-    t.type("My gateway").press("tab").type("http://ai.example.com/v1").press("tab").type(KEY).press("ctrl+s")
+    t.type("My gateway").press("tab", "tab").type("http://ai.example.com/v1").press("tab").type(KEY).press("ctrl+s")
     assert "use https" in t.screen() and not asked  # the key would go unprotected
     t.press("esc")
     t = pick(chat(), "another")
-    t.type("My gateway").press("tab").type(GATEWAY.url).press("tab").type(KEY).press("ctrl+s")
+    t.type("My gateway").press("tab", "tab").type(GATEWAY.url).press("tab").type(KEY).press("ctrl+s")
     assert load_providers()[0] == (GATEWAY,) and asked == [("https://ai.example.com/v1/models", KEY)]
 
 
+def test_another_service_can_be_compatible_with_anthropic(asked):
+    t = pick(chat(), "another")
+    assert "Compatible with" in t.screen()
+    t.type("My gateway").press("tab", "right", "tab").type(GATEWAY.url).press("tab").type(KEY).press("ctrl+s")
+    claude = replace(GATEWAY, api=providers.ANTHROPIC_API)
+    assert load_providers()[0] == t.model.providers == (claude,)
+    assert asked == [("https://ai.example.com/v1/models?limit=1000", KEY)]  # one /v1, though the address has it
+
+
+def test_anthropic_asks_only_for_the_key(asked):
+    t = pick(chat(), "anthropic")
+    assert "platform.claude.com" in t.screen() and "Address" not in t.screen()
+    t.type(KEY).press("enter")
+    assert asked == [("https://api.anthropic.com/v1/models?limit=1000", KEY)] and "anthropic:one" in t.screen()
+    assert load_providers()[0] == (replace(PRESETS["anthropic"], key=KEY),)
+
+
 def test_the_name_of_a_known_service_is_refused(asked):
-    t = pick(chat(), "another").type("OpenAI").press("tab").type(GATEWAY.url).press("ctrl+s")
+    t = pick(chat(), "another").type("OpenAI").press("tab", "tab").type(GATEWAY.url).press("ctrl+s")
     assert "already one with this name" in t.screen() and not asked
 
 
 def test_a_message_without_a_provider_opens_the_list_and_stays_in_the_field():
     t = chat()
-    assert "/connect" in t.screen()  # on the welcome card
+    assert "alt+c" in t.screen()  # on the welcome card
     t.type("hello").press("enter")
     assert "Connect a provider" in t.screen() and t.model.draft.value == "hello" and t.model.entries == ()
 
@@ -199,10 +217,16 @@ def test_each_provider_gets_its_own_key_and_address(monkeypatch):
     monkeypatch.setenv("OPENAI_ORG_ID", "org")
     monkeypatch.setenv("OPENAI_PROJECT_ID", "project")
     monkeypatch.setenv("OPENAI_BASE_URL", "https://elsewhere.example.com")
-    mine = tuple(Provider(p.id, p.name, p.url, f"key-{p.id}") for p in PRESETS.values())
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "of-anthropic")
+    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "of-anthropic")
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://elsewhere.example.com")
+    mine = tuple(replace(p, key=f"key-{p.id}") for p in PRESETS.values())
     for p in (*mine, GATEWAY):
         client = build.resolve_model(f"{p.id}:m" if p.id != "openrouter" else "x/y", (*mine, GATEWAY)).client
         assert client.api_key == p.key and str(client.base_url).rstrip("/") == p.url
+        if p.api == providers.ANTHROPIC_API:
+            assert client.auth_token is None
+            continue
         ids = {None} if p.id != "openai" else {"org", "project"}
         assert {client.organization, client.project} == ids
     open_one = Provider("local", "Local", "http://localhost:8000/v1")
@@ -220,12 +244,19 @@ def test_a_list_takes_the_place_of_the_old_one_of_its_provider():
 class Service(BaseHTTPRequestHandler):
     midway = False  # a sub-agent gets the start of an answer, then the error
     bodies: ClassVar[list[str]] = []  # of the requests to a model
+    asked: ClassVar[list[tuple[str, Any]]] = []  # (path, headers) of every request
 
     """/v1 refuses the key; /moved redirects to another address, which tells the headers it got."""
 
     seen: ClassVar[list[str | None]] = []
 
     def do_GET(self) -> None:
+        self.asked.append((self.path, self.headers))
+        if self.path.startswith("/claude/"):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b'{"data": [{"id": "claude-opus-5-6", "max_input_tokens": 1000000}, {"id": "old"}]}')
+            return
         if self.path.startswith("/moved"):
             self.send_response(302)
             self.send_header("Location", "/elsewhere")
@@ -241,6 +272,7 @@ class Service(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         """Hands the first request of DELEGATE to a sub-agent; refuses any other, repeating the key."""
         body = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        self.asked.append((self.path, self.headers))
         self.bodies.append(body)
         if self.midway and "Search and read the project" in body.split('"tools"')[0]:
             error = {"error": {"message": f"bad key: {self.headers['Authorization']}"}}
@@ -278,10 +310,10 @@ def service():
 
 def test_a_change_with_the_key_left_empty_keeps_it(asked):
     t = chat(providers=(GATEWAY,))
-    t.type("/connect").press("enter").type("my gateway").press("enter")
+    t.press("alt+c").type("my gateway").press("enter")
     t.press("enter")  # Change
     assert "empty keeps the one saved" in t.screen()
-    t.press("tab").press("tab").press("enter")
+    t.press("tab", "tab", "tab", "enter")
     assert t.model.providers == (GATEWAY,) and load_providers()[0] == (GATEWAY,)
 
 
@@ -289,7 +321,7 @@ def test_a_refused_key_is_said_without_showing_it(service):
     failed = models.fetch_models(Provider("local", "Local", f"{service}/v1", KEY))()
     assert isinstance(failed, models.ModelsFailed) and failed.refused
     t = chat(providers=(Provider("local", "Local", f"{service}/v1", KEY),)).send(failed)
-    assert "the key was refused" in t.model.entries[-1].text and "/connect" in t.model.entries[-1].text
+    assert "the key was refused" in t.model.entries[-1].text and "alt+c" in t.model.entries[-1].text
     assert KEY not in t.model.entries[-1].text
 
 
@@ -310,6 +342,48 @@ def test_an_error_that_repeats_the_key_reaches_no_history(service, tmp_path):
 
     failed = next(msg for msg in asyncio.run(turn()) if isinstance(msg, Failed))
     assert "[key]" in failed.error and KEY not in repr(failed)
+
+
+def test_the_models_of_an_anthropic_service_come_with_their_window(service):
+    Service.asked.clear()
+    loaded = models.fetch_models(Provider("mine", "Mine", f"{service}/claude/v1", KEY, api=providers.ANTHROPIC_API))()
+    assert loaded == models.ModelsLoaded("mine", (("mine:claude-opus-5-6", "Mine"), ("mine:old", "Mine")),
+                                         {"mine:claude-opus-5-6": (1_000_000, 0.0, 0.0)})
+    path, headers = Service.asked[-1]
+    assert path == "/claude/v1/models?limit=1000"
+    assert headers["Authorization"] == f"Bearer {KEY}" and headers["anthropic-version"]
+
+
+@pytest.mark.parametrize(("name", "effort", "thinking", "sent"), [
+    ("claude-opus-5-6", "high", {"type": "adaptive", "display": "summarized"}, "high"),
+    ("claude-opus-5-6", "off", {"type": "adaptive"}, "low"),  # it cannot stop thinking, and refuses to be told to
+    ("claude-haiku-5-5", "off", {"type": "disabled"}, None),
+])
+def test_a_turn_with_an_anthropic_service(service, tmp_path, monkeypatch, name, effort, thinking, sent):
+    monkeypatch.setenv("ANTHROPIC_CUSTOM_HEADERS", "X-Mine: of-anthropic")
+    mine = Provider("mine", "Mine", f"{service}/v1", KEY, api=providers.ANTHROPIC_API)
+    model = build.resolve_model(f"mine:{name}", (mine,))
+    Service.asked.clear()
+    Service.bodies.clear()
+
+    async def turn() -> list:
+        request = Request(model, "hi", (), 1, CancellationToken(), root=tmp_path, effort=effort)
+        return [msg async for msg in ask(request)()]
+
+    news = asyncio.run(turn())
+    path, headers = Service.asked[0]
+    body = json.loads(Service.bodies[0])
+    assert path.partition("?")[0] == "/v1/messages" and headers["Authorization"] == f"Bearer {KEY}"
+    assert headers["X-Mine"] is None  # what is meant for Anthropic does not reach another service
+    assert body["thinking"] == thinking and body.get("output_config", {}).get("effort") == sent
+    assert any(isinstance(msg, Failed) for msg in news) and KEY not in repr(news)
+
+
+def test_only_anthropic_itself_is_asked_to_cache():
+    mine = Provider("mine", "Mine", GATEWAY.url, KEY, api=providers.ANTHROPIC_API)
+    both = (replace(PRESETS["anthropic"], key=KEY), mine)
+    assert build.resolve_model("anthropic:claude-opus-5-6", both).settings == {"cache": True}
+    assert not build.resolve_model("mine:claude-opus-5-6", both).settings
 
 
 @pytest.mark.parametrize("midway", [False, True])  # the answer is refused, or breaks after it started

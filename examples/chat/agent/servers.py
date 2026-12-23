@@ -122,7 +122,7 @@ class Guarded(WrapperToolset[Any]):
             await self.wrapped.__aenter__()
         except Exception as e:  # noqa: BLE001 - whatever it was, the person needs the name of the server
             raise RuntimeError(f"the MCP server {self.server.name} did not start ({type(e).__name__}: "
-                               f"{self.clean(str(e))}); /mcp changes it or turns it off") from None
+                               f"{self.clean(str(e))}); alt+s changes it or turns it off") from None
         return self
 
     async def call_tool(self, name: str, tool_args: dict[str, Any], ctx: RunContext[Any],
@@ -165,7 +165,7 @@ def server_tools(root: Path, known: tuple[Variable, ...], bridge: Bridge, *, mod
         given = tuple(v for v in known if v.name in server.uses)
         missing = set(server.uses) - {v.name for v in given}
         if missing:
-            raise ValueError(f"the MCP server {server.name} needs {', '.join(sorted(missing))}: /env adds it")
+            raise ValueError(f"the MCP server {server.name} needs {', '.join(sorted(missing))}: alt+v adds it")
         tools = _connect(server, given, root).prefixed(f"mcp_{provider_id(server.name).replace('-', '_')}")
         found.append(Guarded(tools, server, bridge, mode != "full", remembered, tuple(v for v in given if v.hidden)))
     return found

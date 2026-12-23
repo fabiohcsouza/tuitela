@@ -1,4 +1,4 @@
-"""What you give the agent in the chat example: variables with secrets (/env), hooks and instructions of your own."""
+"""What you give the agent in the chat example: variables with secrets, hooks and instructions of your own."""
 
 import asyncio
 import json
@@ -27,6 +27,7 @@ from chat.agent.shell import CHECK, DENIED, STOP, started_id
 from chat.agent.store import state_dir
 from chat.agent.workspace import state_problem, without_state
 from chat.ui import commands
+from chat.ui.bench.update import OpenFile
 from chat.ui.mentions import _readable
 from chat.ui.state import Chat
 from chat.ui.update import update
@@ -133,21 +134,21 @@ def fill(t: Tester, name: str, about: str, value: str) -> Tester:
 
 
 def test_a_variable_is_added_and_its_value_never_shows(root):
-    t = fill(command(command(chat(root), "/env"), ""), TOKEN.name, TOKEN.about, SECRET)
+    t = fill(chat(root).press("alt+v", "enter"), TOKEN.name, TOKEN.about, SECRET)
     assert variables(root) == (Variable(TOKEN.name, TOKEN.about, SECRET, True, str(root)),)
-    command(t, "/env")
+    t.press("alt+v")
     assert TOKEN.name in t.screen() and TOKEN.about in t.screen()
     assert SECRET not in t.screen() and SECRET not in repr(t.model)
 
 
 def test_a_short_hidden_value_is_refused_and_the_form_stays(root):
-    t = fill(command(command(chat(root), "/env"), ""), "PIN", "never", "1234")
+    t = fill(chat(root).press("alt+v", "enter"), "PIN", "never", "1234")
     assert "8 characters" in " ".join(t.toasts) and "When to use it" in t.screen() and variables(root) == ()
 
 
 def test_a_change_with_the_value_left_empty_keeps_it(root):
     save_variable(TOKEN)()
-    t = command(command(chat(root), "/env").type("github"), "").press("enter")
+    t = command(chat(root).press("alt+v").type("github"), "").press("enter")
     assert "Change GITHUB_TOKEN" in t.screen() and SECRET not in t.screen()
     t.press("tab").type(" and write them").press("ctrl+s")
     assert variables(root) == (Variable(TOKEN.name, TOKEN.about + " and write them", SECRET),)
@@ -156,13 +157,13 @@ def test_a_change_with_the_value_left_empty_keeps_it(root):
 def test_a_second_one_with_the_same_name_and_place_is_refused(root):
     mine = Variable("TOKEN", "for tests", SECRET, True, str(root))
     save_variable(mine)()
-    t = fill(command(command(chat(root), "/env"), ""), "TOKEN", "another", "another-value")
+    t = fill(chat(root).press("alt+v", "enter"), "TOKEN", "another", "another-value")
     assert "already exists" in " ".join(t.toasts) and variables(root) == (mine,)
 
 
 def test_a_variable_is_removed_from_the_disk(root):
     save_variable(TOKEN)()
-    command(command(chat(root), "/env").type("github"), "").press("right", "enter").press("y")
+    command(chat(root).press("alt+v").type("github"), "").press("right", "enter").press("y")
     assert variables(root) == () and SECRET not in (state_dir() / vault.AUTH_FILE).read_text()
 
 
@@ -170,7 +171,7 @@ def test_a_broken_file_is_said_and_not_written_over(root):
     path = state_dir() / vault.AUTH_FILE
     path.parent.mkdir(parents=True)
     path.write_text('{"variables": 3}')
-    assert "could not read the variables" in command(chat(root), "/env").screen()
+    assert "could not read the variables" in chat(root).press("alt+v").screen()
     failed = save_variable(TOKEN)()
     assert isinstance(failed, vault.Unsaved) and path.read_text() == '{"variables": 3}'
     assert "could not save the variables" in chat(root).send(failed).screen()
@@ -343,7 +344,7 @@ def test_an_agent_without_commands_is_not_told_of_the_variables(root):
 
 
 def test_a_pasted_value_loses_the_spaces_around_it(root):
-    fill(command(command(chat(root), "/env"), ""), TOKEN.name, TOKEN.about, f" {SECRET} ")
+    fill(chat(root).press("alt+v", "enter"), TOKEN.name, TOKEN.about, f" {SECRET} ")
     assert variables(root)[0].value == SECRET
 
 
@@ -377,7 +378,7 @@ def test_a_hook_stops_a_tool_and_what_it_prints_goes_to_the_debug_pane(root, by,
 @pytest.mark.parametrize("text", ["def (", "raise ValueError('x')", "import no_such_module"])
 def test_hooks_that_do_not_load_stop_the_turn(root, text):
     write_own(root, HOOKS_FILE, text)
-    with pytest.raises(HookError, match="/hooks opens it"):
+    with pytest.raises(HookError, match=r"alt\+h opens it"):
         Script("list_directory", {"path": "."}).run(root)
 
 
@@ -430,20 +431,20 @@ def test_the_examples_of_a_new_file_work_without_the_hash(root, asked):
 # ---------------------------------------------------------------- the editor
 
 
-@pytest.mark.parametrize(("line", "name"), [("/hooks", HOOKS_FILE), ("/instructions", OWN_INSTRUCTIONS)])
-def test_your_files_open_and_save_in_the_editor(root, line, name):
-    t = command(command(chat(root), line), "")
+@pytest.mark.parametrize(("key", "name"), [("alt+h", HOOKS_FILE), ("alt+i", OWN_INSTRUCTIONS)])
+def test_your_files_open_and_save_in_the_editor(root, key, name):
+    t = chat(root).press(key, "enter")
     assert name in t.screen() and t.model.bench.on_editor
     t.press("i").type("# mine ").press("esc")
     command(t, ":w")
     assert own_path(root, name).read_text().startswith("# mine ") and not list(root.iterdir())
-    command(command(command(t, ":q").press("f6"), line).press("right"), "")
+    command(t, ":q").press("f6", key, "right", "enter")
     assert own_path(None, name).exists() and own_path(None, name).name in t.screen()
 
 
 def test_the_editor_does_not_open_the_file_of_the_secrets(root):
     save_variable(TOKEN)()
-    t = command(chat(root), f"/edit {state_dir() / vault.AUTH_FILE}")
+    t = chat(root).send(OpenFile(str(state_dir() / vault.AUTH_FILE)))
     assert SECRET not in t.screen() and "outside" in " ".join(t.toasts)
 
 

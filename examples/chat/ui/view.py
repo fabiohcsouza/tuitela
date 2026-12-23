@@ -65,8 +65,8 @@ from .sidebar import compact, sidebar
 from .state import Chat, Entry, counted
 from .tool_text import arguments, plain_args
 
-FOOTER_KEYS = (("enter", "send"), ("/", "commands"), ("@", "file"), ("?", "help"), ("ctrl+c", "quit"),
-               ("ctrl+t", "theme"), ("shift+tab", "mode"), ("f2", "settings"), ("ctrl+n", "new chat"),
+FOOTER_KEYS = (("enter", "send"), ("ctrl+p", "commands"), ("@", "file"), ("?", "help"), ("ctrl+c", "quit"),
+               ("/", "agent"), ("ctrl+t", "theme"), ("shift+tab", "mode"), ("f2", "settings"), ("ctrl+n", "new chat"),
                ("ctrl+g", "chats"), (FILES_KEY, "files"), ("f3", "terminal"), (FOCUS_KEY, "focus"),
                (DEBUG_KEY, "debug"), ("ctrl+b", "panel"),
                ("pgup/pgdn", "scroll"))  # esc: the line of a running answer shows it
@@ -86,7 +86,7 @@ def welcome(m: Chat):
     with Row(), Panel(border_style="$secondary", padding=(0, 1), grow=1):
         yield markup(f"[bold $secondary]{LOGO}[/] Welcome to [bold]tuitela chat[/]!")
         with Box(padding=(1, 0, 0, 2)), Col():
-            yield markup("[$muted]type[/] / [$muted]for commands and[/] ? [$muted]for help")
+            yield markup("ctrl+p [$muted]every option ·[/] / [$muted]chat and agent ·[/] ? [$muted]help")
             yield Text(f"folder: {m.root}", style="$muted")
             if not m.ready:
                 yield Text(NO_PROVIDER, style="$warning")

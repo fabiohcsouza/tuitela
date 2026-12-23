@@ -49,7 +49,7 @@ dev = ["pytest", "pytest-cov", "taskipy"]
 # The chat needs Python 3.12. Without the marker the lock keeps old, vulnerable versions for 3.10, out of sight of
 # pip-audit, which reads only the ones of the Python it runs on.
 chat = [
-    "pydantic-ai-slim[openai,duckduckgo,mcp]; python_version >= '3.12'",
+    "pydantic-ai-slim[openai,anthropic,duckduckgo,mcp]; python_version >= '3.12'",
     "pydantic-ai-harness; python_version >= '3.12'",
 ]
 # The documentation site; its tools need Python 3.11, and 3.12 for their current versions.

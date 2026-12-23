@@ -89,7 +89,7 @@ class Quest(Model):
 
 
 class Prefs(Model):
-    """What the screen shows; changed in /settings (f2) and saved between conversations."""
+    """What the screen shows; changed in the settings (f2) and saved between conversations."""
 
     markdown: bool = True  # format the answers (off: plain text)
     thinking: bool = True  # show the model's thinking
@@ -198,7 +198,7 @@ class Chat(Talk):
     """The app: the conversation on the screen (the fields of `Talk`), the others, and what they share."""
 
     others: tuple[Talk, ...] = ()
-    providers: tuple[Provider, ...] = ()  # those added in /connect, and OpenRouter with the key of the environment
+    providers: tuple[Provider, ...] = ()  # those added with alt+c, and OpenRouter with the key of the environment
     connecting: str = ""  # the provider just added, until its list of models comes
     models: tuple[tuple[str, str], ...] = MODELS  # replaced by the lists of the providers when they arrive
     limits: Any = field(default_factory=dict)  # model -> (window, input price, output price), from the API

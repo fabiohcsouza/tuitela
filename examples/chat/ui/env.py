@@ -1,4 +1,4 @@
-"""/env: your variables, each with the description that tells the agent when to use it. The value of a secret is
+"""alt+v: your variables, each with the description that tells the agent when to use it. The value of a secret is
 typed as a password and never shows again."""
 
 from __future__ import annotations
@@ -69,8 +69,8 @@ def row(v: Variable) -> tuple[str, str, str]:
     return v.name, f"{v.project}:{v.name}", f"{v.about} · {where}{'' if v.hidden else ' · not secret'}"
 
 
-def cmd_env(m: Chat, _arg: str = ""):
-    """/env: pick a variable to change or remove, or add one."""
+def cmd_env(m: Chat):
+    """alt+v: pick a variable to change or remove, or add one."""
     try:
         known = variables(m.root)
     except (OSError, ValueError) as e:

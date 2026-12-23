@@ -67,5 +67,5 @@ def _load(path: Path, say: Callable[[str], None]) -> Hooks | None:
             return None
         exec(compile(text, str(path), "exec"), names)  # noqa: S102  # nosec B102 - your own
     except Exception as e:
-        raise HookError(f"{path.name} does not load (/hooks opens it): {type(e).__name__}: {e}") from e
+        raise HookError(f"{path.name} does not load (alt+h opens it): {type(e).__name__}: {e}") from e
     return hooks

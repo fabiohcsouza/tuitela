@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 from chat.agent.bridge import Changed
 from chat.ui import commands
 from chat.ui.bench import update as bench
+from chat.ui.bench.update import OpenFile
 from chat.ui.state import Chat, Entry
 from chat.ui.update import update
 from chat.ui.view import view
@@ -40,7 +41,12 @@ def opened(root: Path, size: tuple[int, int] = WIDE, **kw) -> Tester:
 
 
 def editing(root: Path, name: str = "notes.txt", **kw) -> Tester:
-    return opened(root, **kw).type(f"/edit {name}").press("enter")
+    return opened(root, **kw).send(OpenFile(name))
+
+
+def to_project(t: Tester, folder: Path | str) -> Tester:
+    """Types the folder in the picker of alt+p."""
+    return t.press("alt+p").type("another").press("enter", "ctrl+a").type(str(folder)).press("enter")
 
 
 def ex(t: Tester, line: str) -> Tester:
@@ -90,7 +96,7 @@ def test_the_editor_opens_and_writes_only_inside_the_project(root):
     out.write_text("private")
     (root / "link.txt").symlink_to(out)
     for name in ("../out.txt", str(out), "link.txt", "../new.txt"):
-        t = opened(root).type(f"/edit {name}").press("enter")
+        t = opened(root).send(OpenFile(name))
         assert "outside api" in " ".join(t.toasts) and not t.model.bench.open
     t = editing(root).press("x")
     for line in ("w ../new.txt", "wq ../new.txt", "w link.txt", "e ../out.txt"):
@@ -100,7 +106,7 @@ def test_the_editor_opens_and_writes_only_inside_the_project(root):
 
 
 def test_closing_a_file_from_the_tree_leaves_the_keys_in_the_tree(root):
-    t = editing(root).press("f6").type("/edit src/main.py").press("enter")
+    t = editing(root).press("f6").send(OpenFile("src/main.py"))
     t.send(Call(bench.pick_tab, 0)).send(Call(bench.close_tab, 2))
     assert len(t.model.bench.open) == 1 and not t.model.bench.on_editor
     assert t.focus == ("benches", 0, "files", "tree")
@@ -184,7 +190,7 @@ def test_each_project_has_its_files_and_conversations_of_one_project_share_them(
     (other / "index.html").write_text("<p>hi</p>\n")
     t = editing(root, entries=(Entry("user", "hello"),)).press("x", "f6", "ctrl+n", "f6")
     assert t.model.number == 2 and text(t).startswith("irst note")  # the same project: the same open file
-    t.press("f6").type(f"/project {other}").press("enter").press("f6")
+    to_project(t.press("f6"), other).press("f6")
     assert "index.html" in t.screen() and "notes.txt" not in t.screen()
     assert len(t.model.benches) == 2
 
@@ -214,5 +220,5 @@ def test_focus_mode_leaves_the_conversation_the_field_and_the_permissions(root, 
     assert "Welcome to" in screen and "ask something" in screen and f"{t.model.mode} · f7 ends focus" in screen
     for hidden in ("tuitela chat  ", "▾ Context", "+ new", "2 chats", "ctrl+c quit"):
         assert hidden not in screen
-    t.type("/focus").press("enter")
+    t.press("f7")
     assert not t.model.focused and "ctrl+c quit" in t.screen()

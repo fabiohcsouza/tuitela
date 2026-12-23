@@ -49,8 +49,8 @@ def open_step(m: Chat, s: Step):
     return m, fx.alert(Viewport(Col(*map(Text, s.detail.split("\n"))), grow=1), title=title, width=DETAIL_WIDTH)
 
 
-def cmd_debug(m: Chat, _arg: str = "") -> Chat:
-    """/debug (f8): show or hide what the agents do, step by step. The terminal has the same place on the screen."""
+def cmd_debug(m: Chat) -> Chat:
+    """f8: show or hide what the agents do, step by step. The terminal has the same place on the screen."""
     return m.set(debugging=m.term_open or not m.debugging, term_open=False)
 
 

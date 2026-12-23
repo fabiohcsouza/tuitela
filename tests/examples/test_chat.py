@@ -209,7 +209,7 @@ def test_stale_ask_is_answered_with_none():
 
 def test_slash_menu_and_submenus():
     m = typed("/")
-    assert [i.label for i in commands.menu_items(m)][:4] == ["/help", "/clear", "/new", "/resume"]
+    assert [i.label for i in commands.menu_items(m)][:4] == ["/clear", "/new", "/resume", "/close"]
     m = typed(*"/permissions auto", "enter")
     assert m.mode == "auto" and m.draft.value == ""
     t = make_tester()
@@ -232,7 +232,7 @@ def test_help_theme_clear_and_exit_dialogs():
     t.press("?")  # typed in the empty field: opens the help instead
     assert "Help" in t.screen() and "/permissions" in t.screen() and t.model.draft.value == ""
     t.press("esc")
-    t.type("/theme").press("enter", "down")
+    t.press("ctrl+t", "down")
     assert look.theme.name == "catppuccin-mocha"
     t.press("esc")
     assert look.theme.name == "tokyo-night"
@@ -362,7 +362,7 @@ def test_settings_hide_parts_change_mode_and_are_saved():
     assert not t.model.prefs.sidebar and "▾ Context" not in t.screen() and "● auto" in t.screen()
     t.press("f2", *["down"] * 3, " ", "esc")  # turns off the header
     assert "● auto" not in t.screen() and "permissions: auto" in t.screen()
-    t.press(*"/settings", "enter")
+    t.press("ctrl+p").type("settings").press("enter")
     assert "Settings" in t.screen()
 
 
@@ -537,5 +537,5 @@ def test_terminal_pane_opens_takes_the_keys_and_closes_when_the_shell_ends():
     closed, _ = commands.terminal_closed(t.model.set(term_open=True, term=term.set(status=0)), t.model.number)
     assert closed.term is None and not closed.term_open and "terminal closed (status 0)" in closed.entries[-1].text
     t = make_tester()
-    t.press(*"/terminal", "enter")
+    t.press("ctrl+p").type("terminal").press("enter")
     assert t.model.term_open

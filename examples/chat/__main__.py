@@ -2,7 +2,7 @@
 
     uv run --group chat examples/chat
 
-/connect adds a provider and its key; OPENROUTER_API_KEY in the environment works too. The model is the one picked last,
+alt+c adds a provider and its key; OPENROUTER_API_KEY in the environment works too. The model is the one picked last,
 or the one in TUITELA_CHAT_MODEL.
 """
 

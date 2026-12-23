@@ -5,6 +5,14 @@ One entry per work session, newest first. What each release changed for users is
 
 ## 2026-12-23
 
+- Did: the chat has Anthropic among its providers, and the form of another provider asks which API it is compatible
+  with, OpenAI or Anthropic. Why: only the OpenAI protocol was there. pydantic-ai stays at 2.71: 2.84 knows the newest
+  Claude models by itself, but needs pydantic-ai-harness 1.0, which renamed what the chat uses; `ALWAYS_THINK` in
+  `agent/build.py` tells 2.71 what it lacks. Checked: `tests/examples/test_chat_connect.py`, with whole requests to a
+  local server.
+- Did: `ctrl+p` in the chat lists every option (`ui/palette.py`), and `/` keeps what acts on the conversation and the
+  agent; the rest has a key. Why: it opened the palette of the App, which knows only its own keys there. Checked:
+  `tests/examples/test_chat_palette.py`, and the screen at 100 and 60 columns.
 - Did: a documentation site to run on this computer (Zensical and mkdocstrings): home, getting started, one guide, the
   gallery and an API page per area, from the docstrings. Why: the README has over 1,200 lines, and nothing listed the
   arguments of each name. The pages are gathered in `build/docs`, because Zensical reads one folder and the pictures are

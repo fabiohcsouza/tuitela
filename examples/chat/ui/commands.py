@@ -1,4 +1,4 @@
-"""Slash commands, the / and @ popup, and the help, clear and quit dialogs."""
+"""What the options do, the / commands, the / and @ popup, and the help, clear and quit dialogs."""
 
 from __future__ import annotations
 
@@ -8,14 +8,12 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from tuitela import (
-    THEMES,
     Change,
     Col,
     Field,
     Key,
     ListState,
     Row,
-    SetLook,
     Setting,
     Text,
     Viewport,
@@ -31,19 +29,15 @@ from ..agent.config import EFFORTS, MODES
 from ..agent.providers import provider_of
 from ..agent.store import list_sessions, load_session, save_prefs, save_session
 from ..agent.stream import compact
-from .bench.update import cmd_edit, cmd_files, edit_options, unsaved
+from .bench.update import unsaved
 from .changes import cmd_changes
-from .chats import cmd_chats, cmd_close, cmd_new, cmd_project, new_run, switch
+from .chats import cmd_close, cmd_new, new_run, switch
 from .config import NO_PROVIDER, TERMINAL_KEY
-from .connect import cmd_connect, use_model
-from .debug import cmd_debug
-from .env import cmd_env
+from .connect import use_model
 from .goals import cmd_goals
 from .mentions import match_files, mention_at_cursor
 from .notes import cmd_memory
-from .own import cmd_hooks, cmd_instructions
 from .plan import cmd_plan
-from .servers import cmd_mcp
 from .state import Chat, Entry, counted
 from .tasks import cmd_tasks
 from .tidy import cmd_tidy
@@ -53,7 +47,17 @@ SHORTCUTS = (
     ("esc", "stop the answer"),
     ("↑/↓", "previous prompts (empty field)"),
     ("pgup/pgdn", "scroll the conversation (or mouse wheel)"),
-    ("/", "open the command menu"),
+    ("/", "what acts on the conversation and the agent"),
+    ("ctrl+p", "find any option, by subject and with its key"),
+    ("alt+m", "switch the model"),
+    ("alt+c", "add a provider and its API key, or remove one"),
+    ("alt+i", "write your own instructions for the agent"),
+    ("alt+n", "what the agent remembers"),
+    ("alt+p", "open another project"),
+    ("alt+e", "open a file in the editor"),
+    ("alt+v", "tokens and settings the agent can use, each with when to use it"),
+    ("alt+s", "MCP servers: more tools, on or off for this project"),
+    ("alt+h", "write Python that runs around the tools of the agent"),
     ("@", "mention a file (sent with the message)"),
     ("ctrl+o", "open/close the latest thinking (click opens any)"),
     ("ctrl+r", "show the latest answer as received (click the bullet of any message)"),
@@ -104,7 +108,7 @@ def edited(m: Chat, text: str):
 
 
 def exit_question(m: Chat) -> str:
-    """`App(confirm_quit=...)`: ctrl+c and /exit ask first."""
+    """`App(confirm_quit=...)`: ctrl+c and exit ask first."""
     working = sum(t.busy for t in m.talks)
     lost = (" 1 chat is still working: that answer is lost." if working == 1
             else f" {working} chats are still working: those answers are lost.")
@@ -164,8 +168,8 @@ def cmd_compact(m: Chat, _arg: str = ""):
     return m, compact(resolve_model(m.model, m.providers), m.history, m.run)
 
 
-def cmd_terminal(m: Chat, _arg: str = ""):
-    """/terminal (f3): show or hide a pane with your own shell, in the project folder. The assistant
+def cmd_terminal(m: Chat):
+    """f3: show or hide a pane with your own shell, in the project folder. The assistant
     cannot see or type in it; its commands still go through the Shell tool and the permission dialog."""
     if m.term_open:
         return m.set(term_open=False), fx.focus("draft")
@@ -188,8 +192,8 @@ def terminal_closed(m: Chat, number: int):
     return (there, fx.focus("draft")) if number == m.number else switch(there, m.number)
 
 
-def cmd_focus(m: Chat, _arg: str = "") -> Chat:
-    """/focus (f7): hide what surrounds the conversation, or bring it back."""
+def cmd_focus(m: Chat) -> Chat:
+    """f7: hide what surrounds the conversation, or bring it back."""
     return m.set(focused=not m.focused)
 
 
@@ -210,14 +214,6 @@ def cmd_model(m: Chat, arg: str):
     return use_model(m, arg)
 
 
-def cmd_theme(m: Chat, arg: str):
-    if not arg:
-        return m, fx.pick_theme()
-    if arg not in THEMES:
-        return m.add(Entry("error", f"unknown theme: {arg}"))
-    return m, fx.send(SetLook(theme=arg))
-
-
 PREFS = (  # (Prefs field, label, help)
     ("markdown", "Markdown", "format answers: headings, lists, tables and code"),
     ("thinking", "Show thinking", "show the model's thinking (collapsed, click to open)"),
@@ -231,7 +227,7 @@ PREFS = (  # (Prefs field, label, help)
 )
 
 
-def cmd_settings(m: Chat, _arg: str = ""):
+def cmd_settings(m: Chat):
     items = [Setting(key, label, getattr(m.prefs, key), help=text) for key, label, text in PREFS]
     items += [
         Setting("mode", "Permissions", m.mode, options=tuple(dict(MODES)), help="when the assistant asks first"),
@@ -285,11 +281,11 @@ def cmd_tokens(m: Chat, _arg: str) -> Chat:
     return m.add(Entry("info", f"this conversation: **{i:,}** input tokens and **{o:,}** output tokens"))
 
 
-def cmd_help(m: Chat, _arg: str = ""):
+def cmd_help(m: Chat):
     return m, help_dialog()
 
 
-def cmd_exit(m: Chat, _arg: str = ""):
+def cmd_exit(m: Chat):
     return m, fx.quit
 
 
@@ -311,21 +307,15 @@ def effort_options(m: Chat) -> list[tuple[str, str]]:
     return [(v, f"{d}  {_mark(m.effort, v)}") for v, d in EFFORTS]
 
 
+# What acts on the conversation and on the agent. The options of the app (configuration, projects, files, panes) are
+# in ctrl+p, each with a key (palette.py), which lists these too.
 COMMANDS = (
-    Command("help", "show the commands", cmd_help, anytime=True),
     Command("clear", "clear the conversation", cmd_clear),
     Command("new", "start another conversation (the others go on)", cmd_new, anytime=True),
     Command("resume", "resume a saved conversation", cmd_resume),
-    Command("chats", "go to an open conversation", cmd_chats, anytime=True),
     Command("close", "take this conversation off the list (it stays saved)", cmd_close, anytime=True),
-    Command("project", "open another folder", cmd_project, anytime=True),
     Command("rename", "name the conversation", cmd_rename),
     Command("compact", "summarize the conversation to free context", cmd_compact),
-    Command("connect", "add a provider and its API key, or remove one", cmd_connect, anytime=True),
-    Command("env", "tokens and settings the agent can use, each with when to use it", cmd_env, anytime=True),
-    Command("mcp", "servers with more tools, on or off for this project", cmd_mcp, anytime=True),
-    Command("instructions", "write your own instructions for the agent", cmd_instructions, anytime=True),
-    Command("hooks", "write Python that runs around the tools of the agent", cmd_hooks, anytime=True),
     Command("model", "switch the model (type to filter)", cmd_model,
             model_options),
     Command("permissions", "when to ask for permission (harness mode)", _choice("mode", MODES, "permissions"),
@@ -338,15 +328,7 @@ COMMANDS = (
     Command("plan", "see the steps the assistant wrote for itself", cmd_plan, anytime=True),
     Command("changes", "see the files the assistant changed", cmd_changes, anytime=True),
     Command("memory", "what the assistant remembers, of this project and of every one", cmd_memory, anytime=True),
-    Command("debug", "show or hide each step of the agents", cmd_debug, anytime=True),
-    Command("files", "show or hide the files of the project", cmd_files, anytime=True),
-    Command("edit", "open a file in the editor", cmd_edit, edit_options, anytime=True),
-    Command("focus", "show only the conversation, or everything again", cmd_focus, anytime=True),
-    Command("terminal", "show or hide a pane with your shell", cmd_terminal, anytime=True),
-    Command("settings", "turn on and off what the screen shows", cmd_settings),
-    Command("theme", "switch the theme (with preview)", cmd_theme),
     Command("tokens", "show token usage", cmd_tokens),
-    Command("exit", "quit the chat", cmd_exit, anytime=True),
 )
 BY_NAME = {c.name: c for c in COMMANDS}
 COMMANDS_BY_NAME = tuple((c.name, c) for c in COMMANDS)  # (name, command): what the menu matches against
@@ -410,7 +392,7 @@ def run_command(m: Chat):
         return item.command.run(cleared, item.value or arg.strip())
     cmd = BY_NAME.get(name)
     if cmd is None:
-        return cleared.add(Entry("error", f"unknown command: /{name} (see /help)"))
+        return cleared.add(Entry("error", f"unknown command: /{name} (ctrl+p has every option)"))
     if m.busy and not cmd.anytime:
         return m, fx.toast(f"/{name} waits for the answer to end (esc stops it)", "warning")
     return cmd.run(cleared, arg.strip())

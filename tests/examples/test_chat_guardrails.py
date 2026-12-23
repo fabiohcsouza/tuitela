@@ -149,7 +149,7 @@ def test_a_key_in_a_message_is_masked_everywhere(root):
     (root / "notes.txt").write_text(f"the key is {KEY}")
     t = Tester(app, (130, 40), cmds=True)
     t.type(f"use {KEY} and @notes.txt please").press("enter")
-    assert "/env" in " ".join(t.toasts) and MASK in t.screen()
+    assert "alt+v" in " ".join(t.toasts) and MASK in t.screen()
     kept = "".join(p.read_text() for p in state_dir().rglob("*") if p.is_file())
     assert seen and KEY not in str((seen, t.model, t.screen(), kept))
 

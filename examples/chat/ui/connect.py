@@ -1,4 +1,4 @@
-"""/connect: the providers, each with a form for its key, and for its address when it is not one of the known ones."""
+"""alt+c: the providers, each with a form for its key, and for its address when it is not one of the known ones."""
 
 from __future__ import annotations
 
@@ -9,9 +9,11 @@ from tuitela import Form, FormItem, FormState, Modal, Model, Viewport, fx
 
 from ..agent.models import ModelsFailed, ModelsLoaded, fetch_models
 from ..agent.providers import (
+    ANTHROPIC_API,
     ENV_KEY,
     KEYS_AT,
     OLLAMA,
+    OPENAI_API,
     PART,
     PRESETS,
     Provider,
@@ -64,15 +66,17 @@ def items(m: Chat, p: Provider | None) -> tuple[FormItem, ...]:
     key = FormItem("key", "API key", password=True, allowed=KEY_CHARS, required=preset,
                    hint=f"get one at {KEYS_AT[p.id]}" if preset else hint)
     url = FormItem("url", "Address", required=True, validate=url_error, value=p.url if p else "",
-                   placeholder="https://example.com/v1", hint="of its OpenAI-compatible API")
+                   placeholder="https://example.com/v1", hint="of its API")
+    api = FormItem("api", "Compatible with", "choice", options=(OPENAI_API, ANTHROPIC_API),
+                   value=p.api if p else OPENAI_API)
     if p is None:
         taken = (*PRESETS, OTHER, *(o.id for o in m.providers))
         name = FormItem("name", "Name", required=True, max_length=MAX_NAME, placeholder="My gateway",
                         validate=partial(name_error, taken=taken))
-        return name, url, key
+        return name, api, url, key
     if p.id in KEYS_AT:
         return (key,)
-    return (url,) if p.id == OLLAMA else (url, key)
+    return (url,) if p.id == OLLAMA else (api, url, key)
 
 
 def open_form(m: Chat, p: Provider | None = None):
@@ -86,7 +90,8 @@ def connected(m: Chat, values: dict | None = None, *, p: Provider | None):
     if values is None:
         return m
     p = p or Provider(provider_id(values["name"]), values["name"].strip(), "")
-    p = replace(p, url=values.get("url", p.url).strip(), key=values.get("key") or p.key, from_env=False)
+    p = replace(p, url=values.get("url", p.url).strip(), key=values.get("key") or p.key, api=values.get("api", p.api),
+                from_env=False)
     others = tuple(o for o in m.providers if o.id != p.id)
     return m.set(providers=(*others, p), connecting=p.id), [save_provider(p), fetch_models(p)]
 
@@ -101,11 +106,11 @@ def note(m: Chat, p: Provider) -> str:
     return f"key from {ENV_KEY}" if mine.from_env else "✓ connected"
 
 
-def cmd_connect(m: Chat, _arg: str = ""):
-    """/connect: pick a provider to add, change or remove."""
+def cmd_connect(m: Chat):
+    """alt+c: pick a provider to add, change or remove."""
     known = {**PRESETS, **{p.id: p for p in m.providers}}
     rows = [(p.name, key, note(m, p)) for key, p in known.items()]
-    rows.append(("Another provider…", OTHER, "any OpenAI-compatible address"))
+    rows.append(("Another provider…", OTHER, "compatible with OpenAI or Anthropic"))
     return m, fx.find(rows, title="Connect a provider", on_pick=picked)
 
 
@@ -136,7 +141,7 @@ def removed(m: Chat, *, p: Provider):
 
 
 def models_loaded(m: Chat, msg: ModelsLoaded):
-    """The list of one provider takes the place of what was known of it. After /connect, a conversation whose model
+    """The list of one provider takes the place of what was known of it. After alt+c, a conversation whose model
     has nobody to answer picks one of the new ones."""
     m = m.set(models=tuple(sorted((*models_but(m, msg.provider), *msg.models))), limits={**m.limits, **msg.limits})
     if m.connecting != msg.provider:
@@ -169,7 +174,7 @@ def models_failed(m: Chat, msg: ModelsFailed) -> Chat:
     m = m.set(connecting="" if m.connecting == msg.provider else m.connecting)
     if p is None:  # removed meanwhile
         return m
-    then = "/connect changes it" if msg.refused else f"type a name: /model {join_model(p.id, 'name')}"
+    then = "alt+c changes it" if msg.refused else f"type a name: /model {join_model(p.id, 'name')}"
     return m.add(Entry("error", f"{p.name}: could not list the models ({msg.error}); {then}"))
 
 

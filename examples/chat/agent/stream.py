@@ -22,6 +22,7 @@ from pydantic_ai.messages import (
     ThinkingPartDelta,
     UserPromptPart,
 )
+from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
 from pydantic_ai.models.openrouter import OpenRouterModel, OpenRouterModelSettings
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.usage import RunUsage
@@ -190,7 +191,12 @@ def thinking(model: Any, effort: str) -> ModelSettings | None:
     """How much the model thinks. One that cannot think, or cannot stop thinking, ignores it."""
     if isinstance(model, OpenRouterModel):
         return OpenRouterModelSettings(openrouter_reasoning={"effort": effort}) if effort != "off" else None
-    return ModelSettings(thinking=False if effort == "off" else effort)
+    if effort == "off":
+        return ModelSettings(thinking=False)
+    if isinstance(model, AnthropicModel) and model.profile.get("anthropic_supports_adaptive_thinking"):
+        # the newer ones send their thoughts empty unless asked for a summary
+        return AnthropicModelSettings(thinking=effort, anthropic_thinking={"type": "adaptive", "display": "summarized"})
+    return ModelSettings(thinking=effort)
 
 
 def ask(req: Request):

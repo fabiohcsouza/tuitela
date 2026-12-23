@@ -17,7 +17,7 @@ IRREVERSIBLE = ("git push", "git clean", "git reset --hard", "sudo", "gem push",
                 "twine upload", *(f"{program} publish" for program in PUBLISHERS))
 CANNOT_UNDO = "It may lose work for good, or other people will see it."
 MAX_COMMAND = 60_000  # characters: the rules do not read a longer one, and ask
-MASK = re.compile(r"\[(?:redacted:[a-z_]+|REDACTED:\w+)\]")  # of a key found in a text, and of a secret of /env
+MASK = re.compile(r"\[(?:redacted:[a-z_]+|REDACTED:\w+)\]")  # of a key found in a text, and of a secret (alt+v)
 WRITTEN = {"write_file": "content", "edit_file": "new_text", "run_command": "command", "start_command": "command",
            "run_with_secrets": "command"}  # the tools that can write, and the argument with the text
 KEPT_KEY = ("this text has a masked key ({mask}): the real one is in the file and would be lost. "
