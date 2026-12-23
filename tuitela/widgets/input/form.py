@@ -62,6 +62,7 @@ REQUIRED = "required"
 SUBMIT = "submit"  # the button's target: (id, "submit")
 BACK = "back"  # the Back button's target in a form in steps: (id, "back")
 NEXT_LABEL, BACK_LABEL = "Next", "Back"
+PART_GAP = 1  # rows between the fields
 BUTTON_WIDTH = 12
 BUTTON_PAD = 4  # "[ " and " ]" around the label
 
@@ -476,11 +477,23 @@ class Form(Widget):
         back = Button(BACK_LABEL, width=BUTTON_WIDTH, id=self._target(BACK)).pin(on_back)
         return Row(back, main, gap=1)
 
-    def _tree(self) -> Node:
+    def _parts(self) -> list[Node]:
         state = self.state
-        head = (Stepper(state.pages, state.page).pin(False),) if state.pages else ()
-        fields = (self._item(i, state.items[i]) for i in range(*state.span))
-        return Col(*head, *fields, self._buttons(), gap=1)
+        head = [Stepper(state.pages, state.page).pin(False)] if state.pages else []
+        return [*head, *(self._item(i, state.items[i]) for i in range(*state.span)), self._buttons()]
+
+    def _tree(self) -> Node:
+        return Col(*self._parts(), gap=PART_GAP)
+
+    def spot(self, rect: Rect) -> Rect | None:
+        """The field with the focus, or the buttons: a form can be taller than the screen."""
+        if not self.focused:
+            return None
+        state, parts = self.state, self._parts()
+        first, end = state.span
+        at = bool(state.pages) + (state.focus - first if state.focus < len(state.items) else end - first)
+        heights = [part.measure(rect.w)[1] for part in parts[:at + 1]]
+        return Rect(rect.x, rect.y + sum(heights[:-1]) + PART_GAP * at, rect.w, heights[-1])
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         return self._tree().measure(max_w)

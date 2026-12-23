@@ -14,10 +14,10 @@ from ..agent.bridge import Ask, Changed, Traced
 from ..agent.mail import Mailed, MailWaiting, WhoIsOpen, look_at_mail
 from ..agent.models import ModelsFailed, ModelsLoaded
 from ..agent.project import look
-from ..agent.providers import ProvidersUnsaved
 from ..agent.store import SessionFailed, SessionLoaded, save_prompt
 from ..agent.stream import STOPPED, Compacted, Delta, Done, Failed, Planned, Thought, ToolCall, ToolResult
 from ..agent.team import TaskAssigned, TaskDetached, TaskEnded, TaskStep
+from ..agent.vault import Unsaved
 from .bench.update import (
     Closed,
     OpenFile,
@@ -57,7 +57,7 @@ from .commands import (
     toggle_raw,
 )
 from .config import DEBUG_KEY, FILES_KEY, FOCUS_KEY, MENU_ROWS, TERMINAL_KEY
-from .connect import models_failed, models_loaded, need_model, providers_unsaved
+from .connect import models_failed, models_loaded, need_model, unsaved
 from .debug import cmd_debug, traced
 from .intro import end_intro
 from .mail import mail_waiting, mailed, who_is_open
@@ -231,7 +231,7 @@ def on_ask(m: Chat, msg: Ask):
 
 update.on(ModelsLoaded)(models_loaded)
 update.on(ModelsFailed)(models_failed)
-update.on(ProvidersUnsaved)(providers_unsaved)
+update.on(Unsaved)(unsaved)
 
 
 @update.on(SessionLoaded)

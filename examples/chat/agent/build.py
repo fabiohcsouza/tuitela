@@ -29,21 +29,32 @@ from pydantic_ai.providers.ollama import OllamaProvider
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.providers.openai_compatible import OpenAICompatibleProvider
 from pydantic_ai.providers.openrouter import OpenRouterProvider
-from pydantic_ai_harness import AskUser, CurrentTime, FileSystem, Permissions, Planning, RepoContext, Shell
+from pydantic_ai_harness import AskUser, CurrentTime, FileSystem, Permissions, Planning, RepoContext
 from pydantic_ai_harness.peers import Peers
 from pydantic_ai_harness.permissions import PermissionRule, ask_permissions
 
-from .bridge import Bridge
+from .bridge import Bridge, Traced
 from .config import INSTRUCTIONS, SEARCH_RESULTS
+from .env import env_text, in_effect, variables
+from .hooks import load_hooks
 from .mail import Office
-from .project import MEMORY_WRITES, memory
-from .providers import AUTH_FILE, NO_KEY_NEEDED, Provider, provider_of, split_model
+from .project import MEMORY_WRITES, OWN, memory, own_inside, own_instructions
+from .providers import NO_KEY_NEEDED, Provider, provider_of, split_model
+from .shell import shell
 from .team import team
 from .trace import Trace
+from .vault import AUTH_FILE
 
 SEARCH_TOOL = "duckduckgo_search"
-# the file tools never open the keys, nor what a crash left of a save, even when the project is the home folder
-KEYS = (f"**/{AUTH_FILE}*",)
+# what the file tools never open, even when the project is the home folder: the keys, with what a crash left of a save,
+# your hooks and instructions, which only you write, and the logs of the commands, which the harness does not mask
+CLOSED = (f"**/{AUTH_FILE}*", f"**/{OWN}/**", "**/.pydantic-ai-harness/**")
+
+
+def closed(root: Path) -> tuple[str, ...]:
+    """Patterns of the files no agent opens, in any case: `AUTH.JSON` is the same file on macOS and Windows."""
+    return tuple("".join(f"[{c.lower()}{c.upper()}]" if c.isascii() and c.isalpha() else c for c in pattern)
+                 for pattern in CLOSED) + own_inside(root)
 
 
 def resolve_model(model: Any, providers: tuple[Provider, ...]) -> Any:
@@ -100,24 +111,43 @@ def guards(who: str = "", *, bridge: Bridge, mode: str, remembered: MutableSet) 
             HandleDeferredToolCalls(handler=deferred, id="permissions")]
 
 
+def hook_said(bridge: Bridge, text: str) -> None:
+    bridge.note(Traced(bridge.run, "hook", text.partition("\n")[0], text))
+
+
+def watch(bridge: Bridge, root: Path, hooks: list, who: str) -> list:
+    """What goes on a sub-agent as on the assistant: the record of what it does, and your hooks."""
+    return [*hooks, Trace(bridge, root, who)]
+
+
+def told(mine: list[str], about_env: str, commands: bool) -> list[str]:
+    """What a sub-agent is told besides its own part: your instructions, and the variables when it runs commands."""
+    return [*mine, about_env] if commands and about_env else mine
+
+
 def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet, root: Path, number: int = 1,
                 inbox: Any = None) -> Agent:
     """One agent per question: the bridge (queue of requests to the screen) belongs to that run. `number` and
     `inbox` are those of the conversation, for the other agents to write to it."""
     ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered)
+    known = in_effect(variables(root))
+    about_env, mine, denied = env_text(known), own_instructions(root), closed(root)
+    hooks = load_hooks(root, partial(hook_said, bridge))  # after `ask_first`: they run once, for what will run
     return Agent(
         model,
-        instructions=INSTRUCTIONS,
+        instructions=[text for text in (INSTRUCTIONS, *mine, about_env) if text],
         tools=[search_tool()],
         capabilities=[
             LocalWorkspace(root),
-            FileSystem(denied_patterns=KEYS),
-            Shell(),
+            FileSystem(denied_patterns=denied),
+            shell(known),
             CurrentTime(),
             AskUser(answerer=bridge.answer),
             *ask_first(),
+            *hooks,
             HandleDeferredToolCalls(handler=bridge.approve_other, id="other_approvals"),
-            team(ask_first, partial(Trace, bridge, root), KEYS),
+            team(ask_first, partial(watch, bridge, root, hooks), partial(told, mine, about_env), partial(shell, known),
+                 denied),
             RepoContext(),
             memory(root),
             Planning(store=bridge.plan),

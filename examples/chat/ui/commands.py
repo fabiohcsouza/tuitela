@@ -37,8 +37,10 @@ from .chats import cmd_chats, cmd_close, cmd_new, cmd_project, new_run, switch
 from .config import NO_PROVIDER, TERMINAL_KEY
 from .connect import cmd_connect, use_model
 from .debug import cmd_debug
+from .env import cmd_env
 from .mentions import match_files, mention_at_cursor
 from .notes import cmd_memory
+from .own import cmd_hooks, cmd_instructions
 from .plan import cmd_plan
 from .state import Chat, Entry, counted
 from .tasks import cmd_tasks
@@ -315,6 +317,9 @@ COMMANDS = (
     Command("rename", "name the conversation", cmd_rename),
     Command("compact", "summarize the conversation to free context", cmd_compact),
     Command("connect", "add a provider and its API key, or remove one", cmd_connect, anytime=True),
+    Command("env", "tokens and settings the agent can use, each with when to use it", cmd_env, anytime=True),
+    Command("instructions", "write your own instructions for the agent", cmd_instructions, anytime=True),
+    Command("hooks", "write Python that runs around the tools of the agent", cmd_hooks, anytime=True),
     Command("model", "switch the model (type to filter)", cmd_model,
             model_options),
     Command("permissions", "when to ask for permission (harness mode)", _choice("mode", MODES, "permissions"),
@@ -324,7 +329,7 @@ COMMANDS = (
     Command("tasks", "see the sub-agents and background commands, or stop one", cmd_tasks, anytime=True),
     Command("plan", "see the steps the assistant wrote for itself", cmd_plan, anytime=True),
     Command("changes", "see the files the assistant changed", cmd_changes, anytime=True),
-    Command("memory", "read or delete what the assistant remembers of the project", cmd_memory, anytime=True),
+    Command("memory", "read, edit or delete what the assistant remembers of the project", cmd_memory, anytime=True),
     Command("debug", "show or hide each step of the agents", cmd_debug, anytime=True),
     Command("files", "show or hide the files of the project", cmd_files, anytime=True),
     Command("edit", "open a file in the editor", cmd_edit, edit_options, anytime=True),

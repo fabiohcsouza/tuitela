@@ -16,9 +16,10 @@ import pytest
 pytest.importorskip("pydantic_ai_harness")
 sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
-from chat.agent.background import CHECK, CommandSeen, command_tool, is_over, stop_commands
+from chat.agent.background import CommandSeen, command_tool, stop_commands
 from chat.agent.bridge import NO, YES, Ask, Changed
 from chat.agent.mail import Mailed, MailWaiting, WhoIsOpen
+from chat.agent.shell import CHECK, is_over
 from chat.agent.stream import Done, Failed, ToolCall, ToolResult
 from chat.agent.team import TaskAssigned, TaskDetached, TaskEnded, TaskStep
 from chat.ui import commands

@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from pydantic_ai import Agent, RunContext
-from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import FunctionToolCallEvent
 from pydantic_ai_harness import FileSystem, RepoContext, Shell, SubAgent, SubAgents
 from pydantic_ai_harness.sub_agents import (
@@ -51,18 +50,20 @@ MEMBERS = (
 )
 
 
-def tools(who: Member, guards: Callable[[str], list], denied: Sequence[str]) -> list:
+def tools(who: Member, guards: Callable[[str], list], denied: Sequence[str], shell: Callable[..., Shell]) -> list:
     if not who.writes:
         return [FileSystem(read_only=True, denied_patterns=denied)]
-    return [FileSystem(denied_patterns=denied), Shell(tools=("run_command",)), *guards(who.name)]
+    return [FileSystem(denied_patterns=denied), shell(tools=("run_command",)), *guards(who.name)]
 
 
-def team(guards: Callable[[str], list], trace: Callable[[str], AbstractCapability],
-         denied: Sequence[str] = ()) -> SubAgents:
+def team(guards: Callable[[str], list], watch: Callable[[str], list], told: Callable[[bool], list[str]],
+         shell: Callable[..., Shell], denied: Sequence[str]) -> SubAgents:
     """`guards(name)`: the capabilities that ask the person before the sub-agent `name` writes or runs something.
-    `trace(name)`: the one that records what it does. `denied`: patterns of files no sub-agent opens."""
-    agents = [SubAgent(Agent(name=who.name, description=who.about, instructions=who.instructions,
-                             capabilities=[trace(who.name), RepoContext(), *tools(who, guards, denied)]),
+    `watch(name)`: those that see all it does. `told(commands)`: more instructions, for one that runs commands or not.
+    `shell` makes its shell. `denied`: patterns of files no sub-agent opens."""
+    agents = [SubAgent(Agent(name=who.name, description=who.about,
+                             instructions=[who.instructions, *told(who.writes)],
+                             capabilities=[RepoContext(), *tools(who, guards, denied, shell), *watch(who.name)]),
                        timeout_seconds=TIMEOUT) for who in MEMBERS]
     return SubAgents(agents=agents, contain_errors=True,
                      task_control=TaskControl(max_running_tasks=MAX_RUNNING, forward_events=True))

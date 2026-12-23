@@ -1151,6 +1151,32 @@ abre o diff, e a conversa fica em Ready for review até você olhar todos. As in
 repositório; em `read-only` uma nota nova pergunta antes. Numa tela estreita, sem o painel, `/plan`, `/tasks`,
 `/changes` e `/memory` abrem as mesmas coisas.
 
+`/env` guarda os tokens e as configurações de que os comandos do agente precisam, para todos os projetos ou para um, cada
+um com uma linha que diz quando usar. O agente lê o nome e essa linha, e os comandos dele recebem o valor. Um valor
+oculto é mascarado no que o comando imprime e não aparece mais. Um comando ainda pode enviá-lo para fora ou gravá-lo num
+arquivo. Por isso, em `auto` e `full`, onde os comandos rodam sem perguntar, adicione só o que você confiaria ao agente. O que um
+comando em segundo plano imprime também fica no log dele, sem máscara, em `.pydantic-ai-harness` dentro do projeto, que
+o git ignora.
+
+`/instructions` abre as suas instruções no editor, e `/hooks` um arquivo Python com os
+[hooks](https://pydantic.dev/docs/ai/core-concepts/hooks/) do Pydantic AI, os dois para todos os projetos ou para um. Um hook roda antes ou
+depois de uma ferramenta do assistente e dos subagentes, e pode recusá-la:
+
+```python
+from pydantic_ai import ModelRetry
+
+
+@hooks.on.before_tool_execute(tools=["run_command", "start_command"])
+async def no_push(ctx, *, call, tool_def, args):
+    if "git push" in args["command"]:
+        raise ModelRetry("I push the commits myself")
+    return args
+```
+
+Esses arquivos ficam na pasta do próprio chat, então um repositório não consegue trazer hooks, e as ferramentas de
+arquivo do agente não os abrem. O que um hook imprime aparece no painel de debug. Um arquivo com erro para o turno até
+você corrigir.
+
 `f8` abre o painel de debug: cada pedido ao modelo, resposta e ferramenta do assistente e dos subagentes, com o tempo que
 levou; um clique num passo mostra o texto completo, até 8.000 caracteres.
 

@@ -168,7 +168,7 @@ def test_a_note_opens_from_the_panel_and_can_be_deleted(root):
     t = opened(root)
     t.click(("note", "MEMORY.md"))
     assert "the tests run with nox" in t.screen()
-    t.press("right", "enter")
+    t.press("right", "right", "enter")
     assert "Delete MEMORY.md?" in t.screen() and notes_of(root)
     t.press("y")
     assert notes_of(root) == () and t.model.notes == ()
@@ -407,3 +407,11 @@ def test_a_cleared_conversation_forgets_its_plan_and_its_trace(root):
     assert m.plan == () and len(m.trace) == 0
 
 
+
+
+def test_a_note_is_edited_beside_the_conversation(root):
+    note(root, "MEMORY.md", "the tests run with nox")
+    t = Tester(chat_app(root), (150, 50), cmds=True)
+    t.click(("note", "MEMORY.md")).press("right", "enter")
+    t.press("i").type("Now ").press("esc").type(":w").press("enter")
+    assert read_note(root, "MEMORY.md").startswith("Now the tests")

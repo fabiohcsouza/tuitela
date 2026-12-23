@@ -13,12 +13,14 @@ lacks to be used every day:
   instructions of your own, and no MCP servers.
 - Notes can be read and deleted, one at a time. They cannot be written or edited by hand, and nothing is shared between
   projects.
+- A command that needs a token has it only when the whole chat was started with it, and the agent cannot know what it
+  is for. Nothing can check or change what a tool does.
 - A long conversation is cut by hand with `/compact`, and what was summarized cannot be found again.
 - Notes only pile up: nothing merges them, and one that was never used again stays in every prompt.
 
 ## Proposal
 
-Five phases, each one usable and released alone. The code stays in `examples/chat` and imports only the public parts of
+Seven phases, each one usable and released alone. The code stays in `examples/chat` and imports only the public parts of
 tuitela, so it can become a project of its own later.
 
 ### 1. Providers
@@ -38,20 +40,37 @@ and the MCP servers it uses. A server is a command that runs on your machine or 
 off until you turn it on for that project, and its tools go through the permission dialog. A repository can never turn
 one on by itself. Needs the `mcp` extra of `pydantic-ai-slim`.
 
-### 3. Memory
+Your instructions are built: `/instructions` opens them, for every project or for one, and sub-agents get them too.
+
+### 3. Variables and secrets
+
+`/env` lists variables, each with a name, a value and a description of when to use it, for every project or for one. The
+agent is told the names and the descriptions, and its commands run with the values. A value is hidden unless you say
+otherwise: the harness masks it in what a command prints, and no page shows it again. Values are kept in `auth.json`,
+under the same rules as the keys. Built.
+
+### 4. Hooks
+
+`/hooks` opens a Python file, for every project or for one, that gets the `Hooks` of Pydantic AI: what runs before and
+after each tool, each request and each turn, of the assistant and of its sub-agents. It can refuse a call and tell the
+agent why. The files are in the state folder and only you write them: a repository cannot bring its own, since a hook
+runs as your user. A file with an error stops the turn, so a hook that forbids something is never skipped in silence.
+Built.
+
+### 5. Memory
 
 A page with two notebooks: the general one, read in every project, and the one of the project. Notes can be added,
 edited, removed, archived and brought back. The agent writes to the notebook of the project; a note in the general one
 always asks first, because every project reads it.
 
-### 4. The lasting chat
+### 6. The lasting chat
 
 One conversation that never ends. Old turns are summarized on their own as the window fills, the whole text stays on
 disk, and the agent has a tool to search it. It can go on by itself through a list of goals, within limits set
 before it starts: a number of turns, an amount of money, and the permission mode. It stops at a limit, when it needs an
 answer, or with esc.
 
-### 5. Upkeep of the memory
+### 7. Upkeep of the memory
 
 A mode in which the agent reads the conversations that ended, writes what is worth keeping, merges notes that say the
 same, and archives those not used for a while. It shows what it wants to change as a list to accept or refuse. Nothing
@@ -63,6 +82,10 @@ is deleted: an archived note leaves the prompt and can come back.
   file only the user can read is what `opencode`, `gh` and the AWS tools do.
 - **A field `provider` in each conversation.** Two fields that must always change together, and saved conversations
   would need a second one. The provider in the name is one value.
+- **Asking before each use of a secret.** The permission dialog already shows the command, with the name of the variable
+  in it. A second question for the same command would be answered without reading.
+- **Hooks as shell commands in a settings file**, as in Claude Code. They work with any language, but Pydantic AI already
+  has hooks in Python, with the arguments as objects and a way to answer the agent.
 - **A new repository now.** The parts still change with the library; moving later costs one folder.
 - **A vector database for the memory.** Notes are few and short: text search finds them.
 
@@ -71,5 +94,7 @@ is deleted: an archived note leaves the prompt and can come back.
 - Better: any provider, one place per project, and a memory that can be read and corrected.
 - Worse: a key on disk. In `auto` and `full` the agent runs commands without asking, and a command can read any file
   your user can, this one included.
+- Worse: a command can send a secret away or print it in another form, which no mask sees. In `read-only` the dialog
+  shows each command first.
 - To watch: the money spent by an agent that goes on alone, and a web page or a file that asks the agent to save a
   note: a note is read by every later conversation.

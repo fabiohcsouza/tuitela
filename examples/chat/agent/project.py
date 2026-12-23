@@ -7,6 +7,7 @@ nothing is added to the repository, and no project sees the notes of another.
 
 from __future__ import annotations
 
+import glob
 import hashlib
 from functools import cache
 from pathlib import Path
@@ -22,12 +23,57 @@ from .store import state_dir
 INSTRUCTION_FILES = ("AGENTS.md", "CLAUDE.md")  # the harness RepoContext loads the first one that exists
 MEMORY_WRITES = ("write_memory", "delete_memory")
 NOTEBOOK = "main"  # the folder the harness keeps the notes of an agent in
+OWN = "tuitela-own"  # the folder of the files you write for the agent; its file tools do not open it
+OWN_INSTRUCTIONS = "instructions.md"
+FOR_ALL, FOR_THIS = "Instructions of the user, for every project:", "Instructions of the user, for this project:"
 HASH_CHARS = 12  # of the path: two folders with one name keep apart
 
 
+def project_key(root: Path) -> str:
+    """The name of the folder of a project in the chat's own."""
+    return f"{root.name or 'root'}-{hashlib.sha256(str(root).encode()).hexdigest()[:HASH_CHARS]}"
+
+
 def memory_dir(root: Path) -> Path:
-    key = hashlib.sha256(str(root).encode()).hexdigest()[:HASH_CHARS]
-    return state_dir() / "memory" / f"{root.name or 'root'}-{key}"
+    return state_dir() / "memory" / project_key(root)
+
+
+def notebook(root: Path) -> Path:
+    return memory_dir(root) / NOTEBOOK
+
+
+def own_path(root: Path | None, name: str) -> Path:
+    """A file you write for one project, or for every one (`root` None)."""
+    folder = state_dir() / OWN
+    return folder / f"general-{name}" if root is None else folder / project_key(root) / name
+
+
+def own_text(path: Path) -> str | None:
+    """What one of your files says; None when you never made it. A link to nothing or a folder that does not open is an
+    error, and not a file you never made."""
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return None
+    return path.read_text(encoding="utf-8")
+
+
+def own_inside(root: Path) -> tuple[str, ...]:
+    """Patterns of your files that are inside the project, by where the links lead. Raises ValueError for a project
+    inside their folder: there the file tools of the agent would write its own hooks."""
+    base, top = root.resolve(), state_dir() / OWN
+    real = {p.resolve() for p in (top, *top.rglob("*")) if p == top or p.is_symlink()}
+    if any(place == base or place in base.parents for place in real):
+        raise ValueError(f"{root} has your hooks and instructions: open another folder")
+    names = [glob.escape(place.relative_to(base).as_posix()) for place in real if base in place.parents]
+    return tuple(pattern for name in names for pattern in (name, f"{name}/**"))
+
+
+def own_instructions(root: Path) -> list[str]:
+    """Your instructions for the agent, those for every project first. Raises OSError when they cannot be read."""
+    found = [(title, own_path(at, OWN_INSTRUCTIONS)) for title, at in ((FOR_ALL, None), (FOR_THIS, root))]
+    texts = [(title, (own_text(path) or "").strip()) for title, path in found]
+    return [f"{title}\n\n{text}" for title, text in texts if text]
 
 
 @cache
@@ -53,7 +99,7 @@ def instructions_of(root: Path) -> str:
 
 
 def notes_of(root: Path) -> tuple[str, ...]:
-    folder = memory_dir(root) / NOTEBOOK
+    folder = notebook(root)
     return tuple(sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*.md")))
 
 
@@ -63,7 +109,7 @@ def look(root: Path) -> dict[str, Any]:
 
 
 def note_path(root: Path, name: str) -> Path:
-    return memory_dir(root) / NOTEBOOK / name
+    return notebook(root) / name
 
 
 def read_note(root: Path, name: str) -> str:

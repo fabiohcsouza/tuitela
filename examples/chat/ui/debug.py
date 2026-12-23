@@ -15,7 +15,7 @@ PANE_ROWS = 9  # height of the pane, with its border
 DETAIL_WIDTH = 100
 KIND_WIDTH = 8
 COLORS = {"request": "$primary", "answer": "$secondary", "tool": "$success", "retry": "$warning", "asked": "$warning",
-          "error": "$error"}
+          "error": "$error", "hook": "$warning"}
 
 
 class Step(Model):

@@ -1140,6 +1140,30 @@ and a conversation stays Ready for review until you have looked at them all. The
 the repository; in `read-only` a new note asks first. On a narrow terminal, which has no panel, `/plan`, `/tasks`,
 `/changes` and `/memory` open the same things.
 
+`/env` keeps the tokens and settings the commands of the agent need, for every project or for one, each with a line that
+says when to use it. The agent reads the name and that line, and its commands get the value. A hidden value is masked in
+what a command prints and never shows again. A command can still send it away or write it to a file, so in `auto` and
+`full`, where commands run without asking, add only what you would trust the agent with. What a
+background command prints is also in its log, unmasked, in `.pydantic-ai-harness` inside the project, which git ignores.
+
+`/instructions` opens your own instructions in the editor, and `/hooks` a Python file with the
+[hooks](https://pydantic.dev/docs/ai/core-concepts/hooks/) of Pydantic AI, both for every project or for one. A hook runs before or after a
+tool of the assistant and its sub-agents, and can refuse it:
+
+```python
+from pydantic_ai import ModelRetry
+
+
+@hooks.on.before_tool_execute(tools=["run_command", "start_command"])
+async def no_push(ctx, *, call, tool_def, args):
+    if "git push" in args["command"]:
+        raise ModelRetry("I push the commits myself")
+    return args
+```
+
+These files stay in the chat's own folder, so a repository cannot bring hooks, and the agent's file tools do not open
+them. What a hook prints shows in the debug pane. A file with an error stops the turn until you fix it.
+
 `f8` opens the debug pane: each request to the model, answer and tool of the assistant and its sub-agents, with how long
 it took; a click on a step shows its full text, up to 8,000 characters.
 

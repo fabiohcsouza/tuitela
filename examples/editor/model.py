@@ -57,7 +57,7 @@ class Editor(Model):
     relative: bool = False  # relative line numbers
     wrap: bool = False  # long lines soft-wrap instead of scrolling sideways
     quit_after_write: bool = False
-    confined: bool = False  # opens and writes only inside `root`, links followed (the chat example)
+    within: tuple[Path, ...] = ()  # opens and writes only inside these folders, links followed (the chat example)
     overwrite: str = ""  # the existing file `:w <path>` asked to replace
 
     @property

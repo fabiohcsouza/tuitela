@@ -11,6 +11,15 @@ One entry per work session, newest first. What each release changed for users is
   that repeats the key it refused, also to a sub-agent; a line break at the end of a key) → the error text was used as
   it came → what goes out passes through `error_text` → `tests/examples/test_chat_connect.py`.
 - Checked: `task check`; whole turns against a local server that speaks the OpenAI protocol, and one against Ollama.
+- Did: the chat keeps variables with a description for the agent (`/env`), and opens hooks and instructions of your own
+  in its editor (`/hooks`, `/instructions`). Why: a command that needs a token had it only from the environment of the
+  chat, and nothing could check what a tool does. Phases 3 and 4 of the RFC, and part of 2.
+- Bug: the focus went to a field below the window of a `Form` taller than it → the form did not say which part has the
+  focus → a widget taller than a screen implements `spot` → `tests/widgets/input/test_form.py`.
+- Bug: the agent could read a hidden value in the log of a background command → the harness masks results, not its logs
+  → close every place a tool writes raw output → `tests/examples/test_chat_own.py`.
+- Checked: `task lint`, `task type`, `task sec` and the whole test suite, on Linux; a security review of the change, its
+  five findings fixed with a test each.
 - RFC: [0001](rfc/0001-chat-workspace.md) (draft)
 - Did: `SequenceView(compact=True)` and `detail=` in the steps of a `Sequence`; the call ladder of the demo uses both,
   and `d` switches what the detail shows. Why: a call of ten messages did not fit on a screen.

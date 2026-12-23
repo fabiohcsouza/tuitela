@@ -8,21 +8,16 @@ read. A key is never shown again, and never goes to a conversation, a log or a p
 from __future__ import annotations
 
 import ipaddress
-import json
 import os
 import re
-import tempfile
-import threading
 from dataclasses import dataclass, field, replace
-from pathlib import Path
+from functools import partial
 from typing import Any
 from urllib.parse import urlsplit
 
-from .store import state_dir
+from .vault import AUTH_FILE, change_part, read_part
 
-AUTH_FILE = "auth.json"
-# shortcut: two chats that save in the same instant can lose one provider, lock the file when that is seen
-_writing = threading.Lock()
+PART = "providers"  # of the vault
 NO_KEY_NEEDED = "none"  # without a key the OpenAI client would take OPENAI_API_KEY and send it to another service
 ENV_KEY = "OPENROUTER_API_KEY"  # used when no key of OpenRouter was saved
 OPENROUTER, DEEPSEEK, OLLAMA = "openrouter", "deepseek", "ollama"
@@ -115,44 +110,18 @@ def url_error(url: str) -> str | None:
 # ---------------------------------------------------------------- disk
 
 
-@dataclass(frozen=True)
-class ProvidersUnsaved:
-    error: str
-
-
-def _read() -> dict[str, Provider]:
-    """The saved providers. Raises ValueError for a file that is not one of ours."""
+def _parse(saved: list) -> dict[str, Provider]:
     try:
-        data = json.loads((state_dir() / AUTH_FILE).read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return {}
-    try:
-        kept = [
-            Provider(str(p["id"]), str(p["name"]), str(p["url"]), clean_key(str(p["key"])))
-            for p in data["providers"]]
+        kept = [Provider(str(p["id"]), str(p["name"]), str(p["url"]), clean_key(str(p["key"]))) for p in saved]
     except (KeyError, TypeError) as e:
         raise ValueError(f"{AUTH_FILE} is not a list of providers") from e
     return {p.id: p for p in kept}
 
 
-def _write(providers: dict[str, Provider]) -> None:
-    path = state_dir() / AUTH_FILE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=AUTH_FILE)  # created for your user alone (0600)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump({"providers": [{"id": p.id, "name": p.name, "url": p.url, "key": p.key}
-                                     for p in providers.values()]}, f)
-        Path(tmp).replace(path)
-    except OSError:
-        Path(tmp).unlink(missing_ok=True)
-        raise
-
-
 def load_providers() -> tuple[tuple[Provider, ...], str]:
     """(those you can use, what went wrong reading them)."""
     try:
-        found, error = _read(), ""
+        found, error = _parse(read_part(PART)), ""
     except (OSError, ValueError) as e:
         found, error = {}, f"could not read the saved providers: {type(e).__name__}: {e}"
     key = clean_key(os.environ.get(ENV_KEY, ""))
@@ -161,26 +130,17 @@ def load_providers() -> tuple[tuple[Provider, ...], str]:
     return tuple(p for p in found.values() if url_error(p.url) is None), error
 
 
-def _keep(key: str, provider: Provider | None):
-    """Cmd: the file is read again first, since another chat may have written to it. One that cannot be read is left
-    as it is: writing over it would lose the keys in it."""
-
-    def run() -> ProvidersUnsaved | None:
-        try:
-            with _writing:
-                saved = _read()
-                saved.pop(key, None)
-                _write(saved if provider is None else {**saved, key: provider})
-        except (OSError, ValueError) as e:
-            return ProvidersUnsaved(f"{type(e).__name__}: {e}")
-        return None
-
-    return run
+def _put(saved: list, *, key: str, provider: Provider | None) -> list:
+    kept = _parse(saved)
+    kept.pop(key, None)
+    if provider is not None:
+        kept[key] = provider
+    return [{"id": p.id, "name": p.name, "url": p.url, "key": p.key} for p in kept.values()]
 
 
 def save_provider(provider: Provider):
-    return _keep(provider.id, provider)
+    return change_part(PART, partial(_put, key=provider.id, provider=provider))
 
 
 def forget_provider(key: str):
-    return _keep(key, None)
+    return change_part(PART, partial(_put, key=key, provider=None))

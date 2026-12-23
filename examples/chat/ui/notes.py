@@ -1,4 +1,4 @@
-"""The agent's memory of a project: the notes it wrote for later conversations, to read and to delete."""
+"""The agent's memory of a project: the notes it wrote for later conversations, to read, edit and delete."""
 
 from __future__ import annotations
 
@@ -6,19 +6,22 @@ from functools import partial
 
 from tuitela import Markdown, Viewport, fx
 
-from ..agent.project import forget_note, look, read_note
+from ..agent.project import forget_note, look, note_path, read_note
+from .bench.update import cmd_edit
 from .state import Chat, Entry
 
-LEAVE_IT, FORGET_IT = "Close", "Delete the note"
+LEAVE_IT, EDIT_IT, FORGET_IT = "Close", "Edit", "Delete the note"
 NOTE_ROWS = 14  # of a note in its dialog, before it scrolls
 
 
 def open_note(m: Chat, name: str):
     body = Viewport(Markdown(read_note(m.root, name)), max_height=NOTE_ROWS, focusable=True)
-    return m, fx.choose("", (LEAVE_IT, FORGET_IT), title=name, body=[body], on_pick=partial(picked, name=name))
+    return m, fx.choose("", (LEAVE_IT, EDIT_IT, FORGET_IT), title=name, body=[body], on_pick=partial(picked, name=name))
 
 
 def picked(m: Chat, option: str, *, name: str):
+    if option == EDIT_IT:
+        return cmd_edit(m, str(note_path(m.root, name)))
     if option != FORGET_IT:
         return m
     return m, fx.confirm(f"Delete {name}? The assistant forgets what it says, in every conversation of this project.",

@@ -9,10 +9,18 @@ change in any minor version.
 - Chat: `/connect` adds a provider (OpenRouter, OpenAI, DeepSeek, Groq, Ollama or any address that speaks the OpenAI
   protocol) in a form that asks for its key and keeps it, readable only by your user. `/model` lists the models of all
   of them, and the next chat starts with the one picked last.
+- Chat: `/env` keeps tokens and settings for the commands of the agent, each with a description that tells it when to
+  use them. The agent reads the name and the description; a hidden value is masked in what a command prints.
+- Chat: `/hooks` opens a Python file of Pydantic AI hooks, which run around the tools of the agents and can refuse a
+  call. `/instructions` opens your own instructions. Both are for every project or for one, and stay out of the
+  repository. `/memory` can edit a note.
 
 ### Changed
 - Chat: the panels, the messages and the field line up, the side panel leaves out the sections with nothing to show,
   and the welcome card goes away with the first message. Without the header, the permission mode shows on the field.
+
+### Fixed
+- A `Form` taller than the `Viewport` around it scrolls to the field with the focus.
 
 ## [0.3.12] - 2026-12-23
 

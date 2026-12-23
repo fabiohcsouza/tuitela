@@ -53,7 +53,7 @@ class Traced:
     """A step of an agent, for the debug pane."""
 
     run: int
-    kind: str  # request, answer, tool, retry, asked or error
+    kind: str  # request, answer, tool, retry, asked, hook or error
     title: str
     detail: str = ""
     seconds: float = 0.0

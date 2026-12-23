@@ -155,6 +155,11 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
 - Editor: writes are atomic (a temp file in the same folder, then a rename).
 - Chat: the API keys come from the form of `/connect` or from `OPENROUTER_API_KEY`. They are kept in `auth.json` in the
   chat's state folder (mode 0600), and never reach a prompt, a conversation, a log or the project.
+  The values of `/env` are in the same file, under the same rules: a hidden one goes only to the environment of a
+  command, through `agent/shell.py`, which masks it in the output, also after it changes; a command that another run
+  of the chat started shows only its status. The logs of the commands are
+  not masked: `.pydantic-ai-harness` is closed to the file tools and to mentions. The hooks and instructions of the user are in
+  `tuitela-own` in the state folder; the agent's file tools refuse it, also through links, and hooks are never loaded from the project.
   File and shell tools work only inside the project folder; `@` mentions refuse secrets (`.env`, keys, SSH files) and
   paths outside the project, also after following links. Writes and commands go through the permission dialog, `read-only` by default.
   The agent's notes about a project stay in the chat's state folder, never in the project; in `read-only` they ask too.

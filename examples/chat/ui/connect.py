@@ -5,16 +5,16 @@ from __future__ import annotations
 from dataclasses import replace
 from functools import partial
 
-from tuitela import Form, FormItem, FormState, Modal, Model, fx
+from tuitela import Form, FormItem, FormState, Modal, Model, Viewport, fx
 
 from ..agent.models import ModelsFailed, ModelsLoaded, fetch_models
 from ..agent.providers import (
     ENV_KEY,
     KEYS_AT,
     OLLAMA,
+    PART,
     PRESETS,
     Provider,
-    ProvidersUnsaved,
     forget_provider,
     join_model,
     provider_id,
@@ -24,6 +24,7 @@ from ..agent.providers import (
     url_error,
 )
 from ..agent.store import save_model
+from ..agent.vault import Unsaved
 from .state import Chat, Entry, counted
 
 FORM_WIDTH = 66
@@ -41,7 +42,7 @@ class ConnectForm(Model):
 
 def form_view(c: ConnectForm):
     with Modal(title=c.title, subtitle=KEYS, width=FORM_WIDTH):
-        yield Form(c.form, on_submit=submitted)
+        yield Viewport(Form(c.form, on_submit=submitted), grow=1)
 
 
 def submitted(c: ConnectForm, values: dict):
@@ -172,5 +173,6 @@ def models_failed(m: Chat, msg: ModelsFailed) -> Chat:
     return m.add(Entry("error", f"{p.name}: could not list the models ({msg.error}); {then}"))
 
 
-def providers_unsaved(m: Chat, msg: ProvidersUnsaved) -> Chat:
-    return m.add(Entry("error", f"could not save the providers, so they last until the chat closes ({msg.error})"))
+def unsaved(m: Chat, msg: Unsaved) -> Chat:
+    then = ", so they last until the chat closes" if msg.part == PART else ""
+    return m.add(Entry("error", f"could not save the {msg.part}{then} ({msg.error})"))

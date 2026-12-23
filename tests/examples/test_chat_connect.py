@@ -15,7 +15,7 @@ import pytest
 pytest.importorskip("pydantic_ai_harness")
 sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
-from chat.agent import build, models, providers, store
+from chat.agent import build, models, providers, store, vault
 from chat.agent.bridge import Bridge
 from chat.agent.providers import PRESETS, Provider, load_providers, save_provider, split_model, url_error
 from chat.agent.stream import Failed, Request, ask
@@ -65,7 +65,7 @@ def pick(t: Tester, name: str) -> Tester:
 
 
 def saved() -> Path:
-    return store.state_dir() / providers.AUTH_FILE
+    return store.state_dir() / vault.AUTH_FILE
 
 
 # ---------------------------------------------------------------- the form
@@ -134,7 +134,7 @@ def test_a_provider_is_removed_from_the_disk_too():
 def test_only_the_user_reads_the_keys():
     save_provider(GATEWAY)()
     assert saved().stat().st_mode & 0o777 == 0o600
-    assert [p.name for p in saved().parent.iterdir()] == [providers.AUTH_FILE]  # no temporary file left
+    assert [p.name for p in saved().parent.iterdir()] == [vault.AUTH_FILE]  # no temporary file left
 
 
 def test_the_key_of_the_environment_is_used_but_never_written(monkeypatch):
@@ -152,7 +152,7 @@ def test_a_broken_file_is_said_and_never_written_over():
     saved().write_text('{"providers": [{"id": "x"')
     found, error = load_providers()
     assert found == () and "could not read" in error
-    assert isinstance(save_provider(GATEWAY)(), providers.ProvidersUnsaved)
+    assert isinstance(save_provider(GATEWAY)(), vault.Unsaved)
     assert saved().read_text() == '{"providers": [{"id": "x"'
 
 

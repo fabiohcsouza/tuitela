@@ -11,9 +11,10 @@ from typing import Any
 
 from tuitela import fx
 
-from ..agent.background import STOP, command_tool
+from ..agent.background import command_tool
 from ..agent.bridge import Ask
 from ..agent.project import look
+from ..agent.shell import STOP
 from ..agent.store import new_session_id, saved_projects, session_saved
 from ..agent.stream import Compacted, Done, Failed
 from .requests import request_dialog, settle
