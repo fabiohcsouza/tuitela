@@ -51,7 +51,7 @@ from .config import (
     ICON_ROOM,
     LOGO,
     MENU_ROWS,
-    NO_KEY,
+    NO_PROVIDER,
     RAW_ICON,
     RESULT,
     TERMINAL_KEY,
@@ -78,19 +78,18 @@ WIDE_FROM = 90  # columns (inside the margins) from which the header tells more 
 MODE_COLORS = {"read-only": "$success", "auto": "$warning", "full": "$error"}
 HIDDEN_BY = {"thinking": "thinking", "tool": "tools", "read": "tools"}  # message role: the preference that hides it
 SEP = ("  │  ", "$border")
+SCROLL_BAR = 1  # column the conversation keeps for it: what is under the messages ends where they do
 STEPS = ("thinking", "tool", "read")  # agent steps: in compact mode they have no blank line between them
 
 
 def welcome(m: Chat):
-    with Panel(border_style="$secondary", padding=(0, 1), width=80):
+    with Row(), Panel(border_style="$secondary", padding=(0, 1), grow=1):
         yield markup(f"[bold $secondary]{LOGO}[/] Welcome to [bold]tuitela chat[/]!")
-        yield Text("")
-        yield markup("  [$muted]type[/] / [$muted]for commands and[/] ? [$muted]for help")
-        if not m.prefs.header:  # without the header, the state shows here
-            yield Text(f"  model: {m.model_name} · thinking: {m.effort} · permissions: {m.mode}", style="$muted")
-        yield Text(f"  folder: {m.root}", style="$muted")
-        if not m.ready:
-            yield Text(f"  {NO_KEY}", style="$warning")
+        with Box(padding=(1, 0, 0, 2)), Col():
+            yield markup("[$muted]type[/] / [$muted]for commands and[/] ? [$muted]for help")
+            yield Text(f"folder: {m.root}", style="$muted")
+            if not m.ready:
+                yield Text(NO_PROVIDER, style="$warning")
 
 
 def thinking_view(e: Entry, i: int, live: bool):
@@ -235,10 +234,11 @@ def terminal_pane(m: Chat):
 
 
 def log(m: Chat):
-    """The welcome card and the messages, each with a blank line before it. In compact mode only the agent steps
-    (thinking, tools, files read) stay together; prompts and answers remain apart. `each` builds a message again
-    only when it changed, so a long conversation costs little per frame."""
-    yield from welcome(m)
+    """The welcome card, until the first message; then the messages, each with a blank line before it. In compact
+    mode only the agent steps (thinking, tools, files read) stay together; prompts and answers remain apart. `each`
+    builds a message again only when it changed, so a long conversation costs little per frame."""
+    if not m.entries:
+        yield from welcome(m)
     last = len(m.entries) - 1
     shown: list = []
     before = None
@@ -294,7 +294,9 @@ def screen(m: Chat, talk: Node, *, wide: bool = False, beside: bool = False, cha
     top = header(m, wide) if m.prefs.header else None
     with Dock(top=top, left=chat_list(m) if chats else None, right=sidebar(m) if side else None,
               bottom=footer, gap=1, grow=1), Col(gap=1):
-        yield from middle(m, talk, beside=beside, summed=not chats)
+        # without the header, what is in effect shows on the border of the field
+        note = "" if m.prefs.header else f"permissions: {m.mode} · thinking: {m.effort} · {m.model_name}"
+        yield from middle(m, talk, beside=beside, summed=not chats, note=note)
 
 
 def middle(m: Chat, talk: Node, *, beside: bool = False, summed: bool = True, note: str = ""):
@@ -310,9 +312,10 @@ def middle(m: Chat, talk: Node, *, beside: bool = False, summed: bool = True, no
         yield Col(*bench_view(m), grow=1)
     if m.busy:
         yield from status(m)
-    if m.term_open and m.term is not None:
-        yield from terminal_pane(m)
-    elif m.debugging:
-        yield from debug_pane(m)
-    yield Panel(Row(Text("> ", style="$muted"), prompt_field(m)), subtitle=note, border_style="$border",
-                padding=(0, 1))
+    with Box(padding=(0, 0 if m.bench_shown else SCROLL_BAR, 0, 0)), Col(gap=1):
+        if m.term_open and m.term is not None:
+            yield from terminal_pane(m)
+        elif m.debugging:
+            yield from debug_pane(m)
+        yield Panel(Row(Text("> ", style="$muted"), prompt_field(m)), subtitle=note, border_style="$border",
+                    padding=(0, 1))

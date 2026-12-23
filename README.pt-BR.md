@@ -1120,8 +1120,13 @@ frames.
 [Imagem parada](docs/images/stress.svg)
 
 **Chat** (`uv run --group chat python -m examples.chat`): um chat com IA que transmite as respostas, menciona
-arquivos com `@`, roda `/comandos` e pergunta antes de gravar arquivos ou rodar comandos. Precisa de
-`OPENROUTER_API_KEY`; as ferramentas de arquivo ficam dentro da pasta da conversa, e os comandos começam nela.
+arquivos com `@`, roda `/comandos` e pergunta antes de gravar arquivos ou rodar comandos. As
+ferramentas de arquivo ficam dentro da pasta da conversa, e os comandos começam nela.
+
+`/connect` adiciona quem responde: OpenRouter, OpenAI, DeepSeek, Groq, Ollama na sua máquina, ou qualquer endereço que
+fale o protocolo da OpenAI. Um formulário pede a chave e a guarda em `~/.local/state/tuitela-chat/auth.json`, que só o
+seu usuário lê; `OPENROUTER_API_KEY` no ambiente também funciona. O `/model` lista então os modelos de todos os
+provedores adicionados, e o próximo chat começa com o último que você escolheu.
 
 Várias conversas rodam ao mesmo tempo, cada uma no seu projeto: `ctrl+n` abre uma enquanto as outras continuam,
 `alt+↑` e `alt+↓` passam de uma para outra, `ctrl+g` acha uma e `/project` abre outra pasta. A lista à esquerda (a

@@ -14,6 +14,7 @@ from ..agent.bridge import Ask, Changed, Traced
 from ..agent.mail import Mailed, MailWaiting, WhoIsOpen, look_at_mail
 from ..agent.models import ModelsFailed, ModelsLoaded
 from ..agent.project import look
+from ..agent.providers import ProvidersUnsaved
 from ..agent.store import SessionFailed, SessionLoaded, save_prompt
 from ..agent.stream import STOPPED, Compacted, Delta, Done, Failed, Planned, Thought, ToolCall, ToolResult
 from ..agent.team import TaskAssigned, TaskDetached, TaskEnded, TaskStep
@@ -55,7 +56,8 @@ from .commands import (
     toggle_entry,
     toggle_raw,
 )
-from .config import DEBUG_KEY, FILES_KEY, FOCUS_KEY, MENU_ROWS, NO_KEY, TERMINAL_KEY
+from .config import DEBUG_KEY, FILES_KEY, FOCUS_KEY, MENU_ROWS, TERMINAL_KEY
+from .connect import models_failed, models_loaded, need_model, providers_unsaved
 from .debug import cmd_debug, traced
 from .intro import end_intro
 from .mail import mail_waiting, mailed, who_is_open
@@ -91,8 +93,7 @@ def send_prompt(m: Chat):
     if m.busy:
         return m
     if not m.ready:
-        said = bool(m.entries) and m.entries[-1].text == NO_KEY  # enter again: once is enough
-        return m if said else m.add(Entry("error", NO_KEY))  # the message stays in the field
+        return need_model(m)  # the message stays in the field
     full, read = attach_files(m.root, prompt)
     m, answer = begin(m, full)
     m = m.add(Entry("user", prompt)).set(draft=m.draft.clear(), scroll=0, menu=0, hist_pos=-1, woken=0,
@@ -228,14 +229,9 @@ def on_ask(m: Chat, msg: Ask):
 # ---------------------------------------------------------------- cmd replies
 
 
-@update.on(ModelsLoaded)
-def on_models(m: Chat, msg: ModelsLoaded) -> Chat:
-    return m.set(models=msg.models, limits=msg.limits)
-
-
-@update.on(ModelsFailed)
-def on_models_failed(m: Chat, msg: ModelsFailed) -> Chat:
-    return m.add(Entry("error", f"could not list the models ({msg.error}); using the built-in list"))
+update.on(ModelsLoaded)(models_loaded)
+update.on(ModelsFailed)(models_failed)
+update.on(ProvidersUnsaved)(providers_unsaved)
 
 
 @update.on(SessionLoaded)

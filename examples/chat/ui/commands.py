@@ -28,12 +28,14 @@ from tuitela.widgets.terminal import TerminalState
 
 from ..agent.build import resolve_model
 from ..agent.config import EFFORTS, MODES
+from ..agent.providers import provider_of
 from ..agent.store import list_sessions, load_session, save_prefs, save_session
 from ..agent.stream import compact
 from .bench.update import cmd_edit, cmd_files, edit_options, unsaved
 from .changes import cmd_changes
 from .chats import cmd_chats, cmd_close, cmd_new, cmd_project, new_run, switch
-from .config import NO_KEY, TERMINAL_KEY
+from .config import NO_PROVIDER, TERMINAL_KEY
+from .connect import cmd_connect, use_model
 from .debug import cmd_debug
 from .mentions import match_files, mention_at_cursor
 from .notes import cmd_memory
@@ -150,10 +152,10 @@ def cmd_compact(m: Chat, _arg: str = ""):
     if not m.history:
         return m.add(Entry("info", "nothing to compact yet"))
     if not m.ready:
-        return m.add(Entry("error", NO_KEY))
+        return m.add(Entry("error", NO_PROVIDER))
     m = new_run(m).set(busy=True, failed=False, started=time.monotonic(), token=None, scroll=0,
                        edits=tuple(e.set(seen=True) for e in m.edits))
-    return m, compact(resolve_model(m.model, m.api_key), m.history, m.run)
+    return m, compact(resolve_model(m.model, m.providers), m.history, m.run)
 
 
 def cmd_terminal(m: Chat, _arg: str = ""):
@@ -196,10 +198,10 @@ def resume(m: Chat, session: str):
     return m, load_session(session)
 
 
-def cmd_model(m: Chat, arg: str) -> Chat:
+def cmd_model(m: Chat, arg: str):
     if not arg:
         return m.add(Entry("info", f"current model: `{m.model_name}`"))
-    return m.set(model=arg).add(Entry("info", f"model: `{arg}`"))
+    return use_model(m, arg)
 
 
 def cmd_theme(m: Chat, arg: str):
@@ -289,7 +291,9 @@ def _mark(current: str, value: str) -> str:
 
 
 def model_options(m: Chat) -> list[tuple[str, str]]:
-    return [(name, f"{desc}  {_mark(m.model_name, name)}") for name, desc in m.models]
+    """Those of the providers you added; before the first one, all that are known."""
+    return [(name, f"{desc}  {_mark(m.model_name, name)}") for name, desc in m.models
+            if not m.providers or provider_of(name, m.providers)]
 
 
 def mode_options(m: Chat) -> list[tuple[str, str]]:
@@ -310,6 +314,7 @@ COMMANDS = (
     Command("project", "open another folder", cmd_project, anytime=True),
     Command("rename", "name the conversation", cmd_rename),
     Command("compact", "summarize the conversation to free context", cmd_compact),
+    Command("connect", "add a provider and its API key, or remove one", cmd_connect, anytime=True),
     Command("model", "switch the model (type to filter)", cmd_model,
             model_options),
     Command("permissions", "when to ask for permission (harness mode)", _choice("mode", MODES, "permissions"),

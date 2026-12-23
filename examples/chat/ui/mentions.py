@@ -16,7 +16,7 @@ SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".mypy_cach
              ".ruff_cache", "dist", "build"}
 # never attach secrets, even when mentioned: matched, lowercased, against every part of the path
 SECRET_PATTERNS = (".env*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "id_ecdsa*", "id_ed25519*", ".aws", ".ssh",
-                   ".gnupg", ".git", ".netrc", ".npmrc", ".pypirc", "secrets*", "credentials*")
+                   ".gnupg", ".git", ".netrc", ".npmrc", ".pypirc", "secrets*", "credentials*", "auth.json*")
 
 MENTION = re.compile(r"(?:^|(?<=\s))@(\S*)$")
 MENTIONED = re.compile(r"(?:^|(?<=\s))@(\S+)")

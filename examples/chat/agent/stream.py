@@ -22,13 +22,15 @@ from pydantic_ai.messages import (
     ThinkingPartDelta,
     UserPromptPart,
 )
-from pydantic_ai.models.openrouter import OpenRouterModelSettings
+from pydantic_ai.models.openrouter import OpenRouterModel, OpenRouterModelSettings
+from pydantic_ai.settings import ModelSettings
 from pydantic_ai_harness.planning import PlanItem
 from pydantic_ai_harness.sub_agents import DelegationTasks
 
 from .bridge import Bridge, Changed, Traced
 from .build import build_agent
 from .config import ROOT
+from .providers import error_text
 from .team import Reports, task_news
 
 STOPPED = "stopped"  # the error of a turn the user ended
@@ -178,19 +180,24 @@ async def merged(events: Any, bridge: Bridge, run: int, pending: set[asyncio.Fut
         next_event = asyncio.ensure_future(events.__anext__())
 
 
+def thinking(model: Any, effort: str) -> ModelSettings | None:
+    """How much the model thinks. One that cannot think, or cannot stop thinking, ignores it."""
+    if isinstance(model, OpenRouterModel):
+        return OpenRouterModelSettings(openrouter_reasoning={"effort": effort}) if effort != "off" else None
+    return ModelSettings(thinking=False if effort == "off" else effort)
+
+
 def ask(req: Request):
     async def stream():
         bridge = Bridge(req.run)
         await bridge.plan.set_items(list(req.plan))
-        settings = (OpenRouterModelSettings(openrouter_reasoning={"effort": req.effort})
-                    if req.effort != "off" else None)
         pending: set[asyncio.Future] = set()
         mine = str(req.number)
         try:
             agent = build_agent(req.model, bridge, mode=req.mode, root=req.root, number=req.number, inbox=req.inbox,
                                 remembered=req.remembered if req.remembered is not None else set())
             async with req.tasks.opened(), agent.run_stream_events(
-                    req.prompt, message_history=list(req.history), model_settings=settings,
+                    req.prompt, message_history=list(req.history), model_settings=thinking(req.model, req.effort),
                     cancellation_token=req.token, conversation_id=mine,
                     capabilities=[Reports(req.tasks, conversation_id=mine, priority="asap")]) as events:
                 with req.tasks.bind():
@@ -199,7 +206,7 @@ def ask(req: Request):
         except RunCancelled:
             yield Failed(req.run, STOPPED, failed_turn(req.history, req.prompt, "the user stopped it"))
         except Exception as e:  # noqa: BLE001 - any failure of a turn is shown in the conversation
-            error = f"{type(e).__name__}: {e}"
+            error = error_text(e, req.model)
             yield Failed(req.run, error, failed_turn(req.history, req.prompt, error))
         finally:
             for f in pending:
@@ -236,7 +243,7 @@ def compact(model: Any, history: tuple, run: int):
             result = await Agent(model, instructions=COMPACT_INSTRUCTIONS).run(COMPACT_PROMPT,
                                                                               message_history=list(history))
         except Exception as e:  # noqa: BLE001 - any failure of a turn is shown in the conversation
-            return Failed(run, f"{type(e).__name__}: {e}")
+            return Failed(run, error_text(e, model))
         summary = str(result.output).strip()
         short = (ModelRequest(parts=[UserPromptPart(content=f"{SUMMARY_HEADER}\n{summary}")]),
                  ModelResponse(parts=[TextPart(content=SUMMARY_ACK)]))

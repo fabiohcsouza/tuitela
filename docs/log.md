@@ -5,6 +5,13 @@ One entry per work session, newest first. What each release changed for users is
 
 ## 2026-12-23
 
+- Did: the chat example takes its providers and keys from a form (`/connect`) instead of only `OPENROUTER_API_KEY`, and
+  its panels line up. Why: a key could not be set from the screen. Phase 1 of the RFC.
+- Bug: a key could reach the screen, the saved conversation and the next prompt inside the text of an error (a service
+  that repeats the key it refused, also to a sub-agent; a line break at the end of a key) → the error text was used as
+  it came → what goes out passes through `error_text` → `tests/examples/test_chat_connect.py`.
+- Checked: `task check`; whole turns against a local server that speaks the OpenAI protocol, and one against Ollama.
+- RFC: [0001](rfc/0001-chat-workspace.md) (draft)
 - Did: `SequenceView(compact=True)` and `detail=` in the steps of a `Sequence`; the call ladder of the demo uses both,
   and `d` switches what the detail shows. Why: a call of ten messages did not fit on a screen.
 - Did: `graphics/sequence.py` is now a folder (`model`, `layout`, `view`). Why: it passed 800 lines.

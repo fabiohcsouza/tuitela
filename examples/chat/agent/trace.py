@@ -16,6 +16,7 @@ from pydantic_ai.exceptions import ApprovalRequired, CallDeferred, ModelRetry
 from pydantic_ai.messages import ModelResponse
 
 from .bridge import Bridge, Changed, Traced
+from .providers import error_text
 
 DETAIL_CHARS = 8_000  # kept of each step: a conversation keeps hundreds of them
 FILE_WRITES = ("write_file", "edit_file")
@@ -86,6 +87,14 @@ class Trace(AbstractCapability[Any]):
         self.note("answer", f"{used:,} tokens in, {wrote:,} out", cut("\n\n".join(map(part_text, response.parts))),
                   since=since, context=used + wrote)
         return response
+
+    async def on_run_error(self, ctx: RunContext[Any], *, error: BaseException) -> Any:
+        """Some services repeat the key they refused, and the harness logs the error of a sub-agent and gives it to the
+        assistant as a result: `from None`, or the log would have the first error too."""
+        safe = error_text(error, ctx.model)
+        if safe == f"{type(error).__name__}: {error}":
+            raise error
+        raise RuntimeError(safe) from None
 
     async def wrap_tool_execute(self, ctx: RunContext[Any], *, call: Any, tool_def: Any, args: Any,
                                 handler: Any) -> Any:

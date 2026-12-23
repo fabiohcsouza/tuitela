@@ -13,6 +13,7 @@ from tuitela import Field, ListState, Model
 
 from ..agent.config import MODEL, MODELS, ROOT
 from ..agent.mail import LocalPeerInbox
+from ..agent.providers import Provider, provider_of
 
 WORKING = "Working"
 IDLE = "Idle"
@@ -85,7 +86,7 @@ class Talk(Model):
     branch: str = ""
     instructions: str = ""  # the file of the project the agent follows (AGENTS.md or CLAUDE.md)
     notes: tuple[str, ...] = ()  # what the agent remembers of the project: the names of the notes
-    model: Any = MODEL  # OpenRouter name, or a ready Model (e.g. TestModel in tests)
+    model: Any = MODEL  # name (agent/providers.py), or a ready Model (e.g. TestModel in tests)
     effort: str = "low"  # thinking: off, low, medium, high
     mode: str = "read-only"  # harness Permissions: read-only, auto or full
     # what was allowed with "don't ask again"; the harness stores and checks this set
@@ -162,8 +163,9 @@ class Chat(Talk):
     """The app: the conversation on the screen (the fields of `Talk`), the others, and what they share."""
 
     others: tuple[Talk, ...] = ()
-    api_key: str | None = field(default=None, repr=False)
-    models: tuple[tuple[str, str], ...] = MODELS  # replaced by the list from the API when it arrives
+    providers: tuple[Provider, ...] = ()  # those added in /connect, and OpenRouter with the key of the environment
+    connecting: str = ""  # the provider just added, until its list of models comes
+    models: tuple[tuple[str, str], ...] = MODELS  # replaced by the lists of the providers when they arrive
     limits: Any = field(default_factory=dict)  # model -> (window, input price, output price), from the API
     prefs: Prefs = Prefs()
     ask_seq: int = 0
@@ -211,8 +213,8 @@ class Chat(Talk):
 
     @property
     def ready(self) -> bool:
-        """Can we chat? An OpenRouter name needs a key; a ready Model does not."""
-        return bool(self.api_key) or not isinstance(self.model, str)
+        """Can we chat? A name needs its provider; a ready Model does not."""
+        return not isinstance(self.model, str) or provider_of(self.model, self.providers) is not None
 
     @property
     def playing_intro(self) -> bool:

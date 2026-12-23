@@ -1109,8 +1109,13 @@ charts at 60 fps and a long Markdown document, all at once, with the frame meter
 [Still image](docs/images/stress.svg)
 
 **Chat** (`uv run --group chat python -m examples.chat`): an AI chat that streams answers, mentions files with
-`@`, runs `/commands` and asks before writing files or running commands. It needs `OPENROUTER_API_KEY`; the
-file tools stay inside the folder of the conversation, and commands start there.
+`@`, runs `/commands` and asks before writing files or running commands. The file
+tools stay inside the folder of the conversation, and commands start there.
+
+`/connect` adds who answers: OpenRouter, OpenAI, DeepSeek, Groq, Ollama on your machine, or any address that speaks
+the OpenAI protocol. A form asks for the key and keeps it in `~/.local/state/tuitela-chat/auth.json`, which only your
+user can read; `OPENROUTER_API_KEY` in the environment works too. `/model` then lists the models of every provider you
+added, and the next chat starts with the one you picked last.
 
 Several conversations run at once, each in its own project: `ctrl+n` opens one while the others go on, `alt+↑` and
 `alt+↓` move between them, `ctrl+g` finds one and `/project` opens another folder. The list on the left (from 134

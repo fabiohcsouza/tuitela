@@ -75,6 +75,29 @@ def save_prefs(prefs: dict):
     return run
 
 
+def load_model() -> str:
+    """The model picked last, empty when none was."""
+    try:
+        return (state_dir() / "model").read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def save_model(model: str):
+    """Cmd: the next chat starts with this model. A disk error does not bring the chat down."""
+
+    def run() -> None:
+        path = state_dir() / "model"
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(model, encoding="utf-8")
+        except OSError:
+            return
+        return
+
+    return run
+
+
 def save_prompt(prompt: str):
     """Cmd: append the prompt to the file. A disk error does not bring the chat down."""
 

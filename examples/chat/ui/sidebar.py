@@ -16,6 +16,7 @@ from .tasks import running_summary, task_row
 from .tool_text import arguments
 
 SIDEBAR_WIDTH = 36
+BESIDE_BAR = (0, 1, 0, 0)  # the scroll bar never touches the text
 CONTEXT_WARN = 0.8  # fraction of the window from which the bar changes color
 NO_INSTRUCTIONS = "none: AGENTS.md or CLAUDE.md"
 
@@ -73,13 +74,12 @@ def file_read(e: Entry) -> str:
 
 
 def sections(m: Chat):
-    """Those with nothing to say stay out, except the ones that tell what the agent can use."""
+    """Those with nothing to say stay out, except the ones that tell what the agent knows about the project."""
     files = list(dict.fromkeys(filter(None, map(file_read, m.entries))))
     tools: dict[str, int] = {}
     for e in m.entries:
         if e.role == "tool":
             tools[e.text] = tools.get(e.text, 0) + 1
-    none = Text("none yet", style="$muted")
     yield context_section(m)
     if m.plan:
         yield side_section(m, "Plan", progress(m), *map(step_row, m.plan))
@@ -87,24 +87,25 @@ def sections(m: Chat):
         yield side_section(m, "Tasks", running_summary(m), *(task_row(t) for t in reversed(m.tasks)))
     if m.edits:
         yield side_section(m, "Changes", str(len(m.edits)), *(change_row(e) for e in reversed(m.edits)))
-    yield side_section(m, "Files", str(len(files)), *(map(file_row, files) if files else [none]))
-    yield side_section(m, "Tools", counted(sum(tools.values()), "call"),
-                       *([fact(f"{n}×", name) for name, n in tools.items()] or [none]))
+    if files:
+        yield side_section(m, "Files", str(len(files)), *map(file_row, files))
+    if tools:
+        yield side_section(m, "Tools", counted(sum(tools.values()), "call"),
+                           *(fact(f"{n}×", name) for name, n in tools.items()))
     yield side_section(m, "Instructions", m.instructions or "none",
                        file_row(m.instructions) if m.instructions else Text(NO_INSTRUCTIONS, style="$muted"))
-    yield side_section(m, "Memory", counted(len(m.notes), "note"), *(map(note_row, m.notes) if m.notes else [none]))
+    yield side_section(m, "Memory", counted(len(m.notes), "note"),
+                       *(map(note_row, m.notes) if m.notes else [Text("none yet", style="$muted")]))
 
 
 def sidebar(m: Chat):
     """Name (click to rename), environment, and sections that collapse with a click. The wheel scrolls them when they
     are taller than the screen."""
-    with Box(style="on $surface", padding=(1, 2), width=SIDEBAR_WIDTH, grow=1), Col(gap=1):
-        with Col():
+    with Box(style="on $surface", padding=(1, 1, 1, 2), width=SIDEBAR_WIDTH, grow=1), Col(gap=1):
+        with Box(padding=BESIDE_BAR), Col():
             yield Clickable(Row(Text(m.name, style="bold", wrap=False, grow=1), Text(f" {PENCIL}", style="$muted")),
                             on_click=cmd_rename, key="title", tip="click to rename the conversation (/rename)")
-            yield fact("folder", m.root.name)
             if m.branch:
                 yield fact("branch", m.branch)
-            yield fact("session", m.session or "—")
-        yield Viewport(Col(*sections(m), gap=1), grow=1)
-        yield Text(str(m.root), style="$muted", wrap=False)
+        yield Viewport(Box(Col(*sections(m), gap=1), padding=BESIDE_BAR), grow=1)
+        yield Box(Text(str(m.root), style="$muted", wrap=False), padding=BESIDE_BAR)

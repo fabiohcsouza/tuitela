@@ -153,9 +153,10 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   `examples/explorer/files.py`: the path stays under the opened folder (links resolved), names are one path
   component, nothing is replaced.
 - Editor: writes are atomic (a temp file in the same folder, then a rename).
-- Chat: the API key comes only from `OPENROUTER_API_KEY`. File and shell tools work only inside the project
-  folder; `@` mentions refuse secrets (`.env`, keys, SSH files) and paths outside the project, also after
-  following links. Writes and commands go through the permission dialog, `read-only` by default.
+- Chat: the API keys come from the form of `/connect` or from `OPENROUTER_API_KEY`. They are kept in `auth.json` in the
+  chat's state folder (mode 0600), and never reach a prompt, a conversation, a log or the project.
+  File and shell tools work only inside the project folder; `@` mentions refuse secrets (`.env`, keys, SSH files) and
+  paths outside the project, also after following links. Writes and commands go through the permission dialog, `read-only` by default.
   The agent's notes about a project stay in the chat's state folder, never in the project; in `read-only` they ask too.
 - Subprocesses take argv lists, never a shell string. No secrets in code, tests or snapshots.
 

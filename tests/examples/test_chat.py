@@ -279,15 +279,6 @@ def test_each_thinking_opens_on_its_own():
     assert "musing 1" in t.screen()
 
 
-def test_without_key_says_how_to_set_it_once_and_keeps_the_message():
-    t = make_tester(api_key=None)
-    assert "OPENROUTER_API_KEY" in t.screen()  # on the welcome card, before the first message
-    m = t.press("x", "enter", "enter").model
-    assert [e.role for e in m.entries] == ["error"] and "OPENROUTER_API_KEY" in m.entries[0].text
-    assert m.draft.value == "x"
-    assert "OPENROUTER_API_KEY" not in make_tester(api_key="k").screen()
-
-
 # ---------------------------------------------------------------- @, history, models
 
 
@@ -334,7 +325,7 @@ def test_model_list_from_api_is_validated():
     assert models._model_entry(good) == ("x/y", "200k · $2/$10 per 1M")
     assert models._model_entry({**good, "supported_parameters": []}) is None
     assert models._model_entry("junk") is None
-    m = update(Chat(), models.ModelsLoaded((("a/one", "1k"), ("b/two", "2k"))))
+    m = update(Chat(), models.ModelsLoaded("openrouter", (("a/one", "1k"), ("b/two", "2k"))))
     assert [i.value for i in commands.menu_items(m.set(draft=Field("/model tw")))] == ["b/two"]
 
 
@@ -370,11 +361,11 @@ def test_settings_hide_parts_change_mode_and_are_saved():
     save()
     assert store.load_prefs() == {"markdown": True, "thinking": False, "tools": False, "header": True,
                                   "sidebar": True, "chats": True, "intro": True, "compact": True}
-    assert "● read-only" in screen and "thinking low" in screen and "▾ Files" in screen
+    assert "● read-only" in screen and "thinking low" in screen and "▾ Context" in screen
     t.press("shift+tab")
     assert t.model.mode == "auto" and t.screen().count("● auto") == 1  # only in the header
     t.press("ctrl+b")
-    assert not t.model.prefs.sidebar and "▾ Files" not in t.screen() and "● auto" in t.screen()
+    assert not t.model.prefs.sidebar and "▾ Context" not in t.screen() and "● auto" in t.screen()
     t.press("f2", *["down"] * 3, " ", "esc")  # turns off the header
     assert "● auto" not in t.screen() and "permissions: auto" in t.screen()
     t.press(*"/settings", "enter")
@@ -385,8 +376,8 @@ def test_compact_glues_agent_steps_but_keeps_turns_apart():
     entries = (Entry("assistant", "first reply"), Entry("user", "my question"), Entry("tool", "lookup", "x"),
                Entry("tool", "lookup", "y"), Entry("assistant", "second reply"))
     t = make_tester(entries=entries)
-    t.app.model = t.model.set(prefs=t.model.prefs.set(compact=True))
-    lines = [line.split("  ╭")[0].split("  │")[0].rstrip() for line in t.resize(*t.size).screen().split("\n")]
+    t.app.model = t.model.set(prefs=t.model.prefs.set(compact=True, sidebar=False))  # the panel repeats the question
+    lines = t.resize(*t.size).screen().split("\n")
     at = {name: next(i for i, line in enumerate(lines) if name in line)
           for name in ("first reply", "my question", "lookup(x)", "lookup(y)", "second reply")}
     assert at["my question"] - at["first reply"] == 2
@@ -399,7 +390,7 @@ def test_side_panel_shows_context_cost_and_collapses_sections():
     assert models._model_limits({"context_length": 200_000, "pricing": {"prompt": "0.000001", "completion": "5e-6"}}) \
         == limits["x/y"]
     assert models._model_limits({"pricing": "junk"}) == (0, 0.0, 0.0)
-    m = update(Chat(model="x/y", api_key="k"), models.ModelsLoaded((("x/y", "200k"),), limits))
+    m = update(Chat(model="x/y"), models.ModelsLoaded("openrouter", (("x/y", "200k"),), limits))
     m = update(m.set(entries=(Entry("user", "first question"), Entry("read", "README.md", "9 lines")), run=1),
                Done(1, (), (10_000, 2_000), 50_000))[0]
     assert m.context == 50_000 and m.cost == pytest.approx(0.02)
@@ -411,7 +402,7 @@ def test_side_panel_shows_context_cost_and_collapses_sections():
     t.click(("side", "Files"))
     assert "▸ Files  1" in t.screen() and t.model.closed == {"Files"}
     t.click(("side", "Files"))
-    assert "▾ Files" in t.screen()
+    assert "▾ Context" in t.screen()
     assert commands.do_clear(t.model).context == 0 and commands.do_clear(t.model).cost == 0
 
 

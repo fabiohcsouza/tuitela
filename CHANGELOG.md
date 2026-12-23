@@ -5,6 +5,15 @@ change in any minor version.
 
 ## [Unreleased]
 
+### Added
+- Chat: `/connect` adds a provider (OpenRouter, OpenAI, DeepSeek, Groq, Ollama or any address that speaks the OpenAI
+  protocol) in a form that asks for its key and keeps it, readable only by your user. `/model` lists the models of all
+  of them, and the next chat starts with the one picked last.
+
+### Changed
+- Chat: the panels, the messages and the field line up, the side panel leaves out the sections with nothing to show,
+  and the welcome card goes away with the first message. Without the header, the permission mode shows on the field.
+
 ## [0.3.12] - 2026-12-23
 
 ### Added
