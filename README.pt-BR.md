@@ -608,7 +608,8 @@ terminar, de modo que o `finally` do job roda.
 
 `fx.push(model, view, update=None, on_close=fn)` abre uma tela com modelo, view e update próprios. `fx.pop(value)`
 fecha a tela e chama `on_close(parent_model, value)`. Com `modal=True` a tela é um diálogo: esc, ctrl+c ou um
-clique fora do `Modal` fecham com `fx.pop()`. Os diálogos prontos são escritos assim.
+clique fora do `Modal` fecham com `fx.pop()`. Os diálogos prontos são escritos assim. Num `Modal`, as setas, pgup, pgdn, home e end
+que ninguém mais usa rolam o `Viewport` dele.
 
 ```python
 from tuitela import Modal, fx

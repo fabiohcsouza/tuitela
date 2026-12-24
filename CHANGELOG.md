@@ -90,6 +90,8 @@ change in any minor version.
 ### Changed
 - The widgets under a `Modal`, or an `Align(backdrop=True)`, take no focus, keys or clicks while it is there, without
   `fx.push`.
+- In a `Modal`, the arrows, pgup, pgdn, home and end that nothing else takes scroll its `Viewport`.
+- A `Viewport(anchor="bottom")` that scrolls by itself stays where the reader scrolled to when content is added.
 - A `Switch` or `Checkbox` without a label shows the focus on its mark.
 - Chat: the terminal (`f3`) and the debug pane (`f8`) open under the field, also in focus mode, where they were out of
   place.
@@ -98,6 +100,9 @@ change in any minor version.
   and the welcome card goes away with the first message.
 
 ### Fixed
+- Chat: the window of a sub-agent scrolls with the wheel, the keys and its scrollbar; the wheel scrolled the
+  conversation behind it, also with the settings open. It stays put while the sub-agent writes, and closing it gives
+  the focus back to where it was.
 - `Tester.tick()` also fires the timers of the screens under a dialog, as the App does.
 - Chat: the permission dialog shows the whole command: a long line was cut without a sign.
 - Chat: the permission dialog of a write shows what it changes, with line numbers, or why it cannot. A file that changes
