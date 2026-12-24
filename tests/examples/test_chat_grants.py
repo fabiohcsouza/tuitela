@@ -6,6 +6,7 @@ import asyncio
 import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -18,6 +19,7 @@ from chat.agent.crew import crew
 from chat.agent.grants import Grant, allowed_commands, command_error, is_allowed, load_grants, save_grant
 from chat.agent.home import NewChat
 from chat.agent.lasting import shortening
+from chat.agent.mail import from_home
 from chat.agent.providers import PRESETS, Provider
 from chat.ui.grants import removed
 from chat.ui.home import chat_wanted
@@ -135,7 +137,8 @@ def test_the_approver_follows_the_list_and_still_asks_about_a_push(project):
 
 def test_a_turn_another_chat_started_has_no_list(root):
     save_grant(Grant("pytest"))
-    for inbox, allowed in ((None, ("pytest",)), (object(), ())):
+    others, of_home = SimpleNamespace(only=None), SimpleNamespace(only=from_home)
+    for inbox, allowed in ((None, ("pytest",)), (others, ()), (of_home, ("pytest",))):
         bridge = Bridge(1)
         build_agent(TestModel(), bridge, mode="read-only", remembered=set(), root=root, inbox=inbox)
         assert bridge.allowed == allowed

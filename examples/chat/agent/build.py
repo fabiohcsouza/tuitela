@@ -256,8 +256,9 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
     office = Office(bridge, session, root, yours=inbox is None and work is None)
     # not in a turn that another chat started: what is in the terminal is yours
     sees = inbox is None and TERMINAL not in off
-    # nor in such a turn: it asks before every command, whatever you allowed
-    bridge.allowed = allowed_commands(root) if inbox is None else ()
+    # nor in such a turn: it asks before every command, whatever you allowed. One a message of Home starts, which reads
+    # those alone (`inbox.only`), is yours at one remove
+    bridge.allowed = allowed_commands(root) if inbox is None or inbox.only is not None else ()
     fast = Counted(resolve_model(crew.fast, crew.providers), bridge, crew.fast) if crew.fast else None
     if projects is None:
         main = (main_text(ASSISTANT), COMMANDS, about_env, skills.for_commands)
