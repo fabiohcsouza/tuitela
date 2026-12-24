@@ -7,6 +7,7 @@
 - CurrentTime and web search (DuckDuckGo), which asks for permission through an 'ask' rule
 - SubAgents: hands work to the team in team.py, also in the background, with the same permissions
 - RepoContext: follows the project's AGENTS.md or CLAUDE.md; Memory: notes kept between conversations (notes.py)
+- reads.py: what the agents may not read, by your rules, in every mode
 - guardrails.py: what holds in every mode, such as keys that never reach the model
 - servers.py: the tools of your MCP servers, for the assistant alone
 - lasting.py: old turns become a summary when the window fills, and the agent can search all of them
@@ -44,7 +45,6 @@ from pydantic_ai.settings import ModelSettings
 from pydantic_ai_harness import (
     AskUser,
     CurrentTime,
-    FileSystem,
     Permissions,
     Planning,
     RepoContext,
@@ -74,6 +74,7 @@ from .notebook import memories
 from .notes import GENERAL_WRITES, MEMORY_WRITES
 from .project import own_inside, own_instructions
 from .providers import ANTHROPIC_API, NO_KEY_NEEDED, PRESETS, Provider, provider_of, split_model
+from .reads import ReadRules, file_tools
 from .roster import ASSISTANT, HOME_CHAT, main_text, roster
 from .shell import secret_tools, shell
 from .skills import Known, skills_for
@@ -190,8 +191,9 @@ def staff(ask_first: Callable[[str], list], more: list, bridge: Bridge, root: Pa
     """The sub-agents. `more`: the capabilities that go on them as on the assistant."""
     known = in_effect(variables(root))
     instructed = partial(told, own_instructions(root), env_text(known), skills)
+    files = partial(file_tools, ReadRules(root), denied=closed(root))
     return members(ask_first, partial(watch, bridge, root, [*more, *skills.ability]), instructed, partial(shell, known),
-                   partial(secret_tools, known, bridge), closed(root), crew, bridge.models, roster(root))
+                   partial(secret_tools, known, bridge), files, crew, bridge.models, roster(root))
 
 
 def build_member(name: str, bridge: Bridge, *, mode: str, remembered: MutableSet, root: Path) -> Agent:
@@ -223,7 +225,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
     models of the sub-agents, or of the chats it opens. `off`: the tools you turned off in this conversation."""
     ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered, root=root)
     known = in_effect(variables(root))
-    about_env, mine, denied = env_text(known), own_instructions(root), closed(root)
+    about_env, mine = env_text(known), own_instructions(root)
     hooks = load_hooks(root, partial(hook_said, bridge))  # after `ask_first`: they run once, for what will run
     purse = [Purse(work, bridge)] if work else []
     skills = skills_for(root)
@@ -236,7 +238,8 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
     if projects is None:
         main = (main_text(ASSISTANT), COMMANDS, about_env, skills.for_commands)
         tools = secret_tools(known, bridge)
-        hands = [ProjectWorkspace(root, shown=skills.folders), FileSystem(denied_patterns=denied), shell(known)]
+        hands = [ProjectWorkspace(root, shown=skills.folders), *file_tools(ReadRules(root), denied=closed(root)),
+                 shell(known)]
         bridge.models = crew.models(resolve_model)
         crowd = staff(ask_first, [*hooks, *purse], bridge, root, crew, skills)
         helpers = [*([Lends(), team(crowd, crew, bridge.models)] if crowd else []), RepoContext()]

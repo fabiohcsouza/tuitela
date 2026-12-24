@@ -1261,7 +1261,10 @@ permissions of the conversation, and a question waits for you. A message of anot
 `alt+v` keeps the tokens and settings the commands of the agent need, for every project or for one, each with a line
 that says when to use it. The agent reads the name and that line, never the value of a secret. A secret goes only to a
 command that asks for it by name, and the chat asks you each time, whatever the permission mode: the dialog shows the
-command and the secrets it would read. Its value is masked in what the command prints. A command you allow can still
+command and the secrets it would read. Its value is masked in what the command prints. Read rules say what the agents
+may not read, in every mode: `.env`, keys and `~/.ssh` are denied from the start (`.env.example` is not). Yours are in
+`permissions.json`, in the state folder, as `{"kind": "read", "pattern": "*.csv", "verdict": "deny"}` (`deny`, `ask` or
+`allow`). A command follows them only for the files it names: a script or `grep -r` can still read one. A command you allow can still
 send it away, so read it first. The other commands, and those left running, have no secret. On Linux with
 [bubblewrap](https://github.com/containers/bubblewrap) installed, commands do not see the folder where the chat keeps
 your keys, nor the sockets of your session and of tmux. A service that starts programs for you, such as Docker, or a

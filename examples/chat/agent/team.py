@@ -11,7 +11,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from pydantic_ai import Agent, RunContext, Tool
-from pydantic_ai_harness import FileSystem, RepoContext, Shell, SubAgent, SubAgents
+from pydantic_ai_harness import RepoContext, Shell, SubAgent, SubAgents
 from pydantic_ai_harness.sub_agents import (
     DelegationReports,
     ModelOption,
@@ -32,24 +32,25 @@ MAX_RUNNING = 4  # sub-agents working at once in a conversation
 TIMEOUT = 900.0  # seconds a sub-agent may take
 
 
-def tools(who: Member, guards: Callable[[str], list], denied: Sequence[str], shell: Callable[..., Shell]) -> list:
+def tools(who: Member, guards: Callable[[str], list], files: Callable[..., list],
+          shell: Callable[..., Shell]) -> list:
     if not who.writes:
-        return [FileSystem(read_only=True, denied_patterns=denied)]
-    return [FileSystem(denied_patterns=denied), shell(tools=("run_command",)), *guards(who.name)]
+        return files(read_only=True)
+    return [*files(), shell(tools=("run_command",)), *guards(who.name)]
 
 
 def members(guards: Callable[[str], list], watch: Callable[[str], list], told: Callable[[bool], list[str]],
-            shell: Callable[..., Shell], secrets: Callable[[str], list[Tool]], denied: Sequence[str], crew: Crew,
+            shell: Callable[..., Shell], secrets: Callable[[str], list[Tool]], files: Callable[..., list], crew: Crew,
             models: Mapping[str, Any], staff: Sequence[Member]) -> list[Agent]:
     """The sub-agents, ready to run. `guards(name)`: the capabilities that ask the person before the sub-agent
     `name` writes or runs something.
     `watch(name)`: those that see all it does. `told(commands)`: more instructions, for one that runs commands or not.
-    `shell` makes its shell, `secrets(name)` its tool to give secrets to a command. `denied`:
-    patterns of files no sub-agent opens. `models`: those of the menu of the `crew`, ready. `staff`: who they are."""
+    `shell` makes its shell, `secrets(name)` its tool to give secrets to a command. `files`: its file
+    tools, under the read rules. `models`: those of the menu of the `crew`, ready. `staff`: who they are."""
     own = {who: models[name] for who, name in crew.own if name in models}
     return [Agent(own.get(who.name, models.get(crew.rest)), name=who.name, description=who.about,
                   instructions=[who.instructions, *told(who.writes)], tools=secrets(who.name) if who.writes else [],
-                  capabilities=[RepoContext(), *tools(who, guards, denied, shell), *watch(who.name), Borrows()])
+                  capabilities=[RepoContext(), *tools(who, guards, files, shell), *watch(who.name), Borrows()])
             for who in staff]
 
 

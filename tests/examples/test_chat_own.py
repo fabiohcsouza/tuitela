@@ -20,6 +20,7 @@ from chat.agent import build, sandbox, vault
 from chat.agent.background import command_tool
 from chat.agent.bridge import NO, YES, Bridge, Traced
 from chat.agent.env import Variable, forget_variable, in_effect, save_variable, variables
+from chat.agent.grants import Grant, save_grant
 from chat.agent.hooks import HOOKS_FILE, TEMPLATE, HookError
 from chat.agent.library import own_path
 from chat.agent.project import OWN_INSTRUCTIONS
@@ -268,6 +269,7 @@ def test_a_command_does_not_see_the_state_folder(root, tool):
         pytest.skip("bubblewrap does not run here")
     save_variable(TOKEN)()
     write_own(None, HOOKS_FILE, "")
+    save_grant(Grant(vault.AUTH_FILE, kind="read", verdict="allow"))  # for the sandbox alone to keep it from view
     auth, hook = state_dir() / vault.AUTH_FILE, own_path(None, HOOKS_FILE)
     moved = state_dir().parent.with_name("moved")
     outside = f"XDG_RUNTIME_DIR=/run/user/{os.getuid()} systemd-run --user --pipe --wait cat '{auth}'"

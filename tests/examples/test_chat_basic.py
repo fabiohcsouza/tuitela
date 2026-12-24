@@ -157,6 +157,6 @@ def test_read_only_asks_for_the_others_alone(root, monkeypatch, by):
         return fields["options"][-1]
 
     monkeypatch.setattr(Bridge, "_ask", ask)
-    sent = commands_of(root, "ls src", "cat .env", "touch new", by=by)
-    assert asked == ["cat .env", "touch new"] and "b.py" in str(sent) and not (root / "new").exists()
+    sent = commands_of(root, "ls src", "cat .git/config", "touch new", by=by)
+    assert asked == ["cat .git/config", "touch new"] and "b.py" in str(sent) and not (root / "new").exists()
     assert COMMANDS in str(sent)
