@@ -1297,8 +1297,9 @@ cada um com uma linha que diz quando usar. O agente lê o nome e essa linha, nun
 vai para um comando que o pede pelo nome, e o chat pergunta a você todas as vezes, em qualquer modo de permissão: o
 diálogo mostra o comando e os segredos que ele leria. O valor é mascarado no que o comando imprime. Regras de leitura
 dizem o que os agentes não podem ler, em qualquer modo: `.env`, chaves e `~/.ssh` são negados desde o início
-(`.env.example` não). As suas ficam em `permissions.json`, na pasta de estado, como
-`{"kind": "read", "pattern": "*.csv", "verdict": "deny"}` (`deny`, `ask` ou `allow`). Um comando as segue só para os
+(`.env.example` não). Você as vê, e adiciona ou remove as suas, nas configurações (f2 > permissions); elas ficam em
+`permissions.json`, na pasta de estado, como `{"kind": "read", "pattern": "*.csv", "verdict": "deny"}` (`deny`, `ask`
+ou `allow`). Um comando as segue só para os
 arquivos que ele nomeia: um script ou `grep -r` ainda pode ler um. Um comando que
 você permitiu ainda pode enviá-lo para fora, então leia antes. Os outros comandos, e os que ficam rodando, não têm
 segredo nenhum. No Linux com o [bubblewrap](https://github.com/containers/bubblewrap) instalado, os comandos não veem

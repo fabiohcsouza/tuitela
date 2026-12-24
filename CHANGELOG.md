@@ -7,7 +7,8 @@ change in any minor version.
 
 ### Added
 - The chat has read rules by path (deny, ask or allow) for its file tools and for the files a command names, in every
-  mode and for sub-agents. `.env`, keys and `~/.ssh` are denied from the start; `.env.example` is not.
+  mode and for sub-agents. `.env`, keys and `~/.ssh` are denied from the start; `.env.example` is not. The settings
+  (Permissions) list them and add or remove yours.
 - `Autocomplete(lines=)` with a `Field(multiline=True)` is a message field that grows with its text: shift+enter,
   alt+enter or a backslash before enter start a new line, and enter still sends.
 - The chat takes messages while the agent works: enter queues them, they go with its next request, and each can be

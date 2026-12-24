@@ -43,7 +43,7 @@ def line_view(line: Line):
                 yield Text(line.help, style="$muted")
         if line.more is not None:
             yield Button("Edit", on_click=more_of, value=line.key, key=("edit", line.key))
-        if line.on is None:
-            yield Button(line.button, on_click=run_line, value=line.key, key=(ROW, line.key))
-        else:
+        if line.on is not None:
             yield Switch(line.on, on_change=run_line, value=line.key, key=(ROW, line.key))
+        elif line.button:  # a row with none only tells
+            yield Button(line.button, on_click=run_line, value=line.key, key=(ROW, line.key))

@@ -16,6 +16,7 @@ from ...agent.library import AGENTS, RULES, SKILLS, Switch, path_of
 from ...agent.notes import Note
 from ...agent.project import OWN_INSTRUCTIONS
 from ...agent.providers import PRESETS
+from ...agent.reads import READ, SECRETS, TEMPLATES
 from ...agent.roster import ASSISTANT, HOME_CHAT
 from ...agent.servers import Server, save_server, switched
 from ..bench.update import cmd_edit
@@ -24,7 +25,7 @@ from ..connect import OTHER, note, pick_model, pick_provider, usable
 from ..crew import model_of, short_model
 from ..env import manage_variable, new_variable
 from ..fetched import ask_address
-from ..grants import ask_removal, new_grant
+from ..grants import ask_removal, new_grant, new_read_rule
 from ..library import manage_one, new_one, switch_one
 from ..mode import set_mode
 from ..notes import EVERY, new_note, open_note, where
@@ -147,6 +148,24 @@ def permissions(m: Chat) -> Iterator[Group]:
         Line("new command", "Allow a command", "such as uv run pytest; anything else keeps asking", new_grant,
              button="Add"),
         *map(grant_line, mine)))
+    yield from read_rules(m)
+
+
+def rule_line(rule: Grant) -> Line:
+    where = THIS if rule.project else EVERY
+    return Line(f"read {rule.project}:{rule.verdict}:{rule.pattern}", f"{rule.verdict} {rule.pattern}", where.lower(),
+                partial(ask_removal, grant=rule), button="Remove")
+
+
+def read_rules(m: Chat) -> Iterator[Group]:
+    mine = (g for g in m.config.grants if g.kind == READ and g.project in ("", str(m.root)))
+    yield Group("What the agents may read, in every mode, from your next message on", (
+        Line("new read rule", "New read rule", "deny, ask or allow reading a path or a name", new_read_rule,
+             button="Add"),
+        *map(rule_line, mine)))
+    yield Group("The read rules you start with; yours go before them", (
+        Line("default deny", "Denied: secrets", ", ".join(SECRETS)),
+        Line("default allow", "Allowed: their templates", ", ".join(TEMPLATES))))
 
 
 # ---------------------------------------------------------------- model

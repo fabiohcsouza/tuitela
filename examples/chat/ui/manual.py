@@ -119,6 +119,7 @@ def permissions(m: Chat) -> list[str]:
         *(f"- {name}: {about}" for name, about in MODES),
         f"Without asking in read-only, only reading and inside the project: {', '.join(BASIC)}, cd.",
         f"Asked in every mode, since they cannot be undone: {', '.join(IRREVERSIBLE)}.",
+        "Read rules by path (deny, ask or allow) hold in every mode: see and add them in f2 > permissions.",
         "Thinking (/thinking): " + ", ".join(f"{name} ({about})" for name, about in EFFORTS),
     ]
 
