@@ -21,9 +21,12 @@ ROOT = Path.cwd().resolve()
 
 def git_branch(root: Path) -> str:
     """Current branch, read from .git/HEAD (without running git); empty outside a repository."""
+    git = root / ".git"
     try:
-        head = (root / ".git" / "HEAD").read_text(encoding="utf-8").strip()
-    except OSError:
+        if git.is_file():  # a worktree or a submodule: the file says where its folder is
+            git = root / git.read_text(encoding="utf-8").strip().removeprefix("gitdir: ")
+        head = (git / "HEAD").read_text(encoding="utf-8").strip()
+    except (OSError, ValueError):
         return ""
     return head.removeprefix("ref: refs/heads/") if head.startswith("ref: ") else head[:8]
 
