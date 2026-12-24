@@ -48,6 +48,22 @@ def test_edit_writes_without_asking_and_asks_before_a_command(tmp_path, monkeypa
     assert len(drive(m, stream, [NO])[1]) == asks
 
 
+def test_shift_tab_over_a_question_goes_to_its_text_and_keeps_the_mode():
+    async def go():
+        bridge = Bridge(run=1)
+        long = "\n".join(f"reason {n}" for n in range(60))
+        task = asyncio.ensure_future(bridge._ask(kind="question", title="Which?", subject=long, reason="",
+                                                 options=("a", "b")))
+        t = make_tester(run=1, busy=True)
+        t.send(await bridge.queue.get())
+        t.press("shift+tab")
+        assert t.model.mode == "read-only" and t.dialog is not None
+        t.press("esc")
+        await task
+
+    asyncio.run(go())
+
+
 def test_shift_tab_works_with_a_permission_on_the_screen():
     async def go():
         bridge = Bridge(run=1)

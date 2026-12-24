@@ -127,6 +127,15 @@ def test_a_turn_that_had_other_permissions_goes_on_asking():
     assert talk(t.model, "s1").careful
 
 
+def test_a_turn_a_message_started_comes_back_read_only():
+    left_in_a_tool()
+    Checkpoint("s1", guest=True, mode="auto").write((ModelRequest([UserPromptPart("from Home")]),))
+    t, _ = reopened()
+    t.tick()
+    there = talk(t.model, "s1")
+    assert there.busy and there.turn_mode == "read-only" and there.mode == "auto"
+
+
 @pytest.mark.parametrize("resume", ["ask", "off"])
 def test_with_the_setting_it_waits(resume):
     left_in_a_tool()

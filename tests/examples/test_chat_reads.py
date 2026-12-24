@@ -124,6 +124,14 @@ def test_a_write_to_a_denied_file_shows_no_diff(root, monkeypatch):
     assert "read rule" in got and asked == []
 
 
+def test_edit_mode_still_asks_or_refuses_where_it_must(root, monkeypatch):
+    asked = answering(monkeypatch, -1)  # no
+    results_of(root, ("write_file", {"path": "../outside", "content": "x"}), ("write_file", {"path": ".env", "content": "x"}),
+               ("run_command", {"command": "git push --force"}), mode="edit")
+    assert not (root.parent / "outside").exists() and (root / ".env").read_text() == f"{HIDDEN}\n"
+    assert asked == ["git push --force"]
+
+
 def test_a_command_you_allowed_still_follows_the_rules(root):
     save_grant(Grant("pytest"))
     save_grant(Grant("notes.md", kind="read", verdict="deny"))
