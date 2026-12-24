@@ -12,7 +12,7 @@ from pydantic_ai import CancellationToken
 from pydantic_ai_harness.planning import PlanItem
 from pydantic_ai_harness.sub_agents import DelegationTasks
 
-from .config import ROOT
+from .config import ROOT, Gate
 from .crew import Crew
 from .goals import Work
 
@@ -41,3 +41,4 @@ class Request:
     off: tuple[str, ...] = ()  # the tools it goes without: WEB, TERMINAL, or the name of an MCP server
     member: str = ""  # the sub-agent that answers, by its name, instead of the assistant
     tasks: DelegationTasks = field(default_factory=DelegationTasks)  # its sub-agents: `tasks.cancel(id)` stops one
+    gate: Gate | None = None  # what the screen changes; None: `mode` for the whole turn

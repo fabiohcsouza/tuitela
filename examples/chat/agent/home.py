@@ -37,6 +37,8 @@ HOME = 0  # its number: it comes before every other
 MAX_STARTED = 5  # chats one answer may open: each one spends tokens on its own
 REPORT = ("When it is done, or you cannot go on, write to {me} with send_message: what you did, how you checked it and "
           "what is left.")
+OWN_TREE = "If you make a git worktree, put it inside the project folder: your file tools reach nothing outside."
+BRIEF = "A task from the Home chat, written by its agent and not typed by the user:"
 
 
 @dataclass(frozen=True)
@@ -48,6 +50,8 @@ class NewChat:
     title: str
     future: asyncio.Future = field(compare=False)
     model: str = ""  # empty: the one of the chat that asks
+    brief: str = ""  # all the task: the chat that opens begins with it
+    edits: bool = False  # it writes files: the mode is the one the user chose for that
 
 
 @dataclass(frozen=True)
@@ -145,18 +149,37 @@ def unfit(task: str, model: str, menu: Menu) -> str:
     return "" if task.strip() else "the task is empty"
 
 
+async def hand_over(bridge: Bridge, office: Office, root: Path, task: str, model: str, edits: bool) -> str:
+    """Opens the chat and gives it the task: what the agent of Home hears."""
+    future = asyncio.get_running_loop().create_future()
+    brief = f"{task.strip()}\n\n{REPORT.format(me=office.me.handle)}" + (f" {OWN_TREE}" if edits else "")
+    title = task.strip().split("\n")[0]
+    await bridge.queue.put(NewChat(bridge.run, root, title, future, model, brief, edits))
+    opened = await future
+    if opened is None:
+        return "the chat was not opened"
+    session, began = opened
+    if not began:  # no provider for its model: the task waits there as a message
+        sent = await office.send(session, brief, key=f"start-{bridge.run}-{session}")
+        if sent.status == "refused":
+            return f"{handle(session)} was opened, but did not take the task"
+    return f"{handle(session)} has the task, in {root}. Its answer comes later, as a message"
+
+
 def start_tool(bridge: Bridge, office: Office, projects: tuple[Path, ...], menu: Menu, *, asks: bool) -> Tool:
     """`asks`: the turn did not begin with a message of yours (another chat wrote, or a goal goes on), so you are asked
     before each chat. `menu`: the models a chat can have."""
     started: list[int] = []
 
-    async def start_chat(project: str, task: str, model: str = "") -> str:
+    async def start_chat(project: str, task: str, model: str = "", edits: bool = False) -> str:
         """Open a chat in a project and give its agent a task. It works on its own and writes back when it ends.
 
         Args:
             project: the folder, or its name when only one project has it.
             task: all it needs to know, since it sees nothing of this conversation.
             model: one of the listed models, when the user names one or the task asks for another than yours.
+            edits: true when the task changes files, false when it only reads. It does not say how much the chat may
+                do: the user chose that.
         """
         found = [p for p in projects if project in (str(p), p.name)]
         if len(found) != 1:
@@ -166,16 +189,7 @@ def start_tool(bridge: Bridge, office: Office, projects: tuple[Path, ...], menu:
         if len(started) >= MAX_STARTED:
             return f"{MAX_STARTED} chats were started in this answer: ask the user before more"
         started.append(1)  # before the wait: calls can run side by side
-        future = asyncio.get_running_loop().create_future()
-        await bridge.queue.put(NewChat(bridge.run, found[0], task.strip().split("\n")[0], future, model))
-        session = await future
-        if session is None:
-            return "the chat was not opened"
-        text = f"{task.strip()}\n\n{REPORT.format(me=office.me.handle)}"
-        sent = await office.send(session, text, key=f"start-{bridge.run}-{session}")
-        if sent.status == "refused":
-            return f"{handle(session)} was opened, but did not take the task"
-        return f"{handle(session)} has the task, in {found[0]}. Its answer comes later, as a message"
+        return await hand_over(bridge, office, found[0], task, model, edits)
 
     return Tool(start_chat, requires_approval=asks)
 

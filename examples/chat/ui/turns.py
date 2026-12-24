@@ -7,6 +7,7 @@ import time
 from pydantic_ai import CancellationToken
 
 from ..agent.build import resolve_model
+from ..agent.config import Gate
 from ..agent.crew import crew
 from ..agent.goals import Work
 from ..agent.guardrails import masked
@@ -35,13 +36,15 @@ def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None
     read the messages: one that came in the middle of your own turn would act with the permissions you gave it. With
     `work`, it goes on alone towards a goal, in the mode you chose for that."""
     mode, remembered = ("read-only", set()) if guest else (m.acting_mode, m.allowed)
+    gate = Gate(mode)
     m = new_run(m)
     models = {**dict(models_of(m.root)), **dict(m.crew)}  # what you picked here goes before the file of the agent
     req = Request(resolve_model(m.model, m.providers), masked(prompt), m.history, m.run, CancellationToken(), m.effort,
                   mode, remembered, m.root, m.session, m.mail.inbox if guest else None, m.plan,
                   said(m.entries), m.known.window, work, projects(m) if m.home else None,
-                  crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries)), m.off)
-    m = m.set(busy=True, started=time.monotonic(), heard=0.0, token=req.token, team=req.tasks, failed=False,
+                  crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries)), m.off, gate=gate)
+    m = m.set(busy=True, gate=gate, turn_mode=mode, started=time.monotonic(), heard=0.0, token=req.token,
+              team=req.tasks, failed=False,
               wrote=(0, 0.0),
               edits=tuple(e.set(seen=True) for e in m.edits))  # going on means they were seen
     return m, ask(req)

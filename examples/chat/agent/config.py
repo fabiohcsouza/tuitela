@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
 from pathlib import Path
 
 os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")  # the banner would go to stdout and garble the screen
@@ -52,9 +53,20 @@ MEMORY = "Save to memory only what later conversations need, never a secret."
 EFFORTS = (("off", "no thinking"), ("low", "thinks a little"), ("medium", "thinks more"), ("high", "thinks a lot"))
 # modes of the harness Permissions
 MODES = (("read-only", "asks before writing files and running commands, except those that only read"),
+         ("edit", "writes files of the project without asking; asks before commands, as read-only"),
          ("auto", "writes and runs; asks only for risky commands (rm -rf, git push, sudo…)"),
          ("full", "asks only for what cannot be undone (git push, sudo…) and to give a secret away"))
 SEARCH_RESULTS = 5
+ASKS_COMMANDS = ("read-only", "edit")  # the modes that ask before every command that does more than read
+FILE_WRITES = ("write_file", "edit_file", "create_directory")
+
+
+@dataclass
+class Gate:
+    """The permission mode of a turn. Mutable on purpose: you can change it while the agent works, and it holds from
+    the next call on. Only the screen writes it, never a tool."""
+
+    mode: str
 SETUP, YOU, ANSWERS, TOOLS = "setup", "you", "answers", "tools"  # what fills the context
 FULL = 0.8  # of the window: from there the old turns become a summary
 TERMINAL = "terminal"  # reading the terminal of the person, another of them

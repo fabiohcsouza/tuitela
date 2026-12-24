@@ -192,8 +192,8 @@ def agent_of(req: Request, bridge: Bridge, mail: Reading | None) -> Agent:
     """The assistant, or the sub-agent you went on talking with."""
     remembered = req.remembered if req.remembered is not None else set()
     if req.member:
-        return build_member(req.member, bridge, mode=req.mode, remembered=remembered, root=req.root)
-    return build_agent(req.model, bridge, mode=req.mode, root=req.root, session=req.session, inbox=mail,
+        return build_member(req.member, bridge, mode=req.gate or req.mode, remembered=remembered, root=req.root)
+    return build_agent(req.model, bridge, mode=req.gate or req.mode, root=req.root, session=req.session, inbox=mail,
                        remembered=remembered, said=req.said, window=req.window, work=req.work,
                        projects=req.projects, crew=req.crew, off=req.off)
 

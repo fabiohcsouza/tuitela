@@ -30,7 +30,7 @@ from chat.ui.commands import autosave
 from chat.ui.connect import use_model
 from chat.ui.home import home_talk
 from chat.ui.report import CUT
-from chat.ui.state import NEEDS_INPUT, Chat, Entry
+from chat.ui.state import NEEDS_INPUT, Chat, Entry, Prefs
 from chat.ui.update import send_prompt, update
 from chat.ui.view import view
 from pydantic_ai import CancellationToken
@@ -288,9 +288,20 @@ def test_a_task_opens_a_chat_in_the_project_and_its_answer_comes_back():
     assert m.home  # the screen stayed where it was
     there = next(t for t in m.others if t.number == 2)
     assert there.root.name == "api" and there.name == TASK and there.mode == "read-only"
-    assert there.entries[0].role == "peer" and TASK in there.entries[0].text and there.woken == 1
+    assert there.entries[0].role == "peer" and TASK in there.entries[0].text and there.woken == 0
+    assert "Opened by Home in `read-only` mode" in there.entries[1].text
     assert "peer" in [e.role for e in m.entries]
     assert m.handed == ((there.session, TASK),)
+
+
+@pytest.mark.parametrize(("setting", "edits", "mode"), [
+    ("edit", True, "edit"), ("edit", False, "read-only"), ("read-only", True, "read-only"), ("full", True, "full"),
+    ("full", False, "read-only"), ("anything", True, "read-only")])
+def test_the_chat_opens_in_the_mode_you_chose_and_never_above(setting, edits, mode):
+    script = Script({"project": "api", "task": TASK, "edits": edits})
+    m = ask_home(script, lambda m: m.idle and any(t.number == 2 for t in m.talks), prefs=Prefs(handed_mode=setting))
+    there = next(t for t in m.talks if t.number == 2)
+    assert there.mode == mode
 
 
 def test_its_agent_has_no_files_no_commands_and_no_subagents():

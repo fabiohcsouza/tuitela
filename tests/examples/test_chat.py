@@ -391,14 +391,15 @@ def test_settings_hide_parts_change_mode_and_are_saved():
     _, save = commands.setting_changed(t.model, Change("compact", True))  # the Tester runs no cmds: run it here
     save()
     assert store.load_prefs() == {"markdown": True, "thinking": False, "tools": False, "header": True,
-                                  "sidebar": True, "chats": True, "intro": True, "upkeep": False, "compact": True}
+                                  "sidebar": True, "chats": True, "intro": True, "upkeep": False, "compact": True,
+                                  "handed_mode": "edit"}
     assert "● read-only" in screen and " low ▾" in screen and "▾ Context" in screen
     t.press("shift+tab")
-    assert t.model.mode == "auto" and t.screen().count("● auto") == 1
+    assert t.model.mode == "edit" and t.screen().count("● edit") == 1
     t.press("ctrl+b")
-    assert not t.model.prefs.sidebar and "▾ Context" not in t.screen() and "● auto" in t.screen()
+    assert not t.model.prefs.sidebar and "▾ Context" not in t.screen() and "● edit" in t.screen()
     t.press("f2", "/").type("header").press("enter", " ", "esc", "esc")  # turns off the header
-    assert "tuitela chat" not in t.screen() and "● auto" in t.screen()
+    assert "tuitela chat" not in t.screen() and "● edit" in t.screen()
     t.press("ctrl+p").type("settings").press("enter")
     assert "Settings" in t.screen()
 
@@ -527,7 +528,7 @@ def test_answer_actions_are_visible_with_tooltips_and_copy_works():
     t.hover("mode")
     assert "click or shift+tab to switch" in t.screen()
     t.click("mode")
-    assert t.model.mode == "auto"
+    assert t.model.mode == "edit"
     t.hover("title")
     assert "click to rename" in t.screen()
 

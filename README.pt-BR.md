@@ -1204,8 +1204,13 @@ deixou. `alt+a` volta para ele, e é o `/clear` que o esvazia. Converse com ele 
 tarefa a um projeto: ele abre um chat lá, em segundo plano, e a resposta volta para ele como mensagem. Ele não tem
 arquivos nem roda comandos, mas lê o terminal dele (`f3`) como os outros. Um servidor MCP funciona lá depois que você o
 liga para o Home. Só abre chats em projetos que você já abriu, ou em `~/.config/tuitela-chat/general` para o que não é
-de nenhum projeto, até cinco por resposta, e o chat que ele abre começa em `read-only`. Quando a mensagem de outro chat
-ou uma meta começou o turno dele, ele pergunta antes de abrir cada um. "Handed out", no painel da direita, tem as
+de nenhum projeto, até cinco por resposta. Uma tarefa que só lê começa em `read-only`; uma que muda arquivos começa no
+modo que você escolheu nas configurações (`f2`, "Chats that Home opens"): `edit` se você não disser outro, que escreve os
+arquivos do projeto sem perguntar e continua perguntando antes dos comandos. O agente do Home não pode pedir mais. Esse
+primeiro turno não é o de uma mensagem de outro chat: o que você permitiu para o projeto vale nele. `shift+tab` ou
+`/permissions` muda o modo de qualquer chat a qualquer momento, também enquanto ele trabalha (a partir da próxima
+chamada) ou enquanto ele pergunta algo. Quando a mensagem de outro chat ou uma meta começou o turno do Home, ele
+pergunta antes de abrir cada chat. "Handed out", no painel da direita, tem as
 últimas 20 tarefas com o estado de cada uma, e um clique abre o chat. Quando um chat termina sem
 escrever de volta, falha ou é fechado no meio da tarefa, o app avisa o Home, e o que ele já tinha respondido fica salvo.
 Um que está há três minutos sem sinal do agente mostra "Quiet" e há quanto tempo. Pergunte ao Home como vão as tarefas:

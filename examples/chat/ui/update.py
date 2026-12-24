@@ -63,7 +63,6 @@ from .commands import (
     cmd_focus,
     complete,
     menu_items,
-    next_mode,
     on_menu_key,
     run_command,
     setting_changed,
@@ -85,6 +84,7 @@ from .loop import LOOK, after_run, look_at_loops, loop_said, run_stopped
 from .machine import LOOK_EVERY, look_again, looked, server_stopped
 from .mail import mail_waiting, mailed, reported, who_is_open
 from .mentions import attach_files
+from .mode import next_mode
 from .palette import Chosen, open_palette, run_option
 from .plan import current_step
 from .report import answer_for
@@ -355,7 +355,7 @@ update.on(MailWaiting)(mail_waiting)
 @update.on(Ask)
 def on_ask(m: Chat, msg: Ask):
     aid = m.ask_seq + 1
-    return m.set(ask_seq=aid, asks=m.asks + ((aid, msg),)), request_dialog(aid, msg)
+    return m.set(ask_seq=aid, asks=m.asks + ((aid, msg),)), request_dialog(aid, msg, m.acting_mode)
 
 
 # ---------------------------------------------------------------- cmd replies
@@ -487,7 +487,7 @@ def toggle_chats(m: Chat):
     return setting_changed(m, Change("chats", not m.prefs.chats))
 
 
-@update.key("shift+tab", when="idle")
+@update.key("shift+tab")
 def switch_mode(m: Chat):
     return None if menu_items(m) else next_mode(m)  # None: the open menu takes it (it moves up)
 

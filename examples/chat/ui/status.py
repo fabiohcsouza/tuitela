@@ -8,14 +8,14 @@ import time
 from tuitela import Clickable, Fit, MenuItem, Panel, Row, Spinner, Text, fx
 
 from .changes import cmd_changes, counts
-from .commands import next_mode
 from .config import BOARD_KEY, DEBUG_KEY, FILES_KEY, FOCUS_KEY, TERMINAL_KEY
+from .mode import next_mode
 from .palette import run_option
 from .plan import cmd_plan, progress, step_row
 from .state import Chat, lasted
 from .tasks import cmd_tasks
 
-MODE_COLORS = {"read-only": "$success", "auto": "$warning", "full": "$error"}
+MODE_COLORS = {"read-only": "$success", "edit": "$primary", "auto": "$warning", "full": "$error"}
 PLAN_ROWS = 5  # of the box: the steps around the current one
 DONE_STATES = ("completed", "cancelled")
 NOW = "in_progress"
@@ -29,7 +29,7 @@ PANES = (("Changes", "changes", ""), ("Files", "files", FILES_KEY),
 def mode_badge(m: Chat):
     color = MODE_COLORS.get(m.acting_mode, "$muted")
     badge = Text(("● ", color), (m.acting_mode, f"bold {color}"), wrap=False)
-    return Clickable(badge, on_click=next_mode if m.idle else None, key="mode",
+    return Clickable(badge, on_click=next_mode, key="mode",
                      tip="permission mode: click or shift+tab to switch")
 
 

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from tuitela import Clickable, Row, Text, fx
 
-from ..agent.home import HOME, HomeLoaded, LookAtTasks, NewChat, claim_home, home_dir
+from ..agent.config import MODES
+from ..agent.home import BRIEF, HOME, HomeLoaded, LookAtTasks, NewChat, claim_home, home_dir
 from ..agent.mail import look_at_mail
 from ..agent.mailbox import Mailbox
 from ..agent.project import look
@@ -13,6 +14,7 @@ from .chat_list import COLORS
 from .chats import autosave, new_talk, open_chat, restored, switch, with_mail
 from .report import how_it_goes, state_text
 from .state import Chat, Entry, Talk
+from .turns import begin
 
 ELSEWHERE = "Home is open in another window, or its folder cannot be written"
 HANDED_KEPT = 20  # chats it gave a task to, the latest
@@ -63,11 +65,31 @@ def chat_wanted(m: Chat, msg: NewChat) -> Chat:
     if msg.future.done():
         return m
     title = msg.title[:TITLE_CHARS]
-    there = new_talk(m, msg.root).set(title=title)
+    there = new_talk(m, msg.root).set(title=title, mode=handed_mode(m) if msg.edits else "read-only")
     there = there.set(model=msg.model) if msg.model else there
-    msg.future.set_result(there.session)
+    there, answer = briefed(there, m.name, msg.brief)
+    msg.future.set_result((there.session, answer is not None))
     back = switch(there, m.number)
-    return back.set(menu=m.menu, hist_pos=m.hist_pos, handed=(*m.handed, (there.session, title))[-HANDED_KEPT:])
+    handed = (*m.handed, (there.session, title))[-HANDED_KEPT:]
+    back = back.set(menu=m.menu, hist_pos=m.hist_pos, handed=handed)
+    if answer is None:
+        return back
+    return back, [autosave(next(t for t in back.talks if t.session == there.session)), answer]
+
+
+def handed_mode(m: Chat) -> str:
+    """The ceiling the user chose; what is not a mode is the strictest one."""
+    return m.prefs.handed_mode if m.prefs.handed_mode in dict(MODES) else "read-only"
+
+
+def briefed(there: Chat, sender: str, brief: str):
+    """(conversation, cmd) with its task begun, or cmd None. The turn is not one of a message: your choice of mode and
+    what you allowed in the settings hold in it."""
+    if not brief or not there.ready:
+        return there, None
+    note = f"Opened by Home in `{there.mode}` mode: {dict(MODES)[there.mode]}. shift+tab or /permissions changes it."
+    there = there.add(Entry("peer", brief, sender)).add(Entry("info", note)).set(owes=True)
+    return begin(there, f"{BRIEF}\n\n{brief}")
 
 
 def look_at_tasks(m: Chat, msg: LookAtTasks) -> Chat:

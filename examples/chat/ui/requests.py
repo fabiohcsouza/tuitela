@@ -8,6 +8,7 @@ from tuitela import Box, Text, Viewport, fx
 from tuitela.widget import Buffer, Rect
 
 from ..agent.bridge import Ask
+from .mode import next_mode
 from .question import question
 from .state import Chat
 
@@ -34,14 +35,23 @@ class Whole(Viewport):
         super()._render(buf, rect)
 
 
-def request_dialog(aid: int, msg: Ask):
+def request_dialog(aid: int, msg: Ask, mode: str):
     """The dialog of request `aid`: the agent waits on its future until `answer` is called."""
     reply = partial(answer, aid=aid)
     if msg.kind == "question":
         return question(msg.subject, msg.options, title=msg.title, about=msg.about, many=msg.many, on_close=reply)
     who = msg.who or "The assistant"  # a sub-agent asks by its name
+    why = f"{msg.reason} Mode: {mode} (shift+tab).".strip()
     return fx.choose(f"{who} wants to:", msg.options, title=msg.title, on_pick=reply, on_cancel=reply,
-                     body=[Whole(msg.subject, msg.reason)])
+                     body=[Whole(msg.subject, why)],
+                     keys={"shift+tab": partial(switched, aid=aid)})
+
+
+def switched(m: Chat, _key: str, *, aid: int):
+    """The mode changes and the request, which still waits for you, shows again."""
+    m = next_mode(m)
+    request = dict(m.asks).get(aid)
+    return m if request is None else (m, request_dialog(aid, request, m.acting_mode))
 
 
 def answer(m: Chat, value: str | tuple[str, ...] | None = None, *, aid: int) -> Chat:

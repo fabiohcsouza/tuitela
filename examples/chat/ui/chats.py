@@ -82,7 +82,7 @@ def open_chat(m: Chat, number: int):
     if number == m.number:
         return m
     m = switch(m, number).set(unseen=False, menu=0, hist_pos=-1)
-    return m, [fx.focus("draft"), *(request_dialog(aid, request) for aid, request in m.asks)]
+    return m, [fx.focus("draft"), *(request_dialog(aid, request, m.acting_mode) for aid, request in m.asks)]
 
 
 def step(m: Chat, by: int):
@@ -240,7 +240,8 @@ def close(m: Chat):
     before = [t.number for t in m.talks if t.number < number] or [t.number for t in m.others]
     m = switch(m, before[-1] if before[-1] < number else before[0]) if before else new_talk(m, m.root)
     m = m.set(others=tuple(t for t in m.others if t.number != number), unseen=False)
-    return m, [save, told, *stop, fx.focus("draft"), *(request_dialog(aid, request) for aid, request in m.asks)]
+    again = (request_dialog(aid, request, m.acting_mode) for aid, request in m.asks)
+    return m, [save, told, *stop, fx.focus("draft"), *again]
 
 
 # ---------------------------------------------------------------- projects

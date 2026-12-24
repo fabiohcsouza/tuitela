@@ -34,6 +34,7 @@ from .connect import use_model
 from .goals import cmd_goals
 from .loop import cmd_loop
 from .mentions import match_files, mention_at_cursor
+from .mode import set_mode
 from .plan import cmd_plan
 from .report import answer_for
 from .settings.page import cmd_agents, cmd_memory, cmd_skills
@@ -235,10 +236,10 @@ def toggle_section(m: Chat, name: str) -> Chat:
     return m.set(closed=m.closed ^ {name})
 
 
-def next_mode(m: Chat) -> Chat:
-    """shift+tab: move to the next permission mode."""
-    names = tuple(dict(MODES))
-    return m.set(mode=names[(names.index(m.mode) + 1) % len(names)])
+def cmd_permissions(m: Chat, arg: str) -> Chat:
+    if arg not in dict(MODES):
+        return m.add(Entry("error", f"use: {', '.join(dict(MODES))}"))
+    return set_mode(m, arg).add(Entry("info", f"permissions: `{arg}`"))
 
 
 def _choice(field: str, options: tuple[tuple[str, str], ...], label: str):
@@ -294,7 +295,7 @@ COMMANDS = (
             model_options),
     Command("agents", "who works here: change them, or add one", cmd_agents, anytime=True),
     Command("skills", "how to do things: write one, or bring them from a repository", cmd_skills, anytime=True),
-    Command("permissions", "when to ask for permission (harness mode)", _choice("mode", MODES, "permissions"),
+    Command("permissions", "when to ask for permission (harness mode)", cmd_permissions,
             mode_options),
     Command("thinking", "how much the model thinks", _choice("effort", EFFORTS, "thinking"),
             effort_options),
