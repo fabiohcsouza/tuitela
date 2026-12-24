@@ -10,7 +10,6 @@ from typing import Any
 from tuitela import (
     Change,
     Col,
-    Field,
     Key,
     ListState,
     Row,
@@ -31,6 +30,7 @@ from .changes import cmd_changes
 from .chats import autosave, cmd_close, cmd_new, dropped, new_run, stop_asides
 from .config import NO_PROVIDER
 from .connect import use_model
+from .draft import Draft
 from .goals import cmd_goals
 from .loop import cmd_loop
 from .mentions import match_files, mention_at_cursor
@@ -106,7 +106,7 @@ def edited(m: Chat, text: str):
     """Each edit of the prompt (typed by the field itself): the popup starts over; a "?" typed in the empty
     field opens the help instead."""
     if text == "?" and not m.busy:
-        return m.set(draft=Field()), help_dialog()
+        return m.set(draft=Draft()), help_dialog()
     return m.set(menu=0, hist_pos=-1)
 
 
@@ -152,7 +152,7 @@ def cmd_rename(m: Chat, arg: str = ""):
     """/rename name: name the conversation. Without a name, open a field to type one."""
     if not arg:
         return m, fx.prompt("Conversation name", title="Rename", text=m.name, on_submit=renamed)
-    return m.set(title=arg.strip()[:MAX_TITLE])
+    return m.set(title=" ".join(arg.split())[:MAX_TITLE])  # a paste can have line breaks
 
 
 def renamed(m: Chat, name: str):
@@ -377,18 +377,19 @@ def run_command(m: Chat):
     """Enter with text starting with "/": run the marked item or the typed command."""
     items = menu_items(m)
     name, _, arg = m.draft.value[1:].partition(" ")
+    arg = m.draft.whole(arg.strip())
     cleared = m.set(draft=m.draft.clear(), menu=0)
     if items:
         item = items[min(m.menu, len(items) - 1)]
         if item.value is None and item.command.options is not None and not arg:
             return cleared, pick_option(m, item.command)  # a command with options opens a picker
-        return item.command.run(cleared, item.value or arg.strip())
+        return item.command.run(cleared, item.value or arg)
     cmd = BY_NAME.get(name)
     if cmd is None:
         return cleared.add(Entry("error", f"unknown command: /{name} (ctrl+p has every option)"))
     if not m.idle and not cmd.anytime:
         return m, fx.toast(f"/{name} waits for the answer to end (esc stops it)", "warning")
-    return cmd.run(cleared, arg.strip())
+    return cmd.run(cleared, arg)
 
 
 def complete(m: Chat) -> Chat:

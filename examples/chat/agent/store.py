@@ -17,7 +17,7 @@ from functools import cache
 from itertools import count, islice
 from pathlib import Path
 from threading import Lock
-from typing import Any
+from typing import Any, NamedTuple
 
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 from pydantic_ai_harness.planning import PlanItem
@@ -74,7 +74,25 @@ def new_session_id() -> str:
 # ---------------------------------------------------------------- prompts
 
 
-def load_prompts() -> tuple[str, ...]:
+class Prompt(NamedTuple):
+    """A message with big pastes; one without them is a plain str."""
+
+    text: str  # with a marker in the place of each paste
+    pasted: tuple[tuple[str, str], ...]  # (marker, text)
+
+
+def _prompt(value: Any) -> str | Prompt | None:
+    """A line of the file; None when it is not one of ours."""
+    if isinstance(value, str):
+        return value
+    try:
+        pasted = tuple((str(marker), str(text)) for marker, text in value["pasted"])
+        return Prompt(str(value["text"]), pasted) if pasted else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def load_prompts() -> tuple[str | Prompt, ...]:
     path = state_dir() / "prompts.jsonl"
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -83,10 +101,10 @@ def load_prompts() -> tuple[str, ...]:
     out = []
     for line in lines[-MAX_PROMPTS:]:
         try:
-            value = json.loads(line)
+            value = _prompt(json.loads(line))
         except json.JSONDecodeError:
             continue  # corrupted line: skip it instead of losing the rest
-        if isinstance(value, str):
+        if value is not None:
             out.append(value)
     return tuple(out)
 
@@ -138,15 +156,17 @@ def save_model(model: str):
     return run
 
 
-def save_prompt(prompt: str):
+def save_prompt(prompt: str | Prompt):
     """Cmd: append the prompt to the file. A disk error does not bring the chat down."""
+
+    data = prompt if isinstance(prompt, str) else prompt._asdict()
 
     def run() -> None:
         path = state_dir() / "prompts.jsonl"
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             with path.open("a", encoding="utf-8") as f:
-                f.write(json.dumps(prompt, ensure_ascii=False) + "\n")
+                f.write(json.dumps(data, ensure_ascii=False) + "\n")
         except OSError:
             return
         return

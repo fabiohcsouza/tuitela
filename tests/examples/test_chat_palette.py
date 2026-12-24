@@ -11,11 +11,12 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
 from chat.ui import palette
 from chat.ui.commands import BY_NAME, exit_question
+from chat.ui.draft import Draft
 from chat.ui.state import Chat, Entry
 from chat.ui.update import update
 from chat.ui.view import view
 
-from tuitela import App, AppKeys, Field
+from tuitela import App, AppKeys
 from tuitela.testing import Tester
 
 NAMES = [name for _, options in palette.OPTIONS for name, _, _ in options]
@@ -57,7 +58,7 @@ def test_every_option_fits_and_can_be_found_by_its_name(name):
 
 
 def test_an_option_runs_and_the_prompt_stays():
-    t = make_tester(draft=Field("half a question"))
+    t = make_tester(draft=Draft("half a question"))
     t.press("ctrl+p")
     assert "Configuration" in t.screen()
     t.type("tokens").press("enter")

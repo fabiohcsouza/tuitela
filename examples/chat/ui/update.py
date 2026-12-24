@@ -14,7 +14,6 @@ from tuitela import Change, Click, Key, Scroll, SetLook, Update, fx, set_at
 from ..agent.background import CommandSeen
 from ..agent.bridge import Ask, Changed, Drawn, GoalMet, LoopSaid, ServerSeen, Shortened, Traced
 from ..agent.fetched import Fetched
-from ..agent.guardrails import masked
 from ..agent.home import ArchiveChat, HomeLoaded, LookAtTasks, NewChat
 from ..agent.machine import Machine, ServerStopped
 from ..agent.mail import Mailed, MailWaiting, Reported, WhoIsOpen, look_at_mail
@@ -75,6 +74,7 @@ from .config import BOARD_KEY, DEBUG_KEY, FILES_KEY, FOCUS_KEY, MENU_ROWS, TERMI
 from .connect import models_failed, models_loaded, need_model, unsaved
 from .crew import short_model
 from .debug import cmd_debug, traced
+from .draft import message
 from .entries import call_of, drawn, joined, latest
 from .fetched import fetched
 from .goals import after_turn, goal_met
@@ -84,7 +84,6 @@ from .intro import end_intro
 from .loop import LOOK, after_run, look_at_loops, loop_said, run_stopped
 from .machine import LOOK_EVERY, look_again, looked, server_stopped
 from .mail import mail_waiting, mailed, reported, who_is_open
-from .mentions import attach_files
 from .palette import Chosen, open_palette, run_option
 from .plan import current_step
 from .report import answer_for
@@ -160,20 +159,22 @@ def send_prompt(m: Chat):
         return need_model(m)  # and here
     if skill:
         prompt = " ".join(("/" + skill[0], *skill[1:])).strip()
-    typed, prompt = prompt, masked(prompt)  # the screen, the saved conversation and the model never get a key
-    full, read = attach_files(m.root, prompt)
+    # the screen, the saved conversation and the model never get a key
+    sent, whole = message(m.root, m.draft, prompt), m.draft.whole(prompt)
+    full = sent.whole + sent.files
     if skill:
         try:
-            full = called(skill[0], masked(skill[1])) + full.removeprefix(prompt)  # the files you mentioned
+            full = called(skill[0], sent.whole.removeprefix("/" + skill[0]).strip()) + sent.files
         except (OSError, ValueError) as e:
             return m.add(Entry("error", f"could not read the skill {skill[0]}: {e}"))
     m, answer = begin(m, full)
-    m = m.add(Entry("user", prompt)).set(draft=m.draft.clear(), scroll=0, menu=0, hist_pos=-1, woken=0,
-                                         prompts=(m.prompts + (prompt,))[-MAX_PROMPTS:])
-    for name, lines in read:
+    kept = m.draft.prompt(prompt)
+    m = m.add(Entry("user", sent.shown, received=sent.received)).set(
+        draft=m.draft.clear(), scroll=0, menu=0, hist_pos=-1, woken=0, prompts=(*m.prompts, kept)[-MAX_PROMPTS:])
+    for name, lines in sent.read:
         m = m.add(Entry("read", name, counted(lines, "line")))
-    said = [fx.toast(KEY_HIDDEN, "warning")] if typed != prompt else []
-    return m, [answer, save_prompt(prompt), autosave(m), *said]
+    said = [fx.toast(KEY_HIDDEN, "warning")] if sent.whole != whole else []
+    return m, [answer, save_prompt(kept), autosave(m), *said]
 
 
 # ---------------------------------------------------------------- stream
@@ -514,7 +515,7 @@ def browse(m: Chat, step: int) -> Chat:
     pos = (len(m.prompts) if m.hist_pos < 0 else m.hist_pos) + step
     if pos >= len(m.prompts):
         return m.set(hist_pos=-1, draft=m.draft.clear())
-    return m.set(hist_pos=max(0, pos), draft=m.draft.set_text(m.prompts[max(0, pos)]))
+    return m.set(hist_pos=max(0, pos), draft=m.draft.recall(m.prompts[max(0, pos)]))
 
 
 @update.on(Key)

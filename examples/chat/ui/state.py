@@ -10,7 +10,7 @@ from typing import Any, TypeVar
 
 from pydantic_ai_harness.planning import PlanItem
 
-from tuitela import Field, ListState, Model
+from tuitela import ListState, Model
 
 from ..agent.config import MODEL, MODELS, ROOT
 from ..agent.home import HOME, general_dir
@@ -21,6 +21,8 @@ from ..agent.prices import Limits
 from ..agent.providers import Provider, provider_of
 from ..agent.servers import Server
 from ..agent.skills import Skill
+from ..agent.store import Prompt
+from .draft import Draft
 
 WORKING = "Working"
 IDLE = "Idle"
@@ -57,7 +59,7 @@ class Entry(Model):
     detail: str = ""
     open: bool = False  # thinking or artifact open (click the header; ctrl+o for the latest thinking)
     raw: bool = False  # show the content exactly as received (click the bullet or ctrl+r)
-    received: str = ""  # full content received, when the screen shows only a summary (tool results)
+    received: str = ""  # full content, when the screen shows only a summary (tool results, a message with big pastes)
     call: str = ""  # id of a tool call, which its result names
     foot: str = ""  # under an answer: who wrote it, in how long
 
@@ -96,7 +98,7 @@ class Aside(Model):
     """The chat of a sub-agent, open over the conversation."""
 
     id: str  # of its task
-    draft: Field = Field()
+    draft: Draft = Draft()
     scroll: int = 0
 
 
@@ -193,7 +195,7 @@ class Talk(Model):
     handed: tuple[tuple[str, str], ...] = ()  # (session, task) of the chats this one gave a task to
     owes: bool = False  # home gave it a task and still has no answer
     woken: int = 0  # turns started by messages of other conversations since you last wrote
-    draft: Field = Field()
+    draft: Draft = Draft()
     # run
     busy: bool = False
     loading: bool = False  # what was said is still being read: until then nothing is written to its file
@@ -328,7 +330,7 @@ class Chat(Talk):
     run_seq: int = 0  # the last run given out; it only goes up, so a closed conversation never lends its run
     closed: frozenset = frozenset()  # collapsed side panel sections
     menu: int = 0  # item marked in the popup; -1 closes the file popup
-    prompts: tuple[str, ...] = ()
+    prompts: tuple[str | Prompt, ...] = ()
     hist_pos: int = -1
     benches: tuple = ()  # Bench of each project whose files were opened
     bench_open: bool = False  # the files show beside the conversation

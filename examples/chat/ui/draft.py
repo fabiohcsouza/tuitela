@@ -1,0 +1,116 @@
+"""The field you write in. A big paste shows there as a marker, `[Pasted text #1 +120 lines]`, and is sent whole."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import field
+from pathlib import Path
+from typing import Any, NamedTuple
+
+from tuitela import Field, Paste
+
+from ..agent.guardrails import masked
+from ..agent.store import Prompt
+from .mentions import attach_files
+
+BIG_LINES = 3  # a paste of more lines than this, or of more characters, shows as a marker
+BIG_CHARS = 800
+DELETES = ("backspace", "delete", "ctrl+w", "ctrl+backspace", "alt+backspace", "ctrl+delete", "ctrl+u")
+
+
+class Draft(Field):
+    """A field that keeps its big pastes apart from the text, which has their markers. They stay after the message is
+    sent, for undo. A marker goes whole: what deletes a part of it deletes all of it."""
+
+    pasted: tuple[tuple[str, str], ...] = field(default=(), compare=False, repr=False)  # (marker, text)
+    last: int = field(default=0, compare=False, repr=False)  # number of the last marker
+
+    def paste(self, text: str) -> Draft:
+        out = self._outside()
+        lines = len(text.splitlines())
+        if lines <= BIG_LINES and len(text) <= BIG_CHARS:
+            return super(Draft, out).paste(text)
+        kept, marker = out._keep(text)
+        return super(Draft, kept).paste(marker)
+
+    def handle(self, key: Any) -> Draft:
+        if isinstance(key, Paste):
+            return self.paste(key.text)
+        if len(key.name) == 1:
+            return super(Draft, self._outside()).handle(key)
+        after = super().handle(key)
+        cut = len(self.value) - len(after.value)
+        if key.name not in DELETES or cut <= 0:
+            return after
+        start, end = self._around(after.cursor, after.cursor + cut)
+        return after if end - start == cut else self.set(anchor=start, cursor=end).cut()[0]
+
+    def whole(self, text: str) -> str:
+        """`text`, a part of this field, with each marker replaced by what was pasted."""
+        texts = dict(self.pasted)
+        return _markers(texts).sub(lambda found: texts[found[0]], text) if texts else text
+
+    def prompt(self, text: str) -> str | Prompt:
+        """`text` for the history of the field, with the pastes it has. No key goes there."""
+        used = tuple((marker, masked(pasted)) for marker, pasted in self.pasted if marker in text)
+        return Prompt(masked(text), used) if used else masked(text)
+
+    def recall(self, prompt: str | Prompt) -> Draft:
+        """A message of the history back in the field. Its markers get numbers of this field."""
+        if isinstance(prompt, str):
+            return self.set_text(prompt)
+        out, here = self, {}
+        for marker, text in prompt.pasted:
+            known = next((mine for mine, its in out.pasted if its == text), None)
+            out, here[marker] = (out, known) if known else out._keep(text)
+        return out.set_text(_markers(here).sub(lambda found: here[found[0]], prompt.text))
+
+    def _keep(self, text: str) -> tuple[Draft, str]:
+        """(the field with the paste, its marker): one that is not in the text, where you can have typed it."""
+        lines, number = len(text.splitlines()), self.last + 1
+        size = f"{lines:,} lines" if lines > 1 else f"{len(text):,} characters"
+        while f"[Pasted text #{number} +{size}]" in self.value:
+            number += 1
+        marker = f"[Pasted text #{number} +{size}]"
+        return self.set(pasted=(*self.pasted, (marker, text)), last=number), marker
+
+    def _around(self, start: int, end: int) -> tuple[int, int]:
+        """The span, with the whole of the markers it cuts."""
+        if self.pasted:
+            for found in _markers(dict(self.pasted)).finditer(self.value):
+                if found.start() < end and start < found.end():
+                    start, end = min(start, found.start()), max(end, found.end())
+        return start, end
+
+    def _outside(self) -> Draft:
+        """Ready for new text: it goes after the marker the cursor is in, or in the place of all a selection cuts."""
+        span = self.selection or (self.cursor, self.cursor)
+        start, end = self._around(*span)
+        if (start, end) == span:
+            return self
+        return self.set(anchor=start if self.selection else None, cursor=end)
+
+
+def _markers(texts: dict[str, str]) -> re.Pattern[str]:
+    return re.compile("|".join(map(re.escape, texts)))
+
+
+class Message(NamedTuple):
+    """What enter sends."""
+
+    shown: str  # on the screen, with the markers
+    whole: str  # with what was pasted
+    files: str  # those mentioned with @, as they follow the text; a paste mentions none
+    read: list[tuple[str, int]]  # (file, lines)
+
+    @property
+    def received(self) -> str:
+        """For the entry: the whole text, when the screen does not have it."""
+        return self.whole if self.whole != self.shown else ""
+
+
+def message(root: Path, draft: Draft, text: str) -> Message:
+    """`text` of the field ready to go: no key is in it."""
+    shown = masked(text)
+    full, read = attach_files(root, shown)
+    return Message(shown, masked(draft.whole(text)), full.removeprefix(shown), read)

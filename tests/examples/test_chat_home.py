@@ -28,6 +28,7 @@ from chat.ui import closing
 from chat.ui.chats import projects, switch
 from chat.ui.commands import autosave
 from chat.ui.connect import use_model
+from chat.ui.draft import Draft
 from chat.ui.home import home_talk
 from chat.ui.report import CUT
 from chat.ui.state import NEEDS_INPUT, Chat, Entry
@@ -39,7 +40,7 @@ from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 from pydantic_ai.models.test import TestModel
 from pydantic_ai_harness.peers import PeerMessage, PeerSender
 
-from tuitela import App, AppKeys, Field
+from tuitela import App, AppKeys
 from tuitela.testing import Tester
 
 WIDE = (150, 40)
@@ -390,7 +391,7 @@ def test_it_does_not_archive_what_you_opened_nor_what_is_going_on():
     assert "not a chat you opened" in archive_asked(m.set(handed=()), "chat-s1")[1]
     assert "not a chat you opened" in archive_asked(m, "chat-home")[1]
     assert "did not end" in archive_asked(with_handed(busy=True), "chat-s1")[1]
-    assert "is writing" in archive_asked(with_handed(draft=Field("half a")), "chat-s1")[1]
+    assert "is writing" in archive_asked(with_handed(draft=Draft("half a")), "chat-s1")[1]
     assert store.archived_sessions() == []
 
 

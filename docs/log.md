@@ -5,6 +5,9 @@ One entry per work session, newest first. What each release changed for users is
 
 ## 2026-12-24
 
+- Did: a big paste is a marker in the field of the chat (`ui/draft.py`), sent whole. The pastes stay in the `Draft` after
+  the message goes, so undo works; the history on disk keeps them beside the text with the markers. Files are attached
+  only for the `@` you typed, not for one inside a marked paste.
 - Did: `tree -L +9` and `du -d 0x9` listed the state of the chat without asking: the depth was taken for a folder. Now the
   word after `-L` or `-d` is the value of the option, and one that is not a plain number asks (`agent/basic.py`).
 - Did: the output of the terminal can be selected, a ▶ runs the commands of an answer in it (`ui/terminal.py`), and the

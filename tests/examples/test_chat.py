@@ -15,6 +15,7 @@ from chat.agent.prices import Limits
 from chat.agent.stream import Compacted, Delta, Done, Failed, Thought, ToolCall, ToolResult, compact, failed_turn
 from chat.ui import commands, intro, mentions, terminal, tool_text
 from chat.ui import view as chat_view
+from chat.ui.draft import Draft
 from chat.ui.requests import answer
 from chat.ui.state import Chat, Entry
 from chat.ui.update import update
@@ -23,7 +24,7 @@ from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserProm
 from pydantic_ai.models.test import TestModel
 from pydantic_ai_harness.ask_user import AskUserRequest, Question, QuestionOption
 
-from tuitela import App, AppKeys, Change, Field, Key, look
+from tuitela import App, AppKeys, Change, Key, look
 from tuitela.testing import Tester
 from tuitela.widget import Copies
 
@@ -43,7 +44,7 @@ def typed(*keys: str, **kw) -> Chat:
 
 def send(m: Chat, text: str):
     """Sends `text` as the prompt; returns (model, stream)."""
-    m, cmds = update(m.set(draft=Field(text)), Key("enter"))
+    m, cmds = update(m.set(draft=Draft(text)), Key("enter"))
     return m, cmds[0]
 
 
@@ -357,7 +358,7 @@ def test_model_list_from_api_is_validated():
     assert models._model_entry({**good, "supported_parameters": []}) is None
     assert models._model_entry("junk") is None
     m = update(Chat(), models.ModelsLoaded("openrouter", (("a/one", "1k"), ("b/two", "2k"))))
-    assert [i.value for i in commands.menu_items(m.set(draft=Field("/model tw")))] == ["b/two"]
+    assert [i.value for i in commands.menu_items(m.set(draft=Draft("/model tw")))] == ["b/two"]
 
 
 def test_view_renders_every_entry_kind():

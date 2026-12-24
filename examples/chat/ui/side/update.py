@@ -20,8 +20,8 @@ from ...agent.stream import SAID, Done, Failed, ask
 from ...agent.stream import STOPPED as ENDED_BY_YOU
 from ..chats import autosave
 from ..commands import toggle_entry, toggle_raw
+from ..draft import Message, message
 from ..entries import joined, latest
-from ..mentions import attach_files
 from ..state import BROKEN, DONE, RUNNING, STOPPED, Chat, Entry, Task, counted
 from ..tasks import change_task, stop_task
 
@@ -69,26 +69,26 @@ def scrolled(m: Chat, lines: int) -> Chat:
 
 def write(m: Chat, text: str):
     """enter in its field. The message stays there when it cannot go now."""
-    task, text = m.agent, masked(text.strip())
-    if not text:
+    task, said = m.agent, message(m.root, m.aside.draft, text.strip())
+    if not said.shown:
         return m
-    full, read = attach_files(m.root, text)
-    full = masked(full)  # with the files: no agent gets a key
+    full = masked(said.whole + said.files)  # with the files: no agent gets a key
     if task.state == RUNNING:
         if task.token is not None:
             return m, fx.toast("it is still answering: enter again when it ends")
         if task.team is None or not task.team.steer(task.id, full):
             return m, fx.toast("it is ending: enter again in a moment")
-        return sent(m, task, text, read)
+        return sent(m, task, said)
     if not m.can_use(model_for(m, task)):
         return m, fx.toast(f"no provider for {task.model}: alt+c in the conversation adds one", "warning")
-    m, answer = follow(sent(m, task, text, read), task.id, full)
+    m, answer = follow(sent(m, task, said), task.id, full)
     return m, answer
 
 
-def sent(m: Chat, task: Task, text: str, read) -> Chat:
-    lines = [Entry("read", name, counted(n, "line")) for name, n in read]
-    m = change_task(m, task.id, entries=(*task.entries, Entry("user", text), *lines))
+def sent(m: Chat, task: Task, said: Message) -> Chat:
+    lines = [Entry("read", name, counted(n, "line")) for name, n in said.read]
+    wrote = Entry("user", said.shown, received=said.received)
+    m = change_task(m, task.id, entries=(*task.entries, wrote, *lines))
     return m.set(aside=m.aside.set(draft=m.aside.draft.clear(), scroll=0))
 
 

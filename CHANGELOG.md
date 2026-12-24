@@ -44,6 +44,8 @@ change in any minor version.
   gives no sign for three minutes, and Home can say how each task is going.
 - Chat: short commands that only read the project (`ls`, `cat`, `grep`, `cd`…) run without asking in `read-only`. The
   agents are told to keep their commands short.
+- Chat: a paste of more than 3 lines or 800 characters shows in the field as a marker, `[Pasted text #1 +120 lines]`, and
+  the agent gets all of it, with its line breaks. Deleting the marker deletes the paste; undo and `↑` bring it back.
 - Chat: "archive" in `ctrl+p` takes chats and projects off the lists, and "bring back" returns them.
 - Chat: the settings (`f2`) are a window with sections and a search, and come back where they were after a file they opened.
 - Chat: `ctrl+p` lists every option by subject, each with its key. It had only the help, the theme and quit. The `/`
