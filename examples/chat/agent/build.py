@@ -11,6 +11,8 @@
 - servers.py: the tools of your MCP servers, for the assistant alone
 - lasting.py: old turns become a summary when the window fills, and the agent can search all of them
 - goals.py: what it needs to go on alone, through a list of goals
+- terminal.py: reads your terminal, where only you type
+- board.py: shows what is better seen than read, made of components of tuitela
 - Planning: a list of steps, shown in the side panel
 - Trace: what the agents do, for the debug pane (trace.py)
 - home.py: the chat that is always there has none of the files, the commands or the sub-agents, and hands out tasks
@@ -20,7 +22,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import MutableSet
+from collections.abc import Callable, MutableSet
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -51,22 +53,30 @@ from pydantic_ai_harness import (
 from pydantic_ai_harness.peers import Peers
 from pydantic_ai_harness.permissions import PermissionRule, ask_permissions
 
+from .board import show_tool
 from .bridge import FOR_EVERY_PROJECT, Bridge, Traced
-from .config import INSTRUCTIONS, SEARCH_RESULTS
+from .config import DATA, MEMORY, SEARCH_RESULTS, TERMINAL, WEB
+from .copied import Lends
+from .crew import NO_CHOICE, Crew
 from .env import env_text, in_effect, variables
-from .goals import ALONE, Purse, Work, finish_tool
+from .goals import Purse, Work, finish_tool
 from .guardrails import final_rules, guardrails
-from .home import HOME_INSTRUCTIONS, projects_text, start_tool
+from .home import archive_tool, menu_text, projects_text, start_tool
 from .hooks import load_hooks
 from .lasting import ABOUT_THE_PAST, past_tool, shortening
+from .library import OWN
+from .loop import loop_tool
 from .mail import Office
 from .mcp import server_tools
 from .notebook import memories
 from .notes import GENERAL_WRITES, MEMORY_WRITES
-from .project import OWN, own_inside, own_instructions
+from .project import own_inside, own_instructions
 from .providers import ANTHROPIC_API, NO_KEY_NEEDED, PRESETS, Provider, provider_of, split_model
+from .roster import ASSISTANT, HOME_CHAT, main_text, roster
 from .shell import secret_tools, shell
-from .team import team
+from .skills import Known, skills_for
+from .team import members, team
+from .terminal import TOLD, secrets_of, terminal_tool
 from .trace import Trace
 from .vault import AUTH_FILE
 from .workspace import ProjectWorkspace
@@ -166,37 +176,77 @@ def watch(bridge: Bridge, root: Path, more: list, who: str) -> list:
     return [*more, *guardrails(), Trace(bridge, root, who)]
 
 
-def told(mine: list[str], about_env: str, commands: bool) -> list[str]:
-    """What a sub-agent is told besides its own part: your instructions, and the variables when it runs commands."""
-    return [*mine, about_env] if commands and about_env else mine
+def told(mine: list[str], about_env: str, skills: Known, commands: bool) -> list[str]:
+    """What a sub-agent is told besides its own part: your instructions and skills, and the variables when it runs
+    commands."""
+    more = (skills.for_commands, about_env) if commands else (skills.told,)
+    return [text for text in (DATA, *mine, *more) if text]
+
+
+def staff(ask_first: Callable[[str], list], more: list, bridge: Bridge, root: Path, crew: Crew,
+          skills: Known) -> list[Agent]:
+    """The sub-agents. `more`: the capabilities that go on them as on the assistant."""
+    known = in_effect(variables(root))
+    instructed = partial(told, own_instructions(root), env_text(known), skills)
+    return members(ask_first, partial(watch, bridge, root, [*more, *skills.ability]), instructed, partial(shell, known),
+                   partial(secret_tools, known, bridge), closed(root), crew, bridge.models, roster(root))
+
+
+def build_member(name: str, bridge: Bridge, *, mode: str, remembered: MutableSet, root: Path) -> Agent:
+    """A sub-agent alone, for you to go on talking with it after the work the assistant gave it."""
+    ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered)
+    # the folder comes from the assistant, when it is the one that starts it
+    skills = skills_for(root)
+    more = [ProjectWorkspace(root, shown=skills.folders), *load_hooks(root, partial(hook_said, bridge))]
+    crowd = staff(ask_first, more, bridge, root, NO_CHOICE, skills)
+    found = next((agent for agent in crowd if agent.name == name), None)
+    if found is None:
+        raise ValueError(f"the agent {name} is off in this project, or was removed (/agents)")
+    return found
+
+
+def work_tool(work: Work, bridge: Bridge) -> Tool:
+    """How the agent says that the work is over."""
+    return finish_tool(bridge) if work.loop is None else loop_tool(bridge, work.loop)
 
 
 def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet, root: Path, session: str = "new",
                 inbox: Any = None, said: tuple[tuple[str, str], ...] = (), window: int = 0,
-                work: Work | None = None, projects: tuple[Path, ...] | None = None) -> Agent:
+                work: Work | None = None, projects: tuple[Path, ...] | None = None, crew: Crew = NO_CHOICE,
+                off: tuple[str, ...] = ()) -> Agent:
     """One agent per question: the bridge (queue of requests to the screen) belongs to that run. `session` and
     `inbox` are those of the conversation, for the other agents to write to it; `said`, `window` and `work` are in
-    `stream.Request`. `projects`: only for the chat that is always there, those it can hand a task to."""
+    `stream.Request`. `projects`: only for the chat that is always there, those it can hand a task to. `crew`: the
+    models of the sub-agents, or of the chats it opens. `off`: the tools you turned off in this conversation."""
     ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered)
     known = in_effect(variables(root))
     about_env, mine, denied = env_text(known), own_instructions(root), closed(root)
     hooks = load_hooks(root, partial(hook_said, bridge))  # after `ask_first`: they run once, for what will run
-    purse = [Purse(work)] if work else []
-    alone = ALONE.format(goal=work.goal) if work else ""
+    purse = [Purse(work, bridge)] if work else []
+    skills = skills_for(root)
     office = Office(bridge, session, root)
+    # not in a turn that another chat started: what is in the terminal is yours
+    sees = inbox is None and TERMINAL not in off
     if projects is None:
-        main, tools = (INSTRUCTIONS, about_env), secret_tools(known, bridge)
-        hands = [ProjectWorkspace(root), FileSystem(denied_patterns=denied), shell(known)]
-        crew = [team(ask_first, partial(watch, bridge, root, [*hooks, *purse]), partial(told, mine, about_env),
-                     partial(shell, known), partial(secret_tools, known, bridge), denied), RepoContext()]
+        main = (main_text(ASSISTANT), about_env, skills.for_commands)
+        tools = secret_tools(known, bridge)
+        hands = [ProjectWorkspace(root, shown=skills.folders), FileSystem(denied_patterns=denied), shell(known)]
+        bridge.models = crew.models(resolve_model)
+        crowd = staff(ask_first, [*hooks, *purse], bridge, root, crew, skills)
+        helpers = [*([Lends(), team(crowd, crew, bridge.models)] if crowd else []), RepoContext()]
     else:
-        main, hands, crew = (HOME_INSTRUCTIONS, projects_text(projects)), [], []
-        tools = [start_tool(bridge, office, projects, asks=inbox is not None or work is not None)]
+        main = (main_text(HOME_CHAT), projects_text(projects), menu_text(crew.menu), skills.told)
+        hands, helpers = [], []
+        asks = inbox is not None or work is not None
+        tools = [start_tool(bridge, office, projects, crew.menu, asks=asks), archive_tool(bridge, asks=asks)]
     return Agent(
         model,
-        instructions=[text for text in (*main, ABOUT_THE_PAST, *mine, alone) if text],
-        tools=[search_tool(), past_tool(said), *tools, *([finish_tool(bridge)] if work else [])],
-        toolsets=server_tools(root, known, bridge, mode=mode, remembered=remembered),
+        instructions=[text for text in (*main, TOLD if sees else "", DATA, MEMORY, ABOUT_THE_PAST, *mine,
+                                        work.told if work else "") if text],
+        tools=[*([] if WEB in off else [search_tool()]), past_tool(said), show_tool(bridge), *tools,
+               *([terminal_tool(bridge, secrets_of(root))] if sees else []),
+               *([work_tool(work, bridge)] if work else [])],
+        toolsets=server_tools(root, known, bridge, mode=mode, remembered=remembered, off=off),
         capabilities=[
             *hands,
             CurrentTime(),
@@ -205,7 +255,8 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
             *hooks,
             *guardrails(),
             HandleDeferredToolCalls(handler=bridge.approve_other, id="other_approvals"),
-            *crew,
+            *helpers,
+            *skills.ability,
             shortening(bridge, model, window),  # before what it must not take for a message: the notes
             *purse,
             WrapUpAtLimits(),  # an answer, not an error, when a turn makes too many requests

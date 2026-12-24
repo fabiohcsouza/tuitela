@@ -94,6 +94,7 @@ PAGE = Page("Markdown", "Data", "Markdown with colored code, in a Viewport or wi
 Viewport(Markdown(text))    # scrolls by itself: wheel, pgup/pgdn, home/end
 Markdown("see the [docs](https://example.com)")           # clickable link (OSC 8)
 Markdown(text, copy=True)                       # a copy button on every code block
+Markdown(text, on_run=run)    # a ▶ on shell commands: run(model, command)
 Markdown(text, toc=True, grow=1)    # headings beside it: ↑/↓ and enter go to one
 Bullets(("install", ("theme", "keys"), "run"), marker="1.")   # or "•", "a.", "i."
 ''', State(), update)

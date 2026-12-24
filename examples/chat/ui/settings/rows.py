@@ -1,0 +1,271 @@
+"""What the settings have: a function for each section, which gives its rows from what is in effect now."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from functools import partial
+from typing import Any
+
+from tuitela import Change, fx
+
+from ...agent.config import EFFORTS, MODES, TERMINAL, WEB
+from ...agent.hooks import HOOKS_FILE
+from ...agent.library import AGENTS, RULES, SKILLS, Switch, path_of
+from ...agent.notes import Note
+from ...agent.project import OWN_INSTRUCTIONS
+from ...agent.providers import PRESETS
+from ...agent.roster import ASSISTANT, HOME_CHAT
+from ...agent.servers import Server, save_server, switched
+from ..bench.update import cmd_edit
+from ..commands import PREFS, cmd_rename, setting_changed
+from ..connect import OTHER, note, pick_model, pick_provider, usable
+from ..crew import model_of, short_model
+from ..env import manage_variable, new_variable
+from ..fetched import ask_address
+from ..library import manage_one, new_one, switch_one
+from ..notes import EVERY, new_note, open_note, where
+from ..own import THIS, open_own
+from ..servers import SUGGESTED, manage_server, new_server
+from ..state import Chat
+from ..tools import switch_tool
+from .page import PROVIDERS, SECTIONS, open_settings
+
+
+@dataclass(frozen=True)
+class Line:
+    """One setting. `on` draws a switch, `button` a button with its text; `run(m)` is what either does. A switch can
+    have a button of its own beside it (`more`, "Edit")."""
+
+    key: str
+    label: str
+    help: str = ""
+    run: Callable[[Chat], Any] | None = None
+    on: bool | None = None
+    button: str = ""
+    more: Callable[[Chat], Any] | None = None
+    waits: bool = False  # not while the agent answers
+
+
+@dataclass(frozen=True)
+class Group:
+    title: str
+    lines: tuple[Line, ...]
+
+
+# ---------------------------------------------------------------- general
+
+
+def switch_pref(m: Chat, *, name: str):
+    return setting_changed(m, Change(name, not getattr(m.prefs, name)))
+
+
+def pref(m: Chat, name: str) -> Line:
+    label, about = next((label, about) for key, label, about in PREFS if key == name)
+    return Line(name, label, about, partial(switch_pref, name=name), on=getattr(m.prefs, name))
+
+
+def cmd_theme(m: Chat):
+    return m, fx.pick_theme()
+
+
+def cmd_look(m: Chat):
+    """alt+l: the theme, the borders and how each widget is drawn. Kept between uses."""
+    return m, fx.pick_look()
+
+
+def general(m: Chat) -> Iterator[Group]:
+    yield Group("This conversation", (
+        Line("name", "Name", m.name, cmd_rename, button="Rename"),
+        choice(m, "mode", "Permissions", MODES),
+    ))
+    shown = tuple(pref(m, key) for key, _, _ in PREFS if key != "upkeep")
+    yield Group("On the screen", (Line("theme", "Theme", "the colors", cmd_theme, button="Choose"),
+                                  Line("look", "Look", "borders, tabs, fields, spinner…", cmd_look, button="Open"),
+                                  *shown))
+
+
+def choice(m: Chat, field: str, label: str, options: tuple[tuple[str, str], ...]) -> Line:
+    now = getattr(m, field)
+    return Line(field, label, dict(options)[now], partial(choose, field=field, label=label, options=options),
+                button=f"{now} ▾", waits=True)
+
+
+def choose(m: Chat, *, field: str, label: str, options: tuple[tuple[str, str], ...]):
+    rows = [(name, name, about) for name, about in options]
+    return m, fx.find(rows, title=label, on_pick=partial(chosen, field=field))
+
+
+def chosen(m: Chat, value: str, *, field: str) -> Chat:
+    return m.set(**{field: value})
+
+
+# ---------------------------------------------------------------- model
+
+
+def change_model(m: Chat):
+    rows = usable(m)
+    return (m, pick_model(rows)) if rows else open_settings(m, section=PROVIDERS)
+
+
+def model(m: Chat) -> Iterator[Group]:
+    yield Group("This conversation", (
+        Line("model", "Model", m.model_name, change_model, button=f"{short_model(m.model_name)} ▾", waits=True),
+        choice(m, "effort", "Thinking", EFFORTS),
+    ))
+
+
+def providers(m: Chat) -> Iterator[Group]:
+    mine = {p.id for p in m.providers}
+    known = {**PRESETS, **{p.id: p for p in m.providers}}
+    lines = [Line(key, p.name, note(m, p) or p.url, partial(pick_provider, key=key),
+                  button="Edit" if key in mine else "Connect") for key, p in known.items()]
+    lines.append(Line(OTHER, "Another provider", "any service compatible with OpenAI or Anthropic",
+                      partial(pick_provider, key=OTHER), button="Connect"))
+    yield Group("Who answers", tuple(lines))
+
+
+# ---------------------------------------------------------------- agents, skills and rules
+
+
+def shelf_line(m: Chat, kind: str, name: str, about: str, switch: Switch) -> Line:
+    """On or off for this project, with a button for the rest."""
+    this = {"kind": kind, "name": name, "switch": switch}
+    return Line(f"{kind} {name}", name, about, partial(switch_one, **this), on=switch.on(m.root),
+                more=partial(manage_one, **this))
+
+
+def main_line(name: str, label: str, about: str) -> Line:
+    changed = " · with your text" if path_of(AGENTS, name).exists() else ""
+    return Line(f"{AGENTS} {name}", label, about + changed,
+                partial(manage_one, kind=AGENTS, name=name, switch=Switch()), button="Edit")
+
+
+def agents(m: Chat) -> Iterator[Group]:
+    known = m.config.agents
+    yield Group("Sub-agents of the assistant, on or off for this project", (
+        Line("new agent", "New agent", "with its own instructions, for a kind of work", partial(new_one, kind=AGENTS),
+             button="Add"),
+        *(shelf_line(m, AGENTS, a.name, agent_about(m, a), a.switch) for a in known)))
+    yield Group("The ones you talk with", (
+        main_line(ASSISTANT, "Assistant", "the instructions it starts from, in every project"),
+        main_line(HOME_CHAT, "Home", "the same, of the chat that is always there")))
+
+
+def agent_about(m: Chat, agent: Any) -> str:
+    if agent.member is None:
+        return f"does not load: {agent.error}"
+    model = short_model(model_of(m, agent.name) or agent.member.model)
+    return " · ".join(part for part in (agent.member.about, model, "with your text" if agent.yours else "") if part)
+
+
+def skills(m: Chat) -> Iterator[Group]:
+    yield Group("Skills: how to do something, with the files it needs", (
+        Line("new skill", "New skill", "the assistant reads it when the task fits; you call it with /name",
+             partial(new_one, kind=SKILLS), button="Add"),
+        Line("skill repository", "From a repository", "you read each one before it is kept", ask_address,
+             button="Bring")))
+    if m.config.skills:
+        yield Group("On or off for this project", tuple(
+            shelf_line(m, SKILLS, s.name, s.skill.about if s.skill else f"does not load: {s.error}", s.switch)
+            for s in m.config.skills))
+
+
+# ---------------------------------------------------------------- tools and variables
+
+
+def switch_server(m: Chat, *, server: Server):
+    new = switched(server, m.root, on=str(m.root) not in server.projects)
+    known = tuple(new if s == server else s for s in m.config.servers)  # at once: the disk answers later
+    return m.set(config=m.config.set(servers=known)), save_server(new, server)
+
+
+def server_line(m: Chat, server: Server) -> Line:
+    return Line(f"server {server.name}", server.name, server.target, partial(switch_server, server=server),
+                on=str(m.root) in server.projects, more=partial(manage_server, old=server, known=m.config.servers))
+
+
+def tools(m: Chat) -> Iterator[Group]:
+    known = m.config.servers
+    yield Group("This conversation", (
+        Line("web", "Web search", "DuckDuckGo; it asks before each search", partial(switch_tool, name=WEB),
+             on=WEB not in m.off, waits=True),
+        Line("terminal", "Read the terminal", "what is in the pane of f3; it never types there",
+             partial(switch_tool, name=TERMINAL), on=TERMINAL not in m.off, waits=True)))
+    yield Group("MCP servers, on or off for this project", (
+        *(server_line(m, s) for s in known),
+        Line("new server", "New server", "more tools, from a program or an address", partial(new_server, known=known),
+             button="Add")))
+    taken = {s.name for s in known}
+    ready = tuple(Line(f"suggested {s.name}", s.name, about, partial(new_server, known=known, like=s), button="Add")
+                  for s, about in SUGGESTED if s.name not in taken)
+    if ready:
+        yield Group("Ready to add", ready)
+
+
+def env(m: Chat) -> Iterator[Group]:
+    known = m.config.variables
+    lines = [Line("new variable", "New variable", "a token or a setting for the commands of the agent",
+                  partial(new_variable, known=known), button="Add")]
+    lines += [Line(f"variable {v.project}:{v.name}", v.name,
+                   f"{v.about} · {(THIS if v.project else EVERY).lower()}{'' if v.hidden else ' · not secret'}",
+                   partial(manage_variable, old=v, known=known), button="Edit") for v in known]
+    yield Group("For the commands of the agent", tuple(lines))
+
+
+# ---------------------------------------------------------------- what the agent reads
+
+
+def own(name: str, *, about: tuple[str, str]) -> tuple[Line, ...]:
+    kind = "hooks" if name == HOOKS_FILE else "instructions"
+    return tuple(Line(f"{kind} {place.split()[0].lower()}", place, text, partial(open_own, where=place, name=name),
+                      button="Open") for place, text in zip((THIS, EVERY), about, strict=True))
+
+
+def rules(m: Chat) -> Iterator[Group]:
+    yield Group("Yours, from your next message on", own(OWN_INSTRUCTIONS, about=(
+        "what the assistant and its sub-agents follow here", "the same, wherever you open the chat")))
+    yield Group("Rules: one subject each, on or off for this project", (
+        Line("new rule", "New rule", "what every agent follows, such as how to write a commit",
+             partial(new_one, kind=RULES), button="Add"),
+        *(shelf_line(m, RULES, r.name, r.about, r.switch) for r in m.config.rules)))
+    if m.instructions:
+        yield Group("In the repository", (
+            Line("project instructions", m.instructions, "of the project, for every agent that works in it",
+                 partial(cmd_edit, name=m.instructions), button="Open"),))
+    yield Group("Hooks: Python that runs around each tool and turn, as your user", own(HOOKS_FILE, about=(
+        "only when the agent works here", "wherever you open the chat")))
+
+
+def note_line(n: Note) -> Line:
+    return Line(f"note {where(n)} {n.name}", n.name, where(n), partial(open_note, note=n), button="Open")
+
+
+def memory(m: Chat) -> Iterator[Group]:
+    yield Group("Notes the agent reads in later conversations", (
+        Line("new note", "New note", "what the assistant should remember", new_note, button="Add"),
+        *map(note_line, m.notes)))
+    if m.config.archived:
+        yield Group("Archived", tuple(map(note_line, m.config.archived)))
+    yield Group("Upkeep", (pref(m, "upkeep"),))
+
+
+# ---------------------------------------------------------------- all of them
+
+BUILD: dict[str, Callable[[Chat], Iterator[Group]]] = dict(zip(SECTIONS, (
+    general, model, providers, agents, skills, rules, tools, env, memory), strict=True))
+
+
+def shown(m: Chat) -> tuple[Group, ...]:
+    """The rows on the screen: those of the open section or, with something in the search, the ones of any section
+    that have it."""
+    words = m.config.query.value.lower().split()
+    if not words:
+        return tuple(BUILD[m.config.section](m))
+    found = []
+    for section, build in BUILD.items():
+        lines = tuple(line for group in build(m) for line in group.lines
+                      if all(w in f"{section} {group.title} {line.label} {line.help}".lower() for w in words))
+        if lines:
+            found.append(Group(section, lines))
+    return tuple(found)

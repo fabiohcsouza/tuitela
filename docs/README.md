@@ -179,6 +179,7 @@ Where each name of the public API is shown:
 | `Markdown` | [Markdown](data.md#markdown) |
 | `markup` | [Text](basics.md#text) |
 | `Menu` | [Panes](basics.md#panes) · [Data extras](data.md#data-extras) · [Shell](app.md#shell) |
+| `MenuItem` | [Panes](basics.md#panes) |
 | `MenuState` | [Panes](basics.md#panes) |
 | `Modal` | [Screens](app.md#screens) · [Layers](app.md#layers) |
 | `ModalEditor` | [Modal editor](input.md#modal-editor) · [Input extras](input.md#input-extras) |

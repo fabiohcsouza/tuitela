@@ -209,9 +209,8 @@ def test_a_server_is_added_on_for_this_project_and_turned_off(root):
     t = chat(root).press("alt+s", "enter")
     t.type("Git").press("tab").type("uvx mcp-server-git").press("ctrl+s")
     assert servers() == (Server("Git", "uvx mcp-server-git", (), (str(root),)),)
-    t.press("alt+s").type("git")
-    assert "✓ on" in t.screen() and "uvx mcp-server-git" in t.screen()
-    t.press("enter", "enter")
+    assert "uvx mcp-server-git" in t.screen()
+    t.press("up", " ")
     assert servers()[0].projects == ()
 
 

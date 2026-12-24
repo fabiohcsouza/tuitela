@@ -3,8 +3,70 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-24
+
+- Did: the output of the terminal can be selected, a ▶ runs the commands of an answer in it (`ui/terminal.py`), and the
+  assistant reads it (`agent/terminal.py`). Why a click and not a tool that types: your shell is outside the permission
+  dialog and the sandbox. A long line of a block was cut on the screen, and the cut part would have run → a block with
+  the button wraps → `test_a_command_with_the_button_is_never_cut`.
+- Did: agents, skills and rules are files on shelves in `tuitela-own` (`agent/library.py`), so the person changes any
+  prompt and adds agents. Skills also come from a repository (`agent/fetched.py`): a shallow clone with hooks off, read
+  into memory, shown whole, written only when accepted and turned off. Why: a skill is instructions for an agent that
+  has your permissions, so its text is read before it can do anything.
+- Did: artifacts and the whiteboard. The assistant describes a tree of allowed components (`agent/board.py`), and the
+  screen draws it (`ui/board/`). Why data and not Python: code would run outside the permission dialog. A button only
+  writes in the field. A dense diagram of 4,000 characters took 2.5 s to draw, so the limit is 2,500.
+- Did: chats and projects can be archived (`ui/archive.py`). A chat moves to `sessions/archive`; of a project only the
+  path is kept, in `archived.json`. A save asked for before the move does not bring the chat back.
+- Did: a security review of the ▶ and of the terminal. Now ▶ types only at a prompt of the shell, once, with nothing that
+  does not show, and asks for a block over 20 lines; a block still being written has no ▶; every hidden variable and
+  provider key is masked, also when the terminal broke it in lines (`TerminalScreen` remembers which rows wrap;
+  it is now in `tuitela/core/screen.py`).
+- Did: the end of a command started with ▶ starts a turn (`command_over` in `ui/terminal.py`). The shell says it is back
+  at its prompt with bracketed paste; one that does not say it is read by its prompt sign, once the output is quiet.
+- Did: Home archives the chats it opened (`archive_chat`). The gallery's look dialog is `fx.pick_look`, used by the chat
+  too (`alt+l`). The shares of the context are one per line.
+- Checked: lint, types, security, the docs build and the whole suite on Python 3.15; the library on 3.10 and the
+  examples on 3.12. The ▶ with real `sh`, `bash` and `zsh`. A page change of the gallery takes 4.1 ms before and after.
+
 ## 2026-12-23
 
+- Did: a sub-agent is a chat in a window (`ui/side/`), with a field to write to it: `steer` of the harness while it
+  works, a turn of its own with its history after that. Why: it was only a line and a report. A boolean the chat adds to
+  `delegate_task` gives it a copy of the conversation (`agent/copied.py`), without the thinking and the call that has no
+  answer yet. It is the assistant that asks for the copy, since each one costs its tokens again.
+- Did: `/loop` (`agent/loop.py`, `ui/loop.py`), with the money limit of `/goals`. A turn you start between two of the
+  loop does not count for its limits, and stopping yours does not end it.
+- Did: `Align(backdrop=True)` and `Modal` take the widgets under them out of the focus and the mouse, so a modal can be
+  part of a view and the page under it goes on drawing.
+- Did: what a security review of the two found. A key in a file mentioned to a sub-agent was not masked → the text is
+  masked with the files. A message of another chat entered the history between two turns of a loop, which go on with
+  your permissions → it waits for the loop to end. A loop turn that began behind the question of `/clear` brought the
+  history back → its answer is dropped. `/loop stop` left the turn going → it stops too. A model without a price ended
+  the count of the money → the loop ends. Bug: `Tester.tick()` fired only the timers of the screen on top, so no test
+  could see the third one → it follows the App → `test_tick_also_fires_the_timers_of_the_screen_under_a_dialog`.
+  Checked: a test for each in `test_chat_agent.py` and `test_chat_loop.py`.
+- Did: the chat has its controls around the field. Model, thinking and tools are of each conversation, and each
+  sub-agent has a model; tabs, a status row, the plan with times, voice (`agent/voice.py`), the settings page
+  (`ui/settings/`) and a fuller side panel (`agent/machine.py`). Why: the model was one for every chat, and what is in
+  effect was spread over the header, the commands and `ctrl+p`. The library got what this needed: `fx.menu(by=,
+  current=)`, `MenuItem(checked=)`, `fx.focus_next()`, `update.mount(takes_keys=True)`. The servers of the panel are
+  the programs that listen and run in the folder of the project, read from `/proc`; stopping one asks, since it can be
+  yours, and checks that the number is still of the same program.
+  Bug: `[f"{a / b}"] * bool(b)` divides before it looks at `b` → use an `if` →
+  `test_an_answer_reaches_the_chat_that_asked_for_it`.
+- Did: the list on the left has the sub-agents under their chat, and a section with how many chats are in each state. A
+  question of the assistant also takes an answer you write. A chat with a command running in the background is Working
+  once you read its answer; before that it is Ready for review, or a server left running would hide that it ended.
+- Did: what goes to stderr while an app runs waits for the screen to be given back (`held_stderr` in
+  `core/terminal.py`). Bug: on Python 3.15 the chat read a saved conversation before the modules that define its parts
+  were imported, so the memory and the messages of other chats came back as unknown, and the warning broke the screen →
+  what reads classes by name imports them first → `test_a_saved_part_of_the_harness_comes_back_as_itself`.
+- Did: what a security review of this work found. A key written as an answer reached the model → it is masked, as in a
+  message. A sub-agent on a model with no known price did not count for the dollar limit of `/goals` → it counts at the
+  price of the assistant's model. The recording was in `/tmp`, where a command of the agent could read it → the state
+  folder. Closing the chat right after `alt+r` left the recorder running → `voice.drop_all()`. Checked: a test for each
+  in `test_chat.py`, `test_chat_crew.py` and `test_chat_bar.py`.
 - Did: the chat opens in about 0.4 s on Python 3.15, from about 6 s. Its own modules import lazily (PEP 810,
   `examples/chat/__main__.py`), and a cmd loads the libraries after the first screen (`agent/warm.py`). What the screen
   needs left the modules whose classes need a library: `sandbox`, `request`, `notebook`, `tasks`, `mailbox` and `mcp` in

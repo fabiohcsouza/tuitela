@@ -38,9 +38,10 @@ def mailed(m: Chat, msg: Mailed):
 
 
 def mail_waiting(m: Chat, msg: MailWaiting):
-    """An idle agent wakes to read its messages; one that is working does it when its answer ends."""
+    """An idle agent wakes to read its messages; one that is working does it when its answer ends. Between
+    two turns of a loop they wait: what another agent wrote must not be in what goes on alone with your permissions."""
     there = switch(m, msg.number)
-    if there.number != msg.number or not there.idle or not there.ready:
+    if there.number != msg.number or not there.idle or not there.ready or there.loop:
         return m
     if there.woken >= WAKE_LIMIT:
         said = bool(there.entries) and there.entries[-1].text == WAITING

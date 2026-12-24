@@ -1,4 +1,4 @@
-"""alt+s: your MCP servers. Each one is on or off for the project of the conversation."""
+"""Your MCP servers, which the settings list (alt+s). Each one is on or off for the project of the conversation."""
 
 from __future__ import annotations
 
@@ -9,15 +9,17 @@ from tuitela import Form, FormItem, FormState, Modal, Model, Viewport, fx
 
 from ..agent.env import NAME
 from ..agent.providers import provider_id
-from ..agent.servers import PROJECT, Server, forget_server, save_server, servers, switched, target_error
-from .state import Chat, Entry
+from ..agent.servers import PROJECT, Server, forget_server, save_server, switched, target_error
+from .state import Chat
 
 FORM_WIDTH = 70
 MAX_NAME = 30
-NEW = "new"
-TURN_ON, TURN_OFF = "Turn on for this project", "Turn off for this project"
 CHANGE, REMOVE, LEAVE = "Change", "Remove", "Close"
 KEYS = "tab next field · ctrl+s save · esc cancel"
+SUGGESTED = (  # ready to fill the form: nothing is added, downloaded or run before you save it
+    (Server("Browser", "npx -y @playwright/mcp@latest"), "opens pages, clicks and fills them, with Playwright"),
+    (Server("Fetch", "uvx mcp-server-fetch"), "reads a page of the web as text"),
+)
 
 
 class ServerForm(Model):
@@ -44,8 +46,8 @@ def uses_error(text: str) -> str | None:
     return None if all(NAME.fullmatch(n) for n in names(text)) else "names of variables, with a comma between them"
 
 
-def items(old: Server | None, root: Path) -> tuple[FormItem, ...]:
-    s = old or Server("", "")
+def items(old: Server | None, root: Path, like: Server | None = None) -> tuple[FormItem, ...]:
+    s = old or like or Server("", "")
     return (
         FormItem("name", "Name", required=True, value=s.name, max_length=MAX_NAME, validate=name_error,
                  placeholder="GitHub"),
@@ -69,8 +71,8 @@ def submitted(c: ServerForm, values: dict):
     return c, fx.pop(switched(new, c.root, on=values["on"]))
 
 
-def open_form(m: Chat, known: tuple[Server, ...], old: Server | None = None):
-    form = ServerForm(FormState(items(old, m.root), submit="Save"), m.root, known, old)
+def open_form(m: Chat, known: tuple[Server, ...], old: Server | None = None, like: Server | None = None):
+    form = ServerForm(FormState(items(old, m.root, like), submit="Save"), m.root, known, old)
     return m, [fx.push(form, form_view, on_close=partial(closed, old=old), modal=True), fx.focus("form")]
 
 
@@ -78,39 +80,22 @@ def closed(m: Chat, new: Server | None = None, *, old: Server | None):
     return (m, save_server(new, old)) if new else m
 
 
-def cmd_mcp(m: Chat):
-    """alt+s: pick a server to turn on or off, change or remove, or add one."""
-    try:
-        known = servers()
-    except (OSError, ValueError) as e:
-        return m.add(Entry("error", f"could not read the servers: {type(e).__name__}: {e}"))
-    rows = [("New server…", NEW, "more tools for the assistant, from a program or an address")]
-    rows += [(s.name, f"server:{s.name}", f"{'✓ on' if str(m.root) in s.projects else 'off'} · {s.target}")
-             for s in known]
-    return m, fx.find(rows, title="MCP servers", on_pick=partial(picked, known=known))
+def new_server(m: Chat, *, known: tuple[Server, ...], like: Server | None = None):
+    return open_form(m, known, like=like)
 
 
-def picked(m: Chat, key: str, *, known: tuple[Server, ...]):
-    old = next((s for s in known if f"server:{s.name}" == key), None)
-    if old is None:
-        return open_form(m, known)
-    switch = TURN_OFF if str(m.root) in old.projects else TURN_ON
-    return m, fx.choose(old.target, (switch, CHANGE, REMOVE, LEAVE), title=old.name,
+def manage_server(m: Chat, *, old: Server, known: tuple[Server, ...]):
+    return m, fx.choose(old.target, (CHANGE, REMOVE, LEAVE), title=old.name,
                         on_pick=partial(manage, old=old, known=known))
 
 
 def manage(m: Chat, option: str, *, old: Server, known: tuple[Server, ...]):
-    match option:
-        case _ if option == CHANGE:
-            return open_form(m, known, old)
-        case _ if option == REMOVE:
-            return m, fx.confirm(f"Remove {old.name} from every project?", title="Remove the server", yes="Remove",
-                                 danger=True, on_yes=partial(removed, old=old))
-        case _ if option == LEAVE:
-            return m
-    on = option == TURN_ON
-    return m, [save_server(switched(old, m.root, on=on), old),
-               fx.toast(f"{old.name} is {'on' if on else 'off'} for this project", "success")]
+    if option == CHANGE:
+        return open_form(m, known, old)
+    if option == REMOVE:
+        return m, fx.confirm(f"Remove {old.name} from every project?", title="Remove the server", yes="Remove",
+                             danger=True, on_yes=partial(removed, old=old))
+    return m
 
 
 def removed(m: Chat, *, old: Server):

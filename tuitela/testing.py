@@ -16,7 +16,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from .core.app import App, Resize, _Tick
+from .core.app import App, Resize, _Tick, _timers
 from .core.keys import Click, Key, MouseMove, Paste, Release, Scroll
 from .core.pilot import find_target
 from .core.terminal import HeadlessTerminal
@@ -91,10 +91,11 @@ class Tester:
         return self.app._focus
 
     def tick(self) -> Tester:
-        """Fire each `@update.every` timer active now, once (timers do not run on their own in the Tester)."""
-        timers = getattr(self.app.update, "timers", None)
-        for timer in (timers(self.app.model) if callable(timers) else ()):
-            self.send(_Tick(timer, self.app._token))
+        """Fire each `@update.every` timer active now, once, also those of the screens under a dialog (timers do
+        not run on their own in the Tester)."""
+        for tick in [_Tick(timer, screen) for screen, update, model in self.app._stack()
+                     for timer in _timers(update, model)]:
+            self.send(tick)
         return self
 
     def _queued(self) -> list[Any]:

@@ -14,11 +14,13 @@ from typing import Any
 
 from pydantic_ai import DeferredToolRequests, DeferredToolResults, RunContext
 from pydantic_ai_harness.ask_user import AskUserAnswer, AskUserRequest, AskUserResponse
+from pydantic_ai_harness.ask_user import Question as AskUserQuestion
 from pydantic_ai_harness.permissions import PermissionDecision, PermissionRequest
 from pydantic_ai_harness.planning import InMemoryPlanStore
 
-from .guardrails import is_final, needless
+from .guardrails import is_final, masked, needless
 from .notes import GENERAL_WRITES
+from .prices import Apart
 
 FOR_EVERY_PROJECT = "Every conversation of every project will read it."
 YES, ALWAYS, NO = "Yes", "Yes, and don't ask again", "No"
@@ -28,7 +30,7 @@ TITLES = {"command": "Run command?", "write": "Change file?"}
 @dataclass(frozen=True)
 class Ask:
     """A request from the agent to the person. `future` receives the chosen option (a tuple of them
-    with `many`), or None if cancelled."""
+    with `many`), the text the person wrote instead, or None if cancelled."""
 
     run: int
     kind: str  # "permission" or "question"
@@ -42,6 +44,14 @@ class Ask:
     future: asyncio.Future = field(default=None, compare=False)  # type: ignore[assignment]
 
 
+def answered(q: AskUserQuestion, pick: str | tuple[str, ...]) -> AskUserAnswer:
+    if isinstance(pick, tuple):
+        return AskUserAnswer(header=q.header, selected=pick)
+    if any(pick == o.label for o in q.options):
+        return AskUserAnswer(header=q.header, selected=(pick,))
+    return AskUserAnswer(header=q.header, custom_answer=pick)
+
+
 @dataclass(frozen=True)
 class Changed:
     """A file an agent wrote: what one call changed in it."""
@@ -49,6 +59,16 @@ class Changed:
     run: int
     path: str
     diff: str  # hunks, without the lines that name the file; a note in words when it cannot be shown
+    made: bool = False  # there was no such file before
+
+
+@dataclass(frozen=True)
+class ServerSeen:
+    """An MCP server started for this answer, or why it did not."""
+
+    run: int
+    name: str
+    error: str = ""
 
 
 @dataclass(frozen=True)
@@ -62,6 +82,8 @@ class Traced:
     seconds: float = 0.0
     who: str = ""  # the sub-agent; empty for the assistant
     context: int = 0  # tokens the conversation takes, in an answer
+    wrote: int = 0  # tokens of an answer
+    shares: tuple[tuple[str, int], ...] = ()  # what filled the context: (kind, characters)
 
 
 @dataclass(frozen=True)
@@ -79,7 +101,27 @@ class GoalMet:
     report: str
 
 
-Step = Traced | Changed | Shortened | GoalMet  # what an agent tells the screen without waiting for an answer
+@dataclass(frozen=True)
+class LoopSaid:
+    """When the prompt of /loop runs again, as the agent wants it."""
+
+    run: int
+    wait: float | None  # seconds; None: never
+    reason: str
+
+
+@dataclass(frozen=True)
+class Drawn:
+    """An artifact to show (board.py)."""
+
+    run: int
+    name: str
+    title: str
+    text: str  # all of it, as JSON
+
+
+# told to the screen without waiting for an answer
+Step = Traced | Changed | Drawn | Shortened | GoalMet | LoopSaid | ServerSeen
 
 
 class Bridge:
@@ -87,12 +129,26 @@ class Bridge:
         self.run = run
         self.plan = InMemoryPlanStore()  # the harness Planning writes it, the stream reads it
         self.queue: asyncio.Queue[Any] = asyncio.Queue()  # `Ask`, `Step`, and what the mail needs
+        self.models: dict[str, Any] = {}  # name -> model, of those a sub-agent can run on
+        self.used: dict[str, tuple[int, ...]] = {}  # name -> tokens
+
+    def count(self, model: Any, tokens: tuple[int, ...]) -> None:
+        """What a request used, when the model is not the one of the assistant."""
+        name = next((name for name, known in self.models.items() if known is model), None)
+        if name is not None:
+            self.used[name] = tuple(map(sum, zip(self.used.get(name, (0, 0, 0, 0)), tokens, strict=True)))
+
+    @property
+    def apart(self) -> Apart:
+        return tuple(self.used.items())
 
     async def _ask(self, **fields) -> Any:
         future = asyncio.get_running_loop().create_future()
         await self.queue.put(Ask(self.run, future=future, **fields))
         since = time.monotonic()
         answer = await future
+        if isinstance(answer, str):  # it can be what the person wrote, and a key in it stays out of the conversation
+            answer = masked(answer)
         self.note(Traced(self.run, "asked", f"you: {answer if answer is not None else 'no answer'}",
                          f"{fields['title']}\n{fields['subject']}", time.monotonic() - since, fields.get("who", "")))
         return answer
@@ -143,5 +199,5 @@ class Bridge:
                                    about=tuple((o.label, o.description) for o in q.options if o.description))
             if pick is None:
                 return AskUserResponse(cancelled=True)
-            answers.append(AskUserAnswer(header=q.header, selected=pick if q.multi_select else (pick,)))
+            answers.append(answered(q, pick))
         return AskUserResponse(answers=tuple(answers))

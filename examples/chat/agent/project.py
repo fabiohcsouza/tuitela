@@ -1,5 +1,5 @@
 """What the agent knows about a project before you say anything: the instructions its repository keeps for agents, yours
-(in the chat's own folder), and the notes in notes.py."""
+(library.py), and the notes in notes.py."""
 
 from __future__ import annotations
 
@@ -8,29 +8,14 @@ from pathlib import Path
 from typing import Any
 
 from .config import git_branch
+from .library import OWN, own_path, own_text, rules_of
 from .notes import notes_of
-from .store import project_key, state_dir
+from .skills import commands_of
+from .store import state_dir
 
 INSTRUCTION_FILES = ("AGENTS.md", "CLAUDE.md")  # the harness RepoContext loads the first one that exists
-OWN = "tuitela-own"  # the folder of the files you write for the agent; its file tools do not open it
 OWN_INSTRUCTIONS = "instructions.md"
 FOR_ALL, FOR_THIS = "Instructions of the user, for every project:", "Instructions of the user, for this project:"
-
-
-def own_path(root: Path | None, name: str) -> Path:
-    """A file you write for one project, or for every one (`root` None)."""
-    folder = state_dir() / OWN
-    return folder / f"general-{name}" if root is None else folder / project_key(root) / name
-
-
-def own_text(path: Path) -> str | None:
-    """What one of your files says; None when you never made it. A link is an error: a command of the agent could write
-    where it leads."""
-    top = state_dir() / OWN
-    link = next((p for p in (path, *path.parents) if p.is_relative_to(top) and p.is_symlink()), None)
-    if link is not None:
-        raise OSError(f"{link} is a link: put the real one there")
-    return path.read_text(encoding="utf-8") if path.exists() else None
 
 
 def own_inside(root: Path) -> tuple[str, ...]:
@@ -43,10 +28,11 @@ def own_inside(root: Path) -> tuple[str, ...]:
 
 
 def own_instructions(root: Path) -> list[str]:
-    """Your instructions for the agent, those for every project first. Raises OSError when they cannot be read."""
+    """Your instructions for the agents, those for every project first, and your rules. Raises OSError or ValueError
+    when they cannot be read."""
     found = [(title, own_path(at, OWN_INSTRUCTIONS)) for title, at in ((FOR_ALL, None), (FOR_THIS, root))]
     texts = [(title, (own_text(path) or "").strip()) for title, path in found]
-    return [f"{title}\n\n{text}" for title, text in texts if text]
+    return [*(f"{title}\n\n{text}" for title, text in texts if text), *rules_of(root)]
 
 
 def instructions_of(root: Path) -> str:
@@ -61,4 +47,5 @@ def instructions_of(root: Path) -> str:
 
 def look(root: Path) -> dict[str, Any]:
     """The fields of a conversation that come from its folder. Reads a few names: fast enough for the update."""
-    return {"branch": git_branch(root), "instructions": instructions_of(root), "notes": notes_of(root)}
+    return {"branch": git_branch(root), "instructions": instructions_of(root), "notes": notes_of(root),
+            "skills": commands_of(root)}

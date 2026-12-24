@@ -6,6 +6,7 @@ import pytest
 
 from tuitela import App, AppKeys, Click, Key, MouseMove, Release, demo, look
 from tuitela.testing import Tester
+from tuitela.widgets.dialogs.look import LOOK_ROWS
 
 SIZE = (120, 36)
 
@@ -110,7 +111,7 @@ def test_the_look_dialog_changes_every_page_at_once():
     before = t.screen()
     t.press(demo.app.LOOK_KEY)
     assert t.dialog is not None and "Look" in t.screen()
-    t.press(*["down"] * demo.app.LOOK_ROWS.index("grid"), "right")  # the grid row: "header" to the next one
+    t.press(*["down"] * LOOK_ROWS.index("grid"), "right")  # the grid row: "header" to the next one
     assert look.grid != "header"
     t.press("esc")
     assert t.dialog is None and t.screen() != before
@@ -120,7 +121,7 @@ def test_the_look_dialog_is_in_the_palette():
     t = gallery()
     t.press("ctrl+p").type("look").press("enter")
     assert t.dialog is not None and "Look" in t.screen()
-    t.press(*["down"] * demo.app.LOOK_ROWS.index("solid"), "enter")
+    t.press(*["down"] * LOOK_ROWS.index("solid"), "enter")
     assert look.solid
 
 
@@ -244,7 +245,7 @@ def test_the_large_icons_fit_from_the_rows_they_start_at(rows):
 
 def test_the_look_dialog_sets_the_size_of_the_icons():
     t = gallery("Text").press("ctrl+b", demo.app.LOOK_KEY)
-    t.press(*["down"] * len(demo.app.LOOK_ROWS), "right", "esc")
+    t.press(*["down"] * len(LOOK_ROWS), "right", "esc")
     assert t.model.icons == "small"
     screen = t.screen()
     assert all(icon in screen for icon in (*demo.app.GROUP_ICONS.values(), *demo.app.PINNED.values()))

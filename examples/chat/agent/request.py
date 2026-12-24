@@ -13,6 +13,7 @@ from pydantic_ai_harness.planning import PlanItem
 from pydantic_ai_harness.sub_agents import DelegationTasks
 
 from .config import ROOT
+from .crew import Crew
 from .goals import Work
 
 
@@ -36,4 +37,7 @@ class Request:
     window: int = 0  # tokens the model takes, when the provider says
     work: Work | None = None  # the goal, when the agent goes on alone
     projects: tuple[Path, ...] | None = None  # those the chat that is always there can hand a task to
+    crew: Crew = Crew()  # the models of its sub-agents
+    off: tuple[str, ...] = ()  # the tools it goes without: WEB, TERMINAL, or the name of an MCP server
+    member: str = ""  # the sub-agent that answers, by its name, instead of the assistant
     tasks: DelegationTasks = field(default_factory=DelegationTasks)  # its sub-agents: `tasks.cancel(id)` stops one

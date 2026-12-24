@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from pydantic_ai import Agent, AgentRunResultEvent, RunCancelled
@@ -27,13 +27,15 @@ from pydantic_ai.settings import ModelSettings
 from pydantic_ai.usage import RunUsage
 from pydantic_ai_harness.peers import PeerMessage
 from pydantic_ai_harness.planning import PlanItem
+from pydantic_ai_harness.sub_agents import TaskProgressEvent
 
 from .bridge import Bridge, Step
-from .build import build_agent
+from .build import build_agent, build_member
 from .mailbox import Reading, as_read
-from .prices import counted_tokens
+from .prices import Apart, counted_tokens
 from .providers import error_text
 from .request import Request
+from .tasks import TaskSaid
 from .team import Reports, task_news
 
 STOPPED = "stopped"  # the error of a turn the user ended
@@ -81,6 +83,7 @@ class Done:
     history: tuple
     tokens: tuple[int, ...]
     context: int = 0  # tokens the conversation takes now (the last request to the model and its answer)
+    apart: Apart = ()  # the part of `tokens` that other models used
 
 
 @dataclass(frozen=True)
@@ -89,6 +92,10 @@ class Failed:
     error: str
     history: tuple = ()  # the turn that failed (prompt + what went wrong), so the model knows about it next time
     tokens: tuple[int, ...] = (0, 0)
+    apart: Apart = ()
+
+
+SAID = (Delta, Thought, ToolCall, ToolResult)  # what shows in the conversation of whoever sent it
 
 
 def failed_turn(history: tuple, prompt: str, error: str, read: Iterable[PeerMessage] = ()) -> tuple:
@@ -119,6 +126,9 @@ def translate(ev: Any, run: int):
             last = getattr(result.all_messages()[-1], "usage", None)  # usage of the last model response only
             context = (getattr(last, "input_tokens", 0) or 0) + (getattr(last, "output_tokens", 0) or 0)
             return Done(run, tuple(result.all_messages()), counted_tokens(u), context)
+        case TaskProgressEvent(event=inner):
+            said = translate(inner, run)
+            return TaskSaid(run, ev.task_id, said) if isinstance(said, SAID) else None
     return task_news(ev, run)
 
 
@@ -178,6 +188,16 @@ def thinking(model: Any, effort: str) -> ModelSettings | None:
     return ModelSettings(thinking=effort)
 
 
+def agent_of(req: Request, bridge: Bridge, mail: Reading | None) -> Agent:
+    """The assistant, or the sub-agent you went on talking with."""
+    remembered = req.remembered if req.remembered is not None else set()
+    if req.member:
+        return build_member(req.member, bridge, mode=req.mode, remembered=remembered, root=req.root)
+    return build_agent(req.model, bridge, mode=req.mode, root=req.root, session=req.session, inbox=mail,
+                       remembered=remembered, said=req.said, window=req.window, work=req.work,
+                       projects=req.projects, crew=req.crew, off=req.off)
+
+
 def ask(req: Request):
     async def stream():
         bridge = Bridge(req.run)
@@ -190,20 +210,21 @@ def ask(req: Request):
             if mail:
                 await mail.settle()
             history = failed_turn(req.history, req.prompt, why, mail.read if mail else ())
-            return Failed(req.run, shown, history, counted_tokens(used))
+            return Failed(req.run, shown, history, counted_tokens(used), bridge.apart)
 
         try:
-            agent = build_agent(req.model, bridge, mode=req.mode, root=req.root, session=mine, inbox=mail,
-                                remembered=req.remembered if req.remembered is not None else set(), said=req.said,
-                                window=req.window, work=req.work, projects=req.projects)
+            agent = agent_of(req, bridge, mail)
             async with req.tasks.opened(), agent.run_stream_events(
-                    req.prompt, message_history=list(req.history), model_settings=thinking(req.model, req.effort),
+                    req.prompt, model=req.model, message_history=list(req.history),
+                    model_settings=thinking(req.model, req.effort),
                     cancellation_token=req.token, conversation_id=mine, usage=used,
                     capabilities=[Reports(req.tasks, conversation_id=mine, priority="asap")]) as events:
                 with req.tasks.bind():
                     async for msg in merged(events.__aiter__(), bridge, req.run, pending):
-                        if mail and isinstance(msg, Done):
-                            await mail.settle()
+                        if isinstance(msg, Done):
+                            msg = replace(msg, apart=bridge.apart)
+                            if mail:
+                                await mail.settle()
                         yield msg
         except RunCancelled:
             yield await failed(STOPPED, "the user stopped it")

@@ -228,6 +228,24 @@ def put_spans(buf: Buffer, x: int, y: int, spans, base: Style, skip: int, width:
         used += str_width(text)
 
 
+class CopyCode(Node):
+    """The copy button of a block of code."""
+
+    inert = True
+    __slots__ = ("source",)
+
+    def __init__(self, source: str, style: StyleLike = None) -> None:
+        super().__init__(style)
+        self.source = source
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        return COPY_ROOM, 1
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        buf.put(rect.x, rect.y, COPY_ICON, (self.style | as_style("$muted")).cell, rect)
+        buf.regions.append((Copies(self.source, "code copied"), Rect(rect.x - 1, rect.y, COPY_ROOM + 1, 1)))
+
+
 class Code(Node):
     """Read-only code block, with highlighting, line numbers and marked lines.
     `copy=True` adds a copy button at the top right: a click copies the code (no handler needed).
@@ -284,6 +302,4 @@ class Code(Node):
                 buf.put(rect.x + gutter - 2, y, self.marks[n][0], self.marks[n][1], rect)
             put_spans(buf, rect.x + gutter, y, highlight_line(line, self.language), base, 0, rect.w - gutter, rect)
         if self.copy and rect.w >= COPY_ROOM * 2 and rect.h > 0:
-            x = rect.x + rect.w - COPY_ROOM
-            buf.put(x, rect.y, COPY_ICON, (self.style | as_style("$muted")).cell, rect)
-            buf.regions.append((Copies(self.source, "code copied"), Rect(x - 1, rect.y, COPY_ROOM + 1, 1)))
+            CopyCode(self.source, self.style).render(buf, Rect(rect.x + rect.w - COPY_ROOM, rect.y, COPY_ROOM, 1))

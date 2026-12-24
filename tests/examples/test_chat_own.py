@@ -21,7 +21,8 @@ from chat.agent.background import command_tool
 from chat.agent.bridge import NO, YES, Bridge, Traced
 from chat.agent.env import Variable, forget_variable, in_effect, save_variable, variables
 from chat.agent.hooks import HOOKS_FILE, TEMPLATE, HookError
-from chat.agent.project import OWN_INSTRUCTIONS, own_path
+from chat.agent.library import own_path
+from chat.agent.project import OWN_INSTRUCTIONS
 from chat.agent.providers import PRESETS, load_providers, save_provider
 from chat.agent.sandbox import state_problem, without_state
 from chat.agent.shell import CHECK, DENIED, STOP, started_id
@@ -136,7 +137,6 @@ def fill(t: Tester, name: str, about: str, value: str) -> Tester:
 def test_a_variable_is_added_and_its_value_never_shows(root):
     t = fill(chat(root).press("alt+v", "enter"), TOKEN.name, TOKEN.about, SECRET)
     assert variables(root) == (Variable(TOKEN.name, TOKEN.about, SECRET, True, str(root)),)
-    t.press("alt+v")
     assert TOKEN.name in t.screen() and TOKEN.about in t.screen()
     assert SECRET not in t.screen() and SECRET not in repr(t.model)
 
@@ -148,7 +148,7 @@ def test_a_short_hidden_value_is_refused_and_the_form_stays(root):
 
 def test_a_change_with_the_value_left_empty_keeps_it(root):
     save_variable(TOKEN)()
-    t = command(chat(root).press("alt+v").type("github"), "").press("enter")
+    t = chat(root).press("alt+v", "down", "enter", "enter")
     assert "Change GITHUB_TOKEN" in t.screen() and SECRET not in t.screen()
     t.press("tab").type(" and write them").press("ctrl+s")
     assert variables(root) == (Variable(TOKEN.name, TOKEN.about + " and write them", SECRET),)
@@ -163,7 +163,7 @@ def test_a_second_one_with_the_same_name_and_place_is_refused(root):
 
 def test_a_variable_is_removed_from_the_disk(root):
     save_variable(TOKEN)()
-    command(chat(root).press("alt+v").type("github"), "").press("right", "enter").press("y")
+    chat(root).press("alt+v", "down", "enter", "right", "enter", "y")
     assert variables(root) == () and SECRET not in (state_dir() / vault.AUTH_FILE).read_text()
 
 
@@ -438,7 +438,7 @@ def test_your_files_open_and_save_in_the_editor(root, key, name):
     t.press("i").type("# mine ").press("esc")
     command(t, ":w")
     assert own_path(root, name).read_text().startswith("# mine ") and not list(root.iterdir())
-    command(t, ":q").press("f6", key, "right", "enter")
+    command(t, ":q").press("down", "enter")  # the settings are back, on the row that opened it
     assert own_path(None, name).exists() and own_path(None, name).name in t.screen()
 
 

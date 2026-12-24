@@ -6,6 +6,41 @@ change in any minor version.
 ## [Unreleased]
 
 ### Added
+- `fx.menu(by=)` opens a menu next to a widget, `current=` marks an item, and `MenuItem(label, checked=)` is a switch
+  that leaves the menu open, for picking several.
+- `fx.pick_look()` is the look dialog of the gallery, for any app: the theme, the borders and the look of each widget,
+  applied at once. `more=` adds settings of your own.
+- `fx.focus_next()` and `fx.focus_previous()` move the focus as tab and shift+tab do.
+- With `App(select=True)` a drag selects and copies the output of a `Terminal`, unless its program asked for the mouse.
+  `TerminalState.busy` says that a program runs in the shell, and `screen.text()` gives all the output that is kept.
+- `Markdown(on_run=)` puts a ▶ on the blocks of shell commands, which gives the command to your function. Their long
+  lines wrap, so all that would run is in sight.
+- A warning, a log or the error of a thread no longer lands over the screen: what Python writes to stderr while an app
+  runs is shown when it closes.
+- `update.mount(sub, when=, takes_keys=True)`: a page that covers the others takes every key while it applies.
+- Chat: each conversation has its own model, thinking and tools, picked in a row under the field, and each sub-agent its
+  own model, picked by you (`/agents`) or by the assistant when you ask.
+- Chat: a tab for each conversation, with `×` and `+`. The list on the left has the sub-agents under their conversation
+  and how many conversations are in each state.
+- Chat: a row over the field with the permission mode, the cost, the time and buttons for the changes, the plan, the
+  tasks and the panels; the plan as a list with the time of the current step; and under each answer its model, its time
+  and its speed.
+- Chat: every question of the assistant also takes an answer you write, besides its options.
+- Chat: `alt+r` writes down what you say, with OpenAI or Groq.
+- Chat: the side panel has what fills the context, the MCP servers that connected, the files the assistant made, the
+  servers running in the project with a button to stop them, and the CPU, the memory and the disk.
+- Chat: your own agents, skills and rules, on in every project or in some, written in the editor of the chat. The
+  instructions of the assistant and of the sub-agents it starts with can be changed too.
+- Chat: skills from a git repository, read whole before you accept them, and off until you turn them on.
+- Chat: the assistant can answer with artifacts: tables, charts, diagrams, drawings and buttons made of components of
+  tuitela. `f9` opens a whiteboard with the last version of each.
+- Chat: a ▶ on the commands of an answer runs them in your terminal (`f3`), and the assistant can read that terminal and
+  wait for the command to end. It cannot type there, and the tools under the field turn the reading off. When a command
+  started with ▶ ends, the assistant goes on from its output.
+- Chat: `alt+l` changes the look (theme, borders, tabs, fields, spinner), which is kept between runs.
+- Chat: Home archives the chats it opened, when you ask.
+- Chat: "archive" in `ctrl+p` takes chats and projects off the lists, and "bring back" returns them.
+- Chat: the settings (`f2`) are a window with sections and a search, and come back where they were after a file they opened.
 - Chat: `ctrl+p` lists every option by subject, each with its key. It had only the help, the theme and quit. The `/`
   menu keeps what acts on the conversation and the agent; the configuration, the projects, the files, the panes and the
   theme are in `ctrl+p`, with keys such as `alt+p` (project), `alt+c` (providers) and `alt+m` (model).
@@ -29,6 +64,10 @@ change in any minor version.
   assistant can search all that was said.
 - Chat: `/goals` lets the assistant go on by itself through a list of goals, up to a number of turns and of dollars, in
   the permission mode you choose for it.
+- Chat: a sub-agent is a chat, in a window over the conversation: what it was asked, thought, ran and answered, and a
+  field to write to it, while it works or after. The assistant can start one with a copy of the conversation.
+- Chat: `/loop 5m prompt` runs a prompt now and again every so often. Without an interval the assistant chooses when,
+  and it ends by itself, at a limit or with `/loop stop`.
 - Chat: `alt+a` goes to Home, a chat that is always there, apart from the projects. It keeps what was said between uses,
   and hands tasks to chats it opens in your projects, or in a general folder (`~/.config/tuitela-chat/general`), whose
   answers come back to it. Its side panel has the state of each task.
@@ -37,13 +76,17 @@ change in any minor version.
   comes from the cache of a provider counts at its own price.
 
 ### Changed
+- The widgets under a `Modal`, or an `Align(backdrop=True)`, take no focus, keys or clicks while it is there, without
+  `fx.push`.
+- A `Switch` or `Checkbox` without a label shows the focus on its mark.
 - Chat: the terminal (`f3`) and the debug pane (`f8`) open under the field, also in focus mode, where they were out of
   place.
 - Chat: on Python 3.15 it opens in under a second, and loads the libraries of the agent after the first screen.
 - Chat: the panels, the messages and the field line up, the side panel leaves out the sections with nothing to show,
-  and the welcome card goes away with the first message. Without the header, the permission mode shows on the field.
+  and the welcome card goes away with the first message.
 
 ### Fixed
+- `Tester.tick()` also fires the timers of the screens under a dialog, as the App does.
 - Chat: the permission dialog shows the whole command: a long line was cut without a sign.
 - A child with `grow` keeps its `min_height` (`min_width` in a row) when there is little room.
 - The buttons of `fx.choose` go to another line when the terminal is too narrow for them.

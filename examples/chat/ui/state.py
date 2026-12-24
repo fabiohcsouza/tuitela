@@ -13,10 +13,13 @@ from tuitela import Field, ListState, Model
 
 from ..agent.config import MODEL, MODELS, ROOT
 from ..agent.home import HOME, general_dir
+from ..agent.machine import Machine
 from ..agent.mailbox import Mailbox
 from ..agent.notes import Note
 from ..agent.prices import Limits
 from ..agent.providers import Provider, provider_of
+from ..agent.servers import Server
+from ..agent.skills import Skill
 
 WORKING = "Working"
 IDLE = "Idle"
@@ -25,6 +28,8 @@ REVIEW = "Ready for review"  # it finished while you were elsewhere, or it chang
 FAILED = "Failed"
 
 RUNNING, DONE, BROKEN, STOPPED = "running", "done", "failed", "stopped"  # of a task
+
+ARTIFACT = "artifact"  # role of a message: its name, its title in `detail`, and all of it in `received`
 
 T = TypeVar("T", bound="Talk")
 
@@ -35,13 +40,14 @@ def counted(n: int, noun: str) -> str:
 
 
 class Entry(Model):
-    role: str  # user, assistant, thinking, tool, read, peer (another chat wrote it), info, error
+    role: str  # user, assistant, thinking, tool, read, peer (another chat wrote it), artifact, info, error
     text: str
     detail: str = ""
-    open: bool = False  # thinking open (click the header or ctrl+o)
+    open: bool = False  # thinking or artifact open (click the header; ctrl+o for the latest thinking)
     raw: bool = False  # show the content exactly as received (click the bullet or ctrl+r)
     received: str = ""  # full content received, when the screen shows only a summary (tool results)
     call: str = ""  # id of a tool call, which its result names
+    foot: str = ""  # under an answer: who wrote it, in how long
 
 
 class Edit(Model):
@@ -50,6 +56,7 @@ class Edit(Model):
     path: str
     diff: str = ""
     seen: bool = False
+    made: bool = False  # there was no such file before
 
 
 class Task(Model):
@@ -60,12 +67,25 @@ class Task(Model):
     title: str  # what it was asked to do; the command line
     command: bool = False
     detached: bool = False  # the assistant does not wait for it
+    model: str = ""  # of a sub-agent
     state: str = RUNNING
-    steps: tuple[str, ...] = ()  # the tools a sub-agent called
+    entries: tuple[Entry, ...] = ()  # the chat of a sub-agent, from the work it was given
     output: str = ""  # its report; the end of what a command printed
     root: Path = ROOT
     started: float = 0.0  # time.monotonic()
     ended: float = 0.0
+    team: Any = field(default=None, compare=False, repr=False)  # DelegationTasks of the answer that gave the work
+    history: tuple | None = None  # of the sub-agent, once you went on talking with it
+    run: int = 0  # of the turn you started in its chat
+    token: Any = None  # and what stops it, while it goes
+
+
+class Aside(Model):
+    """The chat of a sub-agent, open over the conversation."""
+
+    id: str  # of its task
+    draft: Field = Field()
+    scroll: int = 0
 
 
 class Quest(Model):
@@ -90,6 +110,23 @@ class Quest(Model):
         return cost - self.cost_before
 
 
+class Loop(Model):
+    """A prompt that runs again and again (/loop)."""
+
+    prompt: str
+    every: int  # seconds; 0: the assistant chooses
+    dollars: float | None  # at most; None: the model has no price here
+    used: int = 0  # turns
+    spent: float = 0.0
+    cost_before: float = 0.0  # of the conversation, when the turn began
+    running: bool = False  # the turn going on is of the loop
+    wait: float | None = None  # seconds, as the assistant said in this turn
+    why: str = ""
+    over: bool = False  # it said there is no more to do
+    due: float = 0.0  # time.monotonic() of the next turn
+    at: str = ""  # the same, on the clock
+
+
 class Prefs(Model):
     """What the screen shows; changed in the settings (f2) and saved between conversations."""
 
@@ -112,8 +149,11 @@ class Talk(Model):
     branch: str = ""
     instructions: str = ""  # the file of the project the agent follows (AGENTS.md or CLAUDE.md)
     notes: tuple[Note, ...] = ()  # what the agent remembers, of the project and in general
+    skills: tuple[Skill, ...] = ()  # those you can call with /name
     model: Any = MODEL  # name (agent/providers.py), or a ready Model (e.g. TestModel in tests)
     effort: str = "low"  # thinking: off, low, medium, high
+    crew: tuple[tuple[str, str], ...] = ()  # (sub-agent, model) you picked; the assistant chooses for the others
+    off: tuple[str, ...] = ()  # tools this conversation goes without: WEB, TERMINAL, or the name of an MCP server
     mode: str = "read-only"  # harness Permissions: read-only, auto or full
     # what was allowed with "don't ask again"; the harness stores and checks this set
     remembered: Any = field(default_factory=set, compare=False, repr=False)
@@ -125,9 +165,16 @@ class Talk(Model):
     tokens: tuple[int, int] = (0, 0)
     context: int = 0  # tokens the conversation takes in the model's window
     cost: float = 0.0  # dollars spent in this conversation
+    last_cost: float = 0.0  # by the last answer
+    worked: float = 0.0  # seconds the agent spent answering
+    wrote: tuple[int, float] = (0, 0.0)  # tokens and seconds of the model in this answer
+    shares: tuple[tuple[str, int], ...] = ()  # what fills the context: (kind, characters)
+    seen: tuple[tuple[str, str], ...] = ()  # (MCP server, why it did not start), as the last answer found them
+    step_at: float = 0.0  # time.monotonic() when the agent went to the current step of its plan
     edits: tuple[Edit, ...] = ()  # files the agent changed
     plan: tuple[PlanItem, ...] = ()  # the steps the agent wrote for itself
     quest: Quest | None = None  # the goals of /goals
+    loop: Loop | None = None  # the prompt of /loop
     trace: ListState = ListState()  # every step of the agents, for the debug pane
     tasks: tuple[Task, ...] = ()  # sub-agents and background commands
     mail: Mailbox = field(default_factory=Mailbox, compare=False, repr=False)  # what other conversations wrote
@@ -140,12 +187,21 @@ class Talk(Model):
     run: int = 0  # no two conversations share a run: it says whose each message of an agent is
     term: Any = None  # TerminalState of the shell pane, in this folder; None until it is first opened
     term_open: bool = False  # the pane is showing
+    played: str = ""  # the command you ran there with ▶, until it ends
+    over: str = ""  # the one that ended while the agent was answering: it reads it next
     token: Any = None
     team: Any = None  # DelegationTasks of the answer being written: it can stop one sub-agent
+    artifact: str = ""  # the one the whiteboard shows; empty: all of them
+    aside: Aside | None = None  # the sub-agent whose chat is open
     started: float = 0.0  # time.monotonic() when the answer started (the status line counts the seconds)
     scroll: int = 0
     failed: bool = False  # the last turn ended in an error
     unseen: bool = False  # it finished while another conversation was on the screen
+
+    @property
+    def artifacts(self) -> tuple[Entry, ...]:
+        """The last version of each, in the order they were first shown."""
+        return tuple({e.text: e for e in self.entries if e.role == ARTIFACT}.values())
 
     @property
     def model_name(self) -> str:
@@ -186,6 +242,24 @@ class Talk(Model):
         return tuple(t for t in self.running_tasks if t.command)
 
     @property
+    def turns_aside(self) -> tuple[Task, ...]:
+        """The sub-agents answering you, apart from the work of the assistant."""
+        return tuple(t for t in self.tasks if t.token is not None)
+
+    @property
+    def agent(self) -> Task | None:
+        """The sub-agent whose chat is open."""
+        return next((t for t in self.tasks if self.aside is not None and t.id == self.aside.id), None)
+
+    @property
+    def beside(self) -> bool:
+        return self.agent is not None
+
+    @property
+    def agent_running(self) -> bool:
+        return self.agent is not None and self.agent.state == RUNNING
+
+    @property
     def status(self) -> str:
         if self.asks:
             return NEEDS_INPUT
@@ -193,7 +267,10 @@ class Talk(Model):
             return WORKING
         if self.failed:
             return FAILED
-        return REVIEW if self.unseen or any(not e.seen for e in self.edits) else IDLE
+        if self.unseen or any(not e.seen for e in self.edits):
+            return REVIEW
+        # last: a server left running does not hide that the answer came
+        return WORKING if self.commands or self.turns_aside or self.loop else IDLE
 
     @property
     def name(self) -> str:
@@ -218,6 +295,11 @@ class Chat(Talk):
     connecting: str = ""  # the provider just added, until its list of models comes
     models: tuple[tuple[str, str], ...] = MODELS  # replaced by the lists of the providers when they arrive
     limits: Any = field(default_factory=dict)  # model -> Limits
+    servers: tuple[Server, ...] = ()  # the MCP servers you have, on or off
+    machine: Machine | None = None  # as it was a moment ago
+    cpu: float = 0.0  # the share in use between the last two looks
+    voice: Any = None  # the `Recording` of what you are saying
+    hearing: bool = False  # it is starting, or being written down
     prefs: Prefs = Prefs()
     tidying: bool = False  # the conversations that ended are being read
     reviewed: Any = None  # the `Reviewed` whose changes to the notes wait for you
@@ -230,7 +312,9 @@ class Chat(Talk):
     hist_pos: int = -1
     benches: tuple = ()  # Bench of each project whose files were opened
     bench_open: bool = False  # the files show beside the conversation
+    board_open: bool = False  # the whiteboard shows beside the conversation; the files go before it
     debugging: bool = False  # the debug pane is showing
+    config: Any = None  # Config of the settings, while they are open or wait for a file
     focused: bool = False  # focus mode: only the conversation, without what surrounds it
     intro: bool = False  # the opening animation is playing (True at startup)
 
@@ -259,6 +343,20 @@ class Chat(Talk):
         return self.bench_open and self.bench is not None and not self.playing_intro
 
     @property
+    def board_shown(self) -> bool:
+        return self.board_open and not self.bench_shown and not self.playing_intro
+
+    @property
+    def split(self) -> bool:
+        """Something shares the width with the conversation: the files or the whiteboard."""
+        return self.bench_shown or self.board_shown
+
+    @property
+    def configuring(self) -> bool:
+        """The settings are over the conversation."""
+        return self.config is not None and self.config.away is None
+
+    @property
     def tree_shown(self) -> bool:
         return self.bench_shown and not self.bench.on_editor
 
@@ -269,6 +367,14 @@ class Chat(Talk):
     @property
     def commands_running(self) -> bool:
         return any(t.commands for t in self.talks)
+
+    @property
+    def looping(self) -> bool:
+        return any(t.loop for t in self.talks)
+
+    @property
+    def machine_shown(self) -> bool:
+        return self.prefs.sidebar and not self.focused and not {"System", "Servers"} <= set(self.closed)
 
     @property
     def ready(self) -> bool:

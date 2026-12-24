@@ -1,4 +1,5 @@
-"""alt+c: the providers, each with a form for its key, and for its address when it is not one of the known ones."""
+"""The providers, which the settings list (alt+c), each with a form for its key, and for its address when it is not one
+of the known ones."""
 
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ from ..agent.providers import (
 )
 from ..agent.store import save_model
 from ..agent.vault import Unsaved
+from .settings.page import PROVIDERS, failed, open_settings
 from .state import Chat, Entry, counted
 
 FORM_WIDTH = 66
@@ -106,15 +108,7 @@ def note(m: Chat, p: Provider) -> str:
     return f"key from {ENV_KEY}" if mine.from_env else "✓ connected"
 
 
-def cmd_connect(m: Chat):
-    """alt+c: pick a provider to add, change or remove."""
-    known = {**PRESETS, **{p.id: p for p in m.providers}}
-    rows = [(p.name, key, note(m, p)) for key, p in known.items()]
-    rows.append(("Another provider…", OTHER, "compatible with OpenAI or Anthropic"))
-    return m, fx.find(rows, title="Connect a provider", on_pick=picked)
-
-
-def picked(m: Chat, key: str):
+def pick_provider(m: Chat, key: str):
     if key == OTHER:
         return open_form(m)
     mine = next((p for p in m.providers if p.id == key), None)
@@ -159,10 +153,15 @@ def pick_model(rows: tuple[tuple[str, str], ...]):
     return fx.find([(name, name, about) for name, about in rows], title="Model", on_pick=use_model)
 
 
+def usable(m: Chat) -> tuple[tuple[str, str], ...]:
+    """(name, about) of the models that a provider you added answers for."""
+    return tuple(row for row in m.models if provider_of(row[0], m.providers))
+
+
 def need_model(m: Chat):
     """Nobody answers for the model of the conversation: pick another, or connect the first provider."""
-    rows = tuple(row for row in m.models if provider_of(row[0], m.providers))
-    return (m, pick_model(rows)) if rows else cmd_connect(m)
+    rows = usable(m)
+    return (m, pick_model(rows)) if rows else open_settings(m, section=PROVIDERS)
 
 
 def use_model(m: Chat, name: str):
@@ -171,15 +170,15 @@ def use_model(m: Chat, name: str):
     return m.set(model=name, others=others).add(Entry("info", f"model: `{name}`")), save_model(name)
 
 
-def models_failed(m: Chat, msg: ModelsFailed) -> Chat:
+def models_failed(m: Chat, msg: ModelsFailed):
     p = next((o for o in m.providers if o.id == msg.provider), None)
     m = m.set(connecting="" if m.connecting == msg.provider else m.connecting)
     if p is None:  # removed meanwhile
         return m
     then = "alt+c changes it" if msg.refused else f"type a name: /model {join_model(p.id, 'name')}"
-    return m.add(Entry("error", f"{p.name}: could not list the models ({msg.error}); {then}"))
+    return failed(m, f"{p.name}: could not list the models ({msg.error}); {then}")
 
 
-def unsaved(m: Chat, msg: Unsaved) -> Chat:
+def unsaved(m: Chat, msg: Unsaved):
     then = ", so they last until the chat closes" if msg.part == PART else ""
-    return m.add(Entry("error", f"could not save the {msg.part}{then} ({msg.error})"))
+    return failed(m, f"could not save the {msg.part}{then} ({msg.error})")

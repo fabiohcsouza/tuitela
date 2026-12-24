@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from functools import partial
 from pathlib import Path
 
@@ -11,17 +12,24 @@ from explorer.update import update as explorer_update
 from tuitela import Change, Click, Key, Scroll, SetLook, Update, fx, set_at
 
 from ..agent.background import CommandSeen
-from ..agent.bridge import Ask, Changed, GoalMet, Shortened, Traced
+from ..agent.bridge import Ask, Changed, Drawn, GoalMet, LoopSaid, ServerSeen, Shortened, Traced
+from ..agent.fetched import Fetched
 from ..agent.guardrails import masked
-from ..agent.home import HomeLoaded, NewChat
+from ..agent.home import ArchiveChat, HomeLoaded, NewChat
+from ..agent.machine import Machine, ServerStopped
 from ..agent.mail import Mailed, MailWaiting, WhoIsOpen, look_at_mail
 from ..agent.models import ModelsFailed, ModelsLoaded
+from ..agent.prices import turn_cost
 from ..agent.project import look
-from ..agent.store import SessionFailed, SessionLoaded, save_prompt
+from ..agent.skills import called
+from ..agent.store import Archived, SessionFailed, SessionLoaded, save_prompt
 from ..agent.stream import STOPPED, Compacted, Delta, Done, Failed, Planned, Thought, ToolCall, ToolResult
-from ..agent.tasks import TaskAssigned, TaskDetached, TaskEnded, TaskStep
+from ..agent.tasks import TaskAssigned, TaskDetached, TaskEnded, TaskSaid
+from ..agent.terminal import LookAtTerminal
 from ..agent.upkeep import Reviewed
-from ..agent.vault import Unsaved
+from ..agent.vault import Saved, Unsaved
+from ..agent.voice import Heard, Recording
+from .archive import archive_wanted, archived
 from .bench.update import (
     Closed,
     OpenFile,
@@ -34,6 +42,7 @@ from .bench.update import (
     open_picked,
     pick_file,
 )
+from .board.view import cmd_board
 from .chats import (
     blank,
     cmd_chats,
@@ -52,36 +61,63 @@ from .commands import (
     autosave,
     cmd_clear,
     cmd_focus,
-    cmd_settings,
-    cmd_terminal,
     complete,
     menu_items,
     next_mode,
     on_menu_key,
     run_command,
     setting_changed,
+    skill_asked,
     toggle_entry,
     toggle_raw,
 )
-from .config import DEBUG_KEY, FILES_KEY, FOCUS_KEY, MENU_ROWS, TERMINAL_KEY
-from .connect import cmd_connect, models_failed, models_loaded, need_model, unsaved
+from .config import BOARD_KEY, DEBUG_KEY, FILES_KEY, FOCUS_KEY, MENU_ROWS, TERMINAL_KEY
+from .connect import models_failed, models_loaded, need_model, unsaved
+from .crew import short_model
 from .debug import cmd_debug, traced
-from .env import cmd_env
+from .entries import call_of, drawn, joined, latest
+from .fetched import fetched
 from .goals import after_turn, goal_met
 from .goals import ended as goals_ended
 from .home import chat_wanted, cmd_home, home_loaded
 from .intro import end_intro
+from .loop import LOOK, after_run, look_at_loops, loop_said, run_stopped
+from .machine import LOOK_EVERY, look_again, looked, server_stopped
 from .mail import mail_waiting, mailed, who_is_open
 from .mentions import attach_files
-from .own import cmd_hooks, cmd_instructions
 from .palette import Chosen, open_palette, run_option
+from .plan import current_step
 from .requests import request_dialog, settle
-from .servers import cmd_mcp
-from .state import Chat, Edit, Entry, counted
-from .tasks import assigned, command_seen, detached, ended, follow_command, look_at_commands, settle_agents, stepped
+from .settings.page import (
+    PROVIDERS,
+    RULES,
+    TOOLS,
+    VARIABLES,
+    cmd_memory,
+    cmd_settings,
+    open_settings,
+    read_again,
+)
+from .settings.rows import cmd_look
+from .settings.update import settings
+from .side.update import follow_up, side
+from .state import Chat, Edit, Entry, Talk, Task, counted
+from .tasks import (
+    agent_said,
+    assigned,
+    command_seen,
+    detached,
+    ended,
+    follow_command,
+    lasted,
+    look_at_commands,
+    settle_agents,
+)
+from .terminal import CommandOver, ShellReady, cmd_terminal, command_over, look_at_terminal, shell_ready, wake
 from .tidy import reviewed, tend
-from .tool_text import short_result
+from .tools import known_servers
 from .turns import begin
+from .voice import cmd_voice, heard, recording
 
 MAX_PROMPTS = 500
 KEY_HIDDEN = "Your message had a key: the agent got it masked. alt+v keeps one for its commands."
@@ -96,6 +132,15 @@ def skip_intro(m: Chat, msg):
     return None if isinstance(msg, Key) and msg.name == "ctrl+c" else end_intro(m)
 
 
+update.mount(settings, when="configuring", takes_keys=True)
+update.mount(side, when="beside", takes_keys=True)  # what is under the chat of a sub-agent only shows
+
+
+@update.on(Saved)
+def saved(m: Chat, _msg: Saved) -> Chat:
+    return read_again(m.set(servers=known_servers()))
+
+
 # ---------------------------------------------------------------- sending
 
 
@@ -103,7 +148,8 @@ def send_prompt(m: Chat):
     prompt = m.draft.value.strip()
     if not prompt:
         return m
-    if prompt.startswith("/"):
+    skill = skill_asked(m)
+    if prompt.startswith("/") and not skill:
         return run_command(m)
     if m.loading:
         return m, fx.toast("this chat is still opening: enter again in a moment")
@@ -111,8 +157,15 @@ def send_prompt(m: Chat):
         return m  # the message stays in the field
     if not m.ready:
         return need_model(m)  # and here
+    if skill:
+        prompt = " ".join(("/" + skill[0], *skill[1:])).strip()
     typed, prompt = prompt, masked(prompt)  # the screen, the saved conversation and the model never get a key
     full, read = attach_files(m.root, prompt)
+    if skill:
+        try:
+            full = called(skill[0], masked(skill[1])) + full.removeprefix(prompt)  # the files you mentioned
+        except (OSError, ValueError) as e:
+            return m.add(Entry("error", f"could not read the skill {skill[0]}: {e}"))
     m, answer = begin(m, full)
     m = m.add(Entry("user", prompt)).set(draft=m.draft.clear(), scroll=0, menu=0, hist_pos=-1, woken=0,
                                          prompts=(m.prompts + (prompt,))[-MAX_PROMPTS:])
@@ -125,85 +178,109 @@ def send_prompt(m: Chat):
 # ---------------------------------------------------------------- stream
 
 
-@update.on((Delta, Thought, ToolCall, ToolResult, Changed, Ask, Done, Failed, Compacted, TaskAssigned, TaskStep,
+@update.on((Delta, Thought, ToolCall, ToolResult, Changed, Drawn, Ask, Done, Failed, Compacted, TaskAssigned, TaskSaid,
             TaskDetached, TaskEnded, WhoIsOpen, Mailed, Traced, Planned,
-            Shortened, GoalMet, NewChat))
+            Shortened, GoalMet, LoopSaid, NewChat, ServerSeen, LookAtTerminal,
+            ArchiveChat))
 def by_run(m: Chat, msg):
     """Each message goes to the conversation whose agent sent it; one from an answer already dropped goes nowhere."""
     if msg.run == m.run:
         return None  # None: goes on to the right handler
-    there = next((t for t in m.others if t.run == msg.run), None)
+    task = answering(m, msg.run)
+    if task is not None:
+        return follow_up(m, task, msg)
+    there = next((t for t in m.others if t.run == msg.run or answering(t, msg.run)), None)
     if there is not None:
         return elsewhere(m, there, msg, update)
     if isinstance(msg, Ask):
         settle(msg)  # deny it, so the agent can finish
     if isinstance(msg, WhoIsOpen) and not msg.future.done():
         msg.future.set_result(())
-    if isinstance(msg, NewChat) and not msg.future.done():
+    if isinstance(msg, (NewChat, LookAtTerminal, ArchiveChat)) and not msg.future.done():
         msg.future.set_result(None)
     return m
+
+
+def answering(t: Talk, run: int) -> Task | None:
+    """The sub-agent of this conversation that you made start this run."""
+    return next((task for task in t.turns_aside if task.run == run), None)
 
 
 @update.on(Changed)
 def on_changed(m: Chat, msg: Changed):
     """The file goes to the end of the list, with every change of this conversation in one diff."""
-    before = next((e.diff for e in m.edits if e.path == msg.path), "")
-    diff = "\n".join(part for part in (before, msg.diff) if part)
-    return agent_wrote(m.set(edits=(*(e for e in m.edits if e.path != msg.path), Edit(msg.path, diff))), msg.path)
+    before = next((e for e in m.edits if e.path == msg.path), Edit("", made=msg.made))
+    diff = "\n".join(part for part in (before.diff, msg.diff) if part)
+    edit = Edit(msg.path, diff, made=before.made)
+    return agent_wrote(m.set(edits=(*(e for e in m.edits if e.path != msg.path), edit)), msg.path)
+
+
+@update.on(Drawn)
+def on_drawn(m: Chat, msg: Drawn) -> Chat:
+    return m.set(entries=drawn(m.entries, msg))
+
+
+@update.on(ServerSeen)
+def on_server_seen(m: Chat, msg: ServerSeen) -> Chat:
+    return m.set(seen=(*(s for s in m.seen if s[0] != msg.name), (msg.name, msg.error)))
 
 
 @update.on(Planned)
 def on_planned(m: Chat, msg: Planned) -> Chat:
-    return m.set(plan=msg.steps)
+    """The time of a step counts from when the agent went to it."""
+    before, now = current_step(m.plan), current_step(msg.steps)
+    return m.set(plan=msg.steps, step_at=m.step_at if before == now else time.monotonic())
 
 
-@update.on(Delta)
-def on_delta(m: Chat, msg: Delta) -> Chat:
-    last = m.entries[-1]
-    if last.role == "assistant":
-        return m.replace_last(last.set(text=last.text + msg.text))
-    return m.add(Entry("assistant", msg.text))
-
-
-@update.on(Thought)
-def on_thought(m: Chat, msg: Thought) -> Chat:
-    last = m.entries[-1]
-    if last.role == "thinking":
-        return m.replace_last(last.set(text=last.text + msg.text))
-    return m.add(Entry("thinking", msg.text))
-
-
-@update.on(ToolCall)
-def on_tool_call(m: Chat, msg: ToolCall) -> Chat:
-    return m.add(Entry("tool", msg.name, msg.args, call=msg.call))
+@update.on((Delta, Thought, ToolCall))
+def on_said(m: Chat, msg) -> Chat:
+    return m.set(entries=joined(m.entries, msg))
 
 
 @update.on(ToolResult)
 def on_tool_result(m: Chat, msg: ToolResult) -> Chat:
-    """The result goes to the call it answers: tools running side by side end in any order."""
-    i = next((i for i in range(len(m.entries) - 1, -1, -1)
-              if m.entries[i].role == "tool" and m.entries[i].call == msg.call), None)
-    if i is None:
+    i = call_of(m.entries, msg)
+    if i is not None:
+        m = follow_command(m, m.entries[i], msg.content)
+    return m.set(entries=joined(m.entries, msg))
+
+
+def spent(m: Chat, msg: Done | Failed) -> float:
+    return turn_cost(msg.tokens, m.known, msg.apart, m.limits)
+
+
+def turn_over(m: Chat, msg: Done | Failed) -> Chat:
+    """What the turn took: its time and its cost."""
+    cost = spent(m, msg)
+    return m.set(cost=m.cost + cost, last_cost=cost, worked=m.worked + time.monotonic() - m.started)
+
+
+def signed(m: Chat) -> Chat:
+    """The last answer says who wrote it, in how long and how fast."""
+    i = next((i for i in range(len(m.entries) - 1, -1, -1) if m.entries[i].role in ("assistant", "user")), None)
+    if i is None or m.entries[i].role == "user":
         return m
-    e = m.entries[i]
-    m = follow_command(m, e, msg.content)
-    return m.set(entries=set_at(m.entries, i, e.set(detail=f"{e.detail}\n{short_result(msg.content)}",
-                                                    received=msg.content)))
+    tokens, seconds = m.wrote
+    parts = [m.acting_mode, short_model(m.model_name), lasted(time.monotonic() - m.started)]
+    if tokens and seconds:
+        parts.append(f"{tokens / seconds:.0f} tok/s")
+    return m.set(entries=set_at(m.entries, i, m.entries[i].set(foot=" · ".join(parts))))
 
 
 @update.on(Done)
 def on_done(m: Chat, msg: Done):
     i, o = msg.tokens[:2]
+    m = signed(turn_over(m, msg))
     m = m.set(busy=False, history=msg.history, tokens=(m.tokens[0] + i, m.tokens[1] + o), token=None,
-              context=msg.context or m.context, cost=m.cost + m.known.cost(msg.tokens),
-              **look(m.root))
+              context=msg.context or m.context, **look(m.root))
     m = settle_agents(m)
     follows = after_turn(m)
     if isinstance(follows, tuple):  # the messages of other conversations wait until the goals end
         m, answer = follows
         return m, [answer, autosave(m)]
-    m, upkeep = tend(follows or m)
-    return m, [autosave(m), look_at_mail(m.number, m.mail), upkeep]
+    m, upkeep = tend(after_run(follows or m))
+    m, answer = wake(m)
+    return m, [answer, autosave(m), None if m.busy else look_at_mail(m.number, m.mail), upkeep]
 
 
 @update.on(Shortened)
@@ -220,36 +297,45 @@ def on_compacted(m: Chat, msg: Compacted):
     m = m.set(busy=False, history=msg.history, context=o, tokens=(m.tokens[0] + i, m.tokens[1] + o),
               cost=m.cost + m.known.cost(msg.tokens))
     note = f"conversation compacted: {before:,} → about {o:,} tokens of context\n\n{msg.summary}"
-    m = m.add(Entry("info", note))
-    return m, [autosave(m), look_at_mail(m.number, m.mail)]
+    m, answer = wake(m.add(Entry("info", note)))
+    return m, [answer, autosave(m), None if m.busy else look_at_mail(m.number, m.mail)]
 
 
 @update.on(Failed)
 def on_failed(m: Chat, msg: Failed):
     """The failed turn stays in the history, so "what went wrong?" has an answer."""
     i, o = msg.tokens[:2]
-    m = m.add(Entry("error", msg.error)).set(busy=False, token=None, history=msg.history or m.history,
+    m = turn_over(m, msg)
+    m = m.add(Entry("error", msg.error)).set(busy=False, token=None, over="", history=msg.history or m.history,
                                              failed=msg.error != STOPPED, tokens=(m.tokens[0] + i, m.tokens[1] + o),
-                                             cost=m.cost + m.known.cost(msg.tokens), **look(m.root))
+                                             **look(m.root))
     m = settle_agents(m)
     m = traced(m, Traced(msg.run, "error", "the turn ended", msg.error))
-    m = goals_ended(m, "the turn failed")
-    return m, autosave(m)
+    looped = m.loop is not None
+    m = run_stopped(goals_ended(m, "the turn failed"), "the turn failed")
+    return m, [autosave(m), look_at_mail(m.number, m.mail) if looped and m.loop is None else None]
 
 
 # ---------------------------------------------------------------- sub-agents, background commands, other chats
 
 update.on(Traced)(traced)
 update.on(TaskAssigned)(assigned)
-update.on(TaskStep)(stepped)
+update.on(TaskSaid)(agent_said)
 update.on(TaskDetached)(detached)
 update.on(TaskEnded)(ended)
 update.on(CommandSeen)(command_seen)
 update.every(COMMAND_POLL, when="commands_running")(look_at_commands)
 update.on(GoalMet)(goal_met)
+update.on(LoopSaid)(loop_said)
+update.every(LOOK, when="looping")(look_at_loops)
 update.on(Reviewed)(reviewed)
+update.on(Fetched)(fetched)
 update.on(WhoIsOpen)(who_is_open)
 update.on(NewChat)(chat_wanted)
+update.on(LookAtTerminal)(look_at_terminal)
+update.on(ShellReady)(shell_ready)
+update.on(CommandOver)(command_over)
+update.on(ArchiveChat)(archive_wanted)
 update.on(Mailed)(mailed)
 update.on(MailWaiting)(mail_waiting)
 
@@ -270,6 +356,11 @@ update.on(ModelsLoaded)(models_loaded)
 update.on(ModelsFailed)(models_failed)
 update.on(Unsaved)(unsaved)
 update.on(HomeLoaded)(home_loaded)
+update.on(Machine)(looked)
+update.on(ServerStopped)(server_stopped)
+update.every(LOOK_EVERY, when="machine_shown")(look_again)
+update.on(Recording)(recording)
+update.on(Heard)(heard)
 
 
 @update.on(SessionLoaded)
@@ -281,12 +372,15 @@ def session_loaded(m: Chat, msg: SessionLoaded):
     root = Path(msg.root) if msg.root and Path(msg.root).is_dir() else m.project
     m = moved_to(m, root) if blank(m) else new_talk(m, root)
     note = Entry("info", f"conversation `{msg.id}` resumed ({len(msg.entries)} messages)")
-    return m.set(**restored(msg)).add(note)
+    return m.set(**restored(m, msg)).add(note)
 
 
 @update.on(SessionFailed)
 def session_failed(m: Chat, msg: SessionFailed) -> Chat:
     return m.add(Entry("error", f"could not open the conversation: {msg.error}"))
+
+
+update.on(Archived)(archived)
 
 
 @update.on(SetLook)
@@ -312,6 +406,7 @@ update.key(TERMINAL_KEY)(cmd_terminal)  # the shell never gets this key: it come
 
 
 update.key(FILES_KEY)(cmd_files)
+update.key(BOARD_KEY)(cmd_board)
 update.key(FOCUS_KEY)(cmd_focus)
 update.key(DEBUG_KEY)(cmd_debug)
 update.key("e", when="file_marked")(edit_marked)  # before the explorer's own, which starts $EDITOR
@@ -324,10 +419,8 @@ update.mount(files_path, explorer_update, when="tree_shown")
 @update.key("ctrl+r")
 def toggle_latest_raw(m: Chat) -> Chat:
     """Show or hide the latest answer exactly as it was received (other messages: click the bullet)."""
-    for i in range(len(m.entries) - 1, -1, -1):
-        if m.entries[i].role == "assistant":
-            return toggle_raw(m, i)
-    return m
+    i = latest(m.entries, "assistant")
+    return m if i is None else toggle_raw(m, i)
 
 
 @update.on(Scroll)
@@ -340,6 +433,7 @@ def on_scroll(m: Chat, msg: Scroll) -> Chat:
 
 def cancel_run(m: Chat) -> Chat:
     m = goals_ended(m, "you stopped them")  # here: the turn may have just ended well, and the next would begin
+    m = run_stopped(m, "you stopped it")
     if m.token is None:  # compacting: there is no stream to stop, so just drop the answer when it comes
         return new_run(m).set(busy=False).add(Entry("info", "stopped"))
     m.token.cancel()  # side effect on purpose: stops the stream in progress
@@ -352,28 +446,26 @@ update.key("ctrl+c", when="busy")(cancel_run)  # not busy: ctrl+c is the App's q
 @update.key("ctrl+o")
 def toggle_latest_thinking(m: Chat) -> Chat:
     """Open/close only the latest thinking (the others: click the header)."""
-    for i in range(len(m.entries) - 1, -1, -1):
-        if m.entries[i].role == "thinking":
-            return toggle_entry(m, i)
-    return m
+    i = latest(m.entries, "thinking")
+    return m if i is None else toggle_entry(m, i)
 
 
-update.key("f2", when="idle")(cmd_settings)
+update.key("f2")(cmd_settings)
 update.key("ctrl+p")(open_palette)  # instead of the App's own, which knows only the keys
 update.key("ctrl+n")(cmd_new)
 update.key("ctrl+g")(cmd_chats)
 update.key("alt+a")(cmd_home)
+update.key("alt+l")(cmd_look)
 update.key("alt+up")(previous_chat)
 update.key("alt+down")(next_chat)
 update.key("alt+p")(cmd_project)
-update.key("alt+c")(cmd_connect)
-update.key("alt+v")(cmd_env)
-update.key("alt+s")(cmd_mcp)
-update.key("alt+h")(cmd_hooks)
-update.key("alt+i")(cmd_instructions)
+for section, row, key in ((PROVIDERS, "", "alt+c"), (VARIABLES, "", "alt+v"), (TOOLS, "new server", "alt+s"),
+                          (RULES, "hooks this", "alt+h"), (RULES, "", "alt+i")):
+    update.key(key)(partial(open_settings, section=section, row=row))
+update.key("alt+n")(cmd_memory)
 update.key("alt+e")(pick_file)
-for name, key in (("model", "alt+m"), ("memory", "alt+n")):
-    update.key(key)(partial(run_option, name=name))
+update.key("alt+r")(cmd_voice)
+update.key("alt+m")(partial(run_option, name="model"))
 
 
 @update.on(Chosen)

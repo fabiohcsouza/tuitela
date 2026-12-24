@@ -34,7 +34,10 @@ def traced(m: Chat, msg: Traced) -> Chat:
     at_end = old.index >= len(old) - 1
     items = (*old.items, step)[-STEPS_KEPT:]
     trace = ListState(items, len(items) - 1) if at_end else old.with_items(items)
-    return m.set(trace=trace, context=msg.context if msg.context and not msg.who else m.context)
+    if not msg.context or msg.who:
+        return m.set(trace=trace)
+    tokens, seconds = m.wrote
+    return m.set(trace=trace, context=msg.context, shares=msg.shares, wrote=(tokens + msg.wrote, seconds + msg.seconds))
 
 
 def step_line(s: Step) -> Text:

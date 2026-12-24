@@ -234,8 +234,9 @@ SplitPane(a, b, m.split)          # drag the divider, or ctrl+←/→
 Tooltip(Button("Actions", on_click=actions), "opens the menu")   # on hover
 Clickable(Text("✕"), on_click=cleared, tip="clear")   # never takes the focus
 return m, fx.menu(["Open", ("Copy", "ctrl+c"), None, "Quit"], on_pick=run, at=(x, y))
+fx.menu([MenuItem("long lines", checked=m.wrap)], on_pick=flip, by="view")  # a switch
 ```
 
-Names in the sample: `Button`, `Clickable`, `Menu`, `MenuState`, `Quit`, `SplitPane`, `Text`, `Tooltip`.
+Names in the sample: `Button`, `Clickable`, `Menu`, `MenuItem`, `MenuState`, `Quit`, `SplitPane`, `Text`, `Tooltip`.
 
 The whole page: [tuitela/demo/pages/basics/panes.py](../tuitela/demo/pages/basics/panes.py).

@@ -48,8 +48,6 @@ from .. import (
 )
 from ..layout.scope import Scope
 from ..render.node import Rect, Widget, as_node
-from ..render.style import BORDERS, COLOR_MODES
-from ..render.theme import THEMES
 from ..widget import Node
 from .page import GROUPS, Blank, Page, Searched, code_box
 from .pages import PAGES
@@ -92,22 +90,6 @@ RAIL = 9  # columns of the folded menu: an icon with its margins and the border
 MENU = "nav"  # the focus key of the sidebar
 SHOT_KEY = "f12"
 LOOK_KEY = "L"  # the Look dialog: every library-wide setting of `look`, applied at once
-LOOK_OPTIONS: dict[str, tuple] = {"theme": tuple(THEMES), "border": tuple(BORDERS), "solid": (),
-                                  "colors": COLOR_MODES, **look.choices}  # each row and what it cycles through
-LOOK_ROWS = tuple(LOOK_OPTIONS)
-LOOK_HELP = {  # the line under the dialog for each row: what it changes
-    "theme": "the colors of every page",
-    "border": "Panel, Modal, dialogs and boxes",
-    "solid": "blocks of color: buttons, checks, switches, header, footer",
-    "colors": "how many colors the terminal gets",
-    "tabs": "every Tabs left without look=",
-    "input": "every Input left without look=",
-    "progress": "every Progress left without look=",
-    "spinner": "every Spinner left without kind=",
-    "grid": "every Table left without grid=",
-    "guides": "every Tree left without guides=",
-    "paginator": "every Paginator left without kind=",
-}
 
 
 class Demo(Model):
@@ -243,17 +225,12 @@ def show_help(m: Demo):
 @menu.key(LOOK_KEY)
 def look_settings(m: Demo):
     """Every setting of `look` in one dialog; each change applies at once, so the page behind shows it."""
-    now = {**{name: getattr(look, name) for name in LOOK_ROWS if name != "theme"}, "theme": look.theme.name}
-    rows = [Setting(name, name.capitalize(), now[name], options=LOOK_OPTIONS[name], help=LOOK_HELP[name])
-            for name in LOOK_ROWS]
-    rows.append(Setting("icons", "Icons", m.icons, options=ICON_SIZES, help="the menu of this gallery, folded"))
-    return m, fx.settings(rows, title="Look", on_change=look_changed)
+    icons = Setting("icons", "Icons", m.icons, options=ICON_SIZES, help="the menu of this gallery, folded")
+    return m, fx.pick_look(more=(icons,), on_change=icons_changed)
 
 
-def look_changed(m: Demo, change: Change):
-    if change.key == "icons":  # the gallery's own, not a setting of the library
-        return m.set(icons=change.value)
-    return m, fx.look(**{change.key: change.value})
+def icons_changed(m: Demo, change: Change) -> Demo:
+    return m.set(icons=change.value)
 
 
 menu.key("q", help="quit")(fx.quit)  # asks first

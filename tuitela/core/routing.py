@@ -19,7 +19,7 @@ from ..render.buffer import Buffer
 from ..render.geometry import Rect
 from ..render.node import UNSET, Node, RenderContext, Widget, as_node
 from ..widgets.dialogs.ask import confirm
-from .effects import BACK, Pop, Push, split_result
+from .effects import BACK, NEXT, PREVIOUS, Pop, Push, split_result
 from .keymap import key_from_label, key_label
 from .keys import TAB_KEYS, Click, Key, MouseMove, Paste, Release, Scroll
 from .update import UNHANDLED, Update
@@ -67,6 +67,7 @@ class Behind(Node):
             self.child.render(buf, rect)
         finally:
             buf.ctx = ctx
+            ctx.under = {key: at for key, _node, at, _path in buf.widgets[count:]}
             del buf.widgets[count:]
 
 
@@ -463,6 +464,10 @@ class Router:
 
     def _focus_on(self, path: Hashable | None) -> None:
         if self._origin is not None:  # asked by a screen below: the focus it means is not on screen
+            return
+        if path is NEXT or path is PREVIOUS:
+            if any(entry[1].focusable for entry in self._entries()):
+                self._move_focus(1 if path is NEXT else -1)
             return
         if path is BACK:
             path = self._focus_before

@@ -10,7 +10,7 @@ heading, enter (or a click) scrolls the document to it; pgup/pgdn, home/end and 
 from __future__ import annotations
 
 import re
-from collections.abc import Hashable
+from collections.abc import Callable, Hashable
 from functools import lru_cache
 from typing import Any
 
@@ -22,7 +22,8 @@ from ...render.buffer import Buffer
 from ...render.node import Col, Component, Node, Rect, Row, Stack, Text, Widget
 from ...render.options import Side
 from ...render.style import Style, StyleLike, as_style, safe_link
-from ...render.syntax import Code
+from ...render.syntax import Code, CopyCode, highlight_line
+from ..input.button import Clickable
 
 _INLINE = re.compile(
     r"\*\*(?P<b>.+?)\*\*|~~(?P<s>.+?)~~|`(?P<c>[^`]+)`|\[(?P<lt>[^\]]+)\]\((?P<lu>(?:[^()]|\([^()]*\))+)\)"
@@ -36,6 +37,8 @@ _HEADING_STYLES = {1: "bold $primary", 2: "bold $secondary", 3: "bold $fg"}
 _RULE = re.compile(r"-{3,}|\*{3,}|_{3,}")
 _TABLE_RULE = re.compile(r"^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$")
 _TABLE_CELL = re.compile(r"(?:`[^`]*`|\\\||[^|])+")  # `|` inside code or escaped does not split
+SHELLS = frozenset(("bash", "bat", "cmd", "fish", "sh", "shell", "zsh"))  # languages of the blocks `on_run` can run
+RUN_ICON = "▶"
 TABLE_GAP = 3  # columns between cells (where the │ separator goes)
 MIN_COLUMN = 6  # minimum column width when the table does not fit
 WIDE = 10_000  # "unlimited" width to measure text without wrapping
@@ -202,21 +205,21 @@ def _split(lines: list[str]) -> list[list[str]]:
 
 
 @lru_cache(maxsize=BLOCK_CACHE)
-def _block(text: str, copy: bool) -> tuple[Text, tuple[Node, ...], bool, bool]:
+def _block(text: str, copy: bool, on_run: Callable | None) -> tuple[Text, tuple[Node, ...], bool, bool]:
     """One top-level block: the blank line that goes before it, its nodes (spaced), and whether it starts and
     ends with a list item."""
-    nodes, items = _parse(text.split("\n"), copy)
+    nodes, items = _parse(text.split("\n"), copy, on_run)
     return Text(""), tuple(_space(nodes, items)), 0 in items, len(nodes) - 1 in items
 
 
-def _blocks(source: str, copy: bool = False) -> list[Node]:
+def _blocks(source: str, copy: bool = False, on_run: Callable | None = None) -> list[Node]:
     """The nodes of a document, built block by block: while an answer streams in, only its last block (the one
     still growing) is parsed again. A blank line goes between blocks, except between list items and before a
     heading's rule."""
     out: list[Node] = []
     after_item = False
     for lines in _split(source.expandtabs(4).split("\n")):
-        gap, nodes, starts_item, ends_item = _block("\n".join(lines), copy)
+        gap, nodes, starts_item, ends_item = _block("\n".join(lines), copy, on_run)
         if out and not (starts_item and after_item) and not isinstance(nodes[0], Rule):
             out.append(gap)
         out += nodes
@@ -235,11 +238,24 @@ def _continues(lines: list[str], i: int) -> bool:
 Block = tuple[list[Node], int, bool]  # the nodes of a block, the line after it, it is a list item
 
 
-def _fence(lines: list[str], i: int, copy: bool) -> Block:
+def _fence(lines: list[str], i: int, copy: bool, on_run: Callable | None) -> Block:
     end = _fence_end(lines, i)
     lang = lines[i].strip()[3:].strip() or None
-    block = Code("\n".join(lines[i + 1 : end]), lang, line_numbers=False, copy=copy, style="$fg")
+    source = "\n".join(lines[i + 1 : end])
+    runs = on_run is not None and end < len(lines)  # a block still open can be half a command
+    if runs and source.strip() and lang is not None and lang.split()[0].lower() in SHELLS:
+        block: Node = _runnable(source, lang, copy, on_run)
+    else:
+        block = Code(source, lang, line_numbers=False, copy=copy, style="$fg")
     return [Box(block, style="on $surface", padding=(0, 1))], end + 1, False
+
+
+def _runnable(source: str, lang: str, copy: bool, on_run: Callable | None) -> Node:
+    """Commands with the button that runs them. A long line wraps instead of being cut: you see all that would run."""
+    spans: list[Any] = [span for line in source.split("\n") for span in (*highlight_line(line, lang), "\n")]
+    button = Clickable(Text(f"{RUN_ICON} ", style="$success", wrap=False), on_click=on_run, value=source, tip="run")
+    # the buttons are in a row of their own height: beside the text they would stretch along the whole block
+    return Row(Text(*spans[:-1], style="$fg", grow=1), Col(Row(Text(" "), *[CopyCode(source)] * copy, button)))
 
 
 def _table(lines: list[str], i: int) -> Block:
@@ -271,13 +287,13 @@ def _bullet(lines: list[str], i: int, indent: str, marker: str, first: str) -> B
     return [row], i + 1, True
 
 
-def _read_block(lines: list[str], i: int, copy: bool) -> Block | None:
+def _read_block(lines: list[str], i: int, copy: bool, on_run: Callable | None) -> Block | None:
     """The block that starts at line `i`; None when the line is text of a paragraph. A blank line is a block
     with no nodes: it only ends the paragraph before it."""
     line = lines[i]
     stripped = line.strip()
     if stripped.startswith("```"):
-        return _fence(lines, i, copy)
+        return _fence(lines, i, copy, on_run)
     if not stripped:
         return [], i + 1, False
     if _is_table(lines, i):
@@ -293,14 +309,14 @@ def _read_block(lines: list[str], i: int, copy: bool) -> Block | None:
     return None
 
 
-def _parse(lines: list[str], copy: bool) -> tuple[list[Node], set[int]]:
+def _parse(lines: list[str], copy: bool, on_run: Callable | None) -> tuple[list[Node], set[int]]:
     """The nodes of `lines` and the positions of the list items among them."""
     out: list[Node] = []
     items: set[int] = set()
     para: list[str] = []
     i = 0
     while i < len(lines):
-        block = _read_block(lines, i, copy)
+        block = _read_block(lines, i, copy, on_run)
         if block is None:
             para.append(lines[i])
             i += 1
@@ -328,32 +344,36 @@ def _space(nodes: list[Node], items: set[int]) -> list[Node]:
 
 
 @lru_cache(maxsize=MARKDOWN_CACHE)
-def _build(source: str, copy: bool = False) -> Node:
-    return Col(*_blocks(source, copy))
+def _build(source: str, copy: bool = False, on_run: Callable | None = None) -> Node:
+    return Col(*_blocks(source, copy, on_run))
 
 
 class Markdown(Component):
     """Renders markdown. For long texts, put it inside a Viewport (it draws only the blocks in its window).
     `copy=True` gives every code block a copy button (a click copies the code; no handler needed). `toc=True`
     shows the headings beside the document, which then scrolls by itself (no Viewport around it).
+    `on_run(model, command)` gives every block of shell commands (```bash, ```sh...) a ▶ button that calls it.
+    It is a named function: a new one in each frame would build the document again.
 
         Markdown(text, toc=True, grow=1)     # ↑/↓ and enter (or a click) go to a heading
     """
 
-    __slots__ = ("copy", "source", "toc")
+    __slots__ = ("copy", "on_run", "source", "toc")
 
     @property
     def inert(self) -> bool:  # type: ignore[override]  # a class attribute in Node, worked out here
         return self.tree().inert
 
-    def __init__(self, source: str, *, copy: bool = False, toc: bool = False, **layout) -> None:
+    def __init__(self, source: str, *, copy: bool = False, toc: bool = False, on_run: Callable | None = None,
+                 **layout) -> None:
         super().__init__(**layout)
         self.source = source
         self.copy = copy
         self.toc = toc
+        self.on_run = on_run
 
     def build(self) -> Node:
-        doc = _build(self.source, self.copy)
+        doc = _build(self.source, self.copy, self.on_run)
         return Contents(doc) if self.toc and isinstance(doc, Stack) else doc
 
 

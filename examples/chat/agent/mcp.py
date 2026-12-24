@@ -16,7 +16,7 @@ from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.messages import ToolReturn
 from pydantic_ai.toolsets import ToolsetTool, WrapperToolset
 
-from .bridge import Bridge
+from .bridge import Bridge, ServerSeen
 from .env import Variable
 from .guardrails import masked
 from .providers import provider_id
@@ -56,8 +56,11 @@ class Guarded(WrapperToolset[Any]):
         try:
             await self.wrapped.__aenter__()
         except Exception as e:  # noqa: BLE001 - whatever it was, the person needs the name of the server
-            raise RuntimeError(f"the MCP server {self.server.name} did not start ({type(e).__name__}: "
-                               f"{self.clean(str(e))}); alt+s changes it or turns it off") from None
+            why = f"{type(e).__name__}: {self.clean(str(e))}"
+            self.bridge.note(ServerSeen(self.bridge.run, self.server.name, why))
+            raise RuntimeError(f"the MCP server {self.server.name} did not start ({why}); "
+                               "alt+s changes it or turns it off") from None
+        self.bridge.note(ServerSeen(self.bridge.run, self.server.name))
         return self
 
     async def call_tool(self, name: str, tool_args: dict[str, Any], ctx: RunContext[Any],
@@ -92,11 +95,11 @@ def _connect(server: Server, given: Iterable[Variable], root: Path) -> MCPToolse
 
 
 def server_tools(root: Path, known: tuple[Variable, ...], bridge: Bridge, *, mode: str,
-                 remembered: MutableSet[Any]) -> list[Guarded]:
-    """The tools of the servers that are on for this project."""
+                 remembered: MutableSet[Any], off: tuple[str, ...] = ()) -> list[Guarded]:
+    """The tools of the servers that are on for this project, but for those the conversation has `off`."""
     found = []
     for server in servers():
-        if str(root) not in server.projects:
+        if str(root) not in server.projects or server.name in off:
             continue
         given = tuple(v for v in known if v.name in server.uses)
         missing = set(server.uses) - {v.name for v in given}

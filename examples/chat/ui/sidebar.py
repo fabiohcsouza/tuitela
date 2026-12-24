@@ -7,23 +7,35 @@ from collections import Counter
 
 from tuitela import Box, Clickable, Col, Collapsible, Progress, Row, Text, Viewport
 
+from ..agent.config import ANSWERS, FULL, SETUP, TOOLS, YOU
+from ..agent.loop import span
 from ..agent.notes import Note
+from .bar import PLACE
 from .bench.update import cmd_edit
-from .changes import change_row
+from .board.view import open_artifact
+from .changes import change_row, cmd_changes
 from .commands import cmd_rename, toggle_section
 from .config import PENCIL
 from .goals import goal_rows
 from .home import handed_rows
+from .loop import loop_rows
+from .machine import machine_rows, server_row, servers_here
 from .notes import open_note
 from .plan import progress, step_row
+from .settings.page import TOOLS as TOOLS_SECTION
+from .settings.page import open_settings
 from .state import Chat, Entry, counted
-from .tasks import running_summary, task_row
+from .tasks import tally, task_row
 from .tidy import cmd_tidy
 from .tool_text import arguments
+from .tools import on_here
 
 SIDEBAR_WIDTH = 36
 BESIDE_BAR = (0, 1, 0, 0)  # the scroll bar never touches the text
-CONTEXT_WARN = 0.8  # fraction of the window from which the bar changes color
+CONTEXT_WARN = 0.7  # fraction of the window from which the way to the summary warns
+BAR_WIDTH = 29  # what is left inside a section
+KIND_COLORS = {SETUP: "$muted", YOU: "$primary", ANSWERS: "$success", TOOLS: "$secondary"}
+OUTPUTS_SHOWN = 5
 NO_INSTRUCTIONS = "none: AGENTS.md or CLAUDE.md"
 
 
@@ -41,15 +53,35 @@ def context_section(m: Chat):
     """How much of the model's window the conversation takes, the tokens spent and the cost."""
     window = m.known.window
     used = f"{m.context:,} tokens"
-    lines = [Text(used, style="$muted")]
+    lines: list = [Text(used, style="$muted")]
     if window:
         ratio = m.context / window
         lines = [Text((f"{ratio:.0%} used", "bold"), (f"  {compact(m.context)} / {compact(window)}", "$muted")),
-                 Progress(ratio, style="$warning" if ratio > CONTEXT_WARN else "$primary", grow=1)]
+                 *(shares_rows(m, ratio) or [Progress(ratio, style="$primary", grow=1)]),
+                 Text(f"{max(0.0, FULL - ratio):.0%} left before a summary",
+                      style="$muted" if ratio < CONTEXT_WARN else "$warning")]
     i, o = m.tokens
     lines += [fact("↑ input", f"{i:,}"), fact("↓ output", f"{o:,}"), fact("spent", f"${m.cost:.2f}"),
               fact("messages", str(sum(e.role == "user" for e in m.entries)))]
     return side_section(m, "Context", used, *lines)
+
+
+def shares_rows(m: Chat, ratio: float) -> list:
+    """The bar with a color for each kind of text, and what the colors are. By characters, so about right."""
+    total = sum(size for _, size in m.shares)
+    if not total:
+        return []
+    full = min(1.0, ratio) * BAR_WIDTH
+    parts, past, drawn = [], 0, 0
+    for kind, size in m.shares:
+        past += size
+        end = round(full * past / total)
+        parts.append(("━" * (end - drawn), KIND_COLORS[kind]))
+        drawn = end
+    width = max(len(kind) for kind, _ in m.shares)
+    names = [Text(f"{kind:<{width}} {size / total:>4.0%}", style=KIND_COLORS[kind], wrap=False)
+             for kind, size in m.shares]
+    return [Text(*parts, ("─" * (BAR_WIDTH - drawn), "$border"), wrap=False), *names]
 
 
 def compact(n: int) -> str:
@@ -63,6 +95,11 @@ def compact(n: int) -> str:
 def file_row(name: str):
     return Clickable(Text(name, style="$secondary", wrap=False), on_click=cmd_edit, value=name, key=("file", name),
                      tip="open in the editor")
+
+
+def artifact_row(e: Entry):
+    return Clickable(Text(e.detail, style="$secondary", wrap=False), on_click=open_artifact, value=e.text,
+                     key=("artifact", e.text), tip="show it on the whiteboard")
 
 
 def note_row(note: Note):
@@ -81,17 +118,43 @@ def file_read(e: Entry) -> str:
 
 def sections(m: Chat):
     """Those with nothing to say stay out, except the ones that tell what the agent knows about the project."""
-    files = list(dict.fromkeys(filter(None, map(file_read, m.entries))))
-    tools = Counter(e.text for e in m.entries if e.role == "tool")
     yield context_section(m)
+    yield from at_work(m)
+    yield from results(m)
+    yield from known(m)
+    if rows := machine_rows(m):
+        yield side_section(m, "System", "", *rows)
+
+
+def at_work(m: Chat):
+    """What the agent is on, and what runs beside it."""
     if m.quest:
         yield side_section(m, "Goals", f"{m.quest.met}/{len(m.quest.goals)}", *goal_rows(m))
+    if m.loop:
+        yield side_section(m, "Loop", span(m.loop.every) if m.loop.every else "its own pace", *loop_rows(m.loop))
     if m.plan:
         yield side_section(m, "Plan", progress(m), *map(step_row, m.plan))
     if m.handed:
         yield side_section(m, "Handed out", counted(len(m.handed), "task"), *handed_rows(m))
     if m.tasks:
-        yield side_section(m, "Tasks", running_summary(m), *(task_row(t) for t in reversed(m.tasks)))
+        agents, commands = ([t for t in reversed(m.tasks) if t.command == one] for one in (False, True))
+        if agents:
+            yield side_section(m, "Sub-agents", tally(agents), *map(task_row, agents))
+        if commands:
+            yield side_section(m, "Background", tally(commands), *map(task_row, commands))
+    if servers := servers_here(m):
+        yield side_section(m, "Servers", str(len(servers)), *map(server_row, servers))
+
+
+def results(m: Chat):
+    """What it drew, the files it made, changed and read, and the tools it used."""
+    files = list(dict.fromkeys(filter(None, map(file_read, m.entries))))
+    tools = Counter(e.text for e in m.entries if e.role == "tool")
+    if shown := m.artifacts:
+        yield side_section(m, "Artifacts", str(len(shown)), *map(artifact_row, reversed(shown)))
+    if made := [e.path for e in reversed(m.edits) if e.made]:
+        more = [link_row(f"{len(made) - OUTPUTS_SHOWN} more", cmd_changes, "outputs")] * (len(made) > OUTPUTS_SHOWN)
+        yield side_section(m, "Outputs", str(len(made)), *map(file_row, made[:OUTPUTS_SHOWN]), *more)
     if m.edits:
         yield side_section(m, "Changes", str(len(m.edits)), *(change_row(e) for e in reversed(m.edits)))
     if files:
@@ -99,12 +162,40 @@ def sections(m: Chat):
     if tools:
         yield side_section(m, "Tools", counted(tools.total(), "call"),
                            *(fact(f"{n}×", name) for name, n in tools.items()))
+
+
+def known(m: Chat):
+    """What it can count on: the servers, the instructions and the memory."""
+    if here := on_here(m):
+        yield side_section(m, "MCP", str(len(here)), *(mcp_row(m, s.name) for s in here))
     if not m.home:
         yield side_section(m, "Instructions", m.instructions or "none",
                            file_row(m.instructions) if m.instructions else Text(NO_INSTRUCTIONS, style="$muted"))
     yield side_section(m, "Memory", counted(len(m.notes), "note"),
                        *(map(note_row, m.notes) if m.notes else [Text("none yet", style="$muted")]),
                        *([changes_row(m)] if m.reviewed else []))
+
+
+def mcp_row(m: Chat, name: str):
+    """They start with each answer: until the first one, nobody knows."""
+    known = dict(m.seen)
+    if name in m.off:
+        color, state = "$muted", "off here"
+    elif name not in known:
+        color, state = "$muted", "on"
+    else:
+        color, state = ("$error", "did not start") if known[name] else ("$success", "connected")
+    row = Row(Text("● ", style=color, wrap=False), Text(name, wrap=False, grow=1), Text(f" {state}", style=color,
+                                                                                       wrap=False))
+    return Clickable(row, on_click=open_servers, key=("mcp", name), tip=known.get(name) or "see the servers (alt+s)")
+
+
+def open_servers(m: Chat):
+    return open_settings(m, section=TOOLS_SECTION)
+
+
+def link_row(text: str, on_click, key: str):
+    return Clickable(Text(text, style="$muted", wrap=False), on_click=on_click, key=key)
 
 
 def changes_row(m: Chat):
@@ -119,8 +210,7 @@ def sidebar(m: Chat):
         with Box(padding=BESIDE_BAR), Col():
             yield Clickable(Row(Text(m.name, style="bold", wrap=False, grow=1), Text(f" {PENCIL}", style="$muted")),
                             on_click=cmd_rename, key="title", tip="click to rename the conversation (/rename)")
-            if m.branch:
-                yield fact("branch", m.branch)
+            yield fact(PLACE, f"· branch {m.branch}" if m.branch else "")
         yield Viewport(Box(Col(*sections(m), gap=1), padding=BESIDE_BAR), grow=1)
         where = "apart from the projects" if m.home else str(m.root)
         yield Box(Text(where, style="$muted", wrap=False), padding=BESIDE_BAR)

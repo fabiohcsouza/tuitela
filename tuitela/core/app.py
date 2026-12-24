@@ -23,6 +23,7 @@ import inspect
 import sys
 import time
 from collections.abc import Callable, Iterable
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -61,7 +62,7 @@ from .keys import ESC_DELAY, Click, Copies, Key, KeyParser, MouseMove, Paste, Pr
 from .pilot import Pilot, Stop, Sync, Tour
 from .routing import AppKeys, Quit, quit
 from .selection import CLICK_SERIES_SECONDS, SERIES_LENGTH, MouseSelection, select_step
-from .terminal import HeadlessTerminal, open_terminal
+from .terminal import HeadlessTerminal, held_stderr, open_terminal
 from .update import Timer, Update
 from .worker import CancelWork, Jobs, Work, callback, end_jobs, run_job_now, start_job
 
@@ -289,7 +290,8 @@ class App(Commands, Dev, Drawing):
             raise ValueError("run: tour= sets the pace of an autopilot script: pass autopilot= too")
         self._cues = Cues(tour) if tour is not None else None
         try:
-            asyncio.run(self._main(autopilot, HeadlessTerminal(size) if headless else None))
+            with nullcontext() if headless else held_stderr():
+                asyncio.run(self._main(autopilot, HeadlessTerminal(size) if headless else None))
         finally:
             if self._meter is not None and profiling():
                 sys.stderr.write(self._meter.report())

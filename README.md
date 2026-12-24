@@ -440,7 +440,7 @@ App(Signup(), signup_view).run()
 Focus lives in the App, not in your model. The first widget drawn starts with it; tab and shift+tab follow the
 order of the view; a click focuses the widget under the pointer; `focusable=False` keeps a widget out of the
 tab order. From code, `fx.focus("path")` focuses the widget whose state is at that field path, and `fx.focus_back()`
-returns to where the focus was:
+returns to where the focus was; `fx.focus_next()` and `fx.focus_previous()` do what tab and shift+tab do:
 
 ```python
 from tuitela import List, fx
@@ -566,11 +566,12 @@ that context in the model while the dialog is open.
 | `fx.choose(question, options)` | `on_pick(m, option)`, `on_cancel(m)` |
 | `fx.alert(*body, title=)` | `on_close(m)` |
 | `fx.find(items, preview=)`: items are `str`, `(text, value)` or `(text, value, note)`; `ListGroup(label)` puts a header over them | `on_pick(m, value)`, `on_cancel(m)` |
-| `fx.menu(items, at=(x, y))` | `on_pick(m, label)`, `on_cancel(m)` |
+| `fx.menu(items, at=(x, y))`, or `by=` the `key` of a widget to open next to it; `current=` marks one item, and `MenuItem(label, checked=)` is a switch that leaves the menu open | `on_pick(m, label)`, for a switch at each flip; `on_cancel(m)` |
 | `fx.pick_file(start, only_dirs=, save=, name=)` | `on_pick(m, path)`, `on_cancel(m)` |
 | `fx.pick_date(initial)` | `on_pick(m, date)`, `on_cancel(m)` |
 | `fx.pick_color(initial)` | `on_pick(m, "#rrggbb")`, `on_cancel(m)` |
 | `fx.pick_theme()` | `on_pick(m, name)`, `on_cancel(m)` |
+| `fx.pick_look(more=, on_change=)` | `on_change(m, change)`, only for the settings in `more` |
 | `fx.settings([Setting(...)])`: on/off, `options=` or a number with `minimum=`, `maximum=` | `on_change(m, change)` on each change, `on_close(m)` |
 | `fx.work(fn, name=, own_thread=, stop=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
 | `fx.run(argv)`: hands the terminal to a program (an editor, a pager) | `on_done(m, returncode)` |
@@ -578,8 +579,7 @@ that context in the model while the dialog is open.
 Other effects: `fx.toast(message, kind, title, subtitle=)` (a box in the corner, its border in the color of the
 kind, the title on the top border and the subtitle on the bottom one), `fx.copy(text)` (clipboard over OSC 52),
 `fx.screenshot(path)` (the frame on screen to a file: `.svg`, `.ans` or plain text),
-`fx.focus(path)`,
-`fx.focus_back()`, `fx.push(...)`, `fx.pop(value)`, `fx.send(msg)` and `fx.cancel(name)` for a running job.
+`fx.focus(path)`, `fx.focus_back()`, `fx.focus_next()`, `fx.focus_previous()`, `fx.push(...)`, `fx.pop(value)`, `fx.send(msg)` and `fx.cancel(name)` for a running job.
 
 `work` runs a function or a generator in a thread, or an async function or async generator on the event loop.
 Each `yield` calls `on_progress`. A new job with a running job's name replaces it. A job with no `on_error`
@@ -716,7 +716,8 @@ App(Main(), main, main_view).run()
 
 The path is a field name, a dotted path (`"pages.1"`) or a tuple (`("pages", 1)`). It can also be a property of
 the model, so the open page of a gallery can be mounted: `update.mount(Shell.path, Shell.page_update)`.
-`update.mount(other)` adds another `Update` on the same model, to split a big update by screen.
+`update.mount(other)` adds another `Update` on the same model, to split a big update by screen. With
+`when="configuring", takes_keys=True`, it is a page that covers the others: while it applies, every key goes to it alone.
 
 ### Animation
 
@@ -776,6 +777,7 @@ App(Stopwatch(), themed_view, theme="nord").run()
 There are 13 built-in themes: `tokyo-night` (the default), `catppuccin-mocha`, `catppuccin-latte`, `dracula`,
 `everforest`, `gruvbox`, `kanagawa`, `light`, `nord`, `one-dark`, `rose-pine`, `solarized-dark` and
 `solarized-light`. `ctrl+t` opens the theme picker with a live preview; `fx.pick_theme()` does the same from code.
+`fx.pick_look()` opens a dialog with the theme, the borders and the look of each widget, applied as they change.
 The color mode (truecolor, 256, 16, none) is detected and `NO_COLOR` is respected.
 
 The theme, the default border, the solid look, the color mode and the default look of each widget with more than
@@ -937,12 +939,12 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 **Effects and dialogs**, all in `fx` (`from tuitela import fx`)
 
-- `fx.toast` (`Toast`, drawn by `Toasts`); `fx.copy`; `fx.focus`, `fx.focus_back`; `fx.send`; `fx.push`,
-  `fx.pop`; `fx.run`; `fx.look`; `fx.quit`.
+- `fx.toast` (`Toast`, drawn by `Toasts`); `fx.copy`; `fx.focus`, `fx.focus_back`,
+  `fx.focus_next`, `fx.focus_previous`; `fx.send`; `fx.push`, `fx.pop`; `fx.run`; `fx.look`; `fx.quit`.
 - `fx.work`, `fx.cancel`: background jobs.
 - `fx.confirm`, `fx.prompt`, `fx.choose`, `fx.alert`, `fx.find`, `fx.menu`: questions and pickers.
-- `fx.pick_file`, `fx.pick_date`, `fx.pick_color`, `fx.pick_theme`, `fx.settings` with `Setting` and `Change`;
-  `ThemePicker`.
+- `fx.pick_file`, `fx.pick_date`, `fx.pick_color`, `fx.pick_theme`, `fx.pick_look`, `fx.settings` with `Setting` and
+  `Change`; `ThemePicker`.
 
 **Layout**
 
@@ -976,7 +978,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
   scrolls to keep the active one in sight; `trailing=` an item after the last tab, such as a "+" that opens a new
   one); `Finder`, `FinderState`,
   `fuzzy_match`; `Log`, `LogState`, `LogHandler` and `Logged` (the `logging` module into a
-  `Log`); `Markdown` (`toc=True`: its headings beside it); `Code` (`marks=` in the gutter).
+  `Log`); `Markdown` (`toc=True`: its headings beside it; `on_run=`:
+  a ▶ on the blocks of shell commands); `Code` (`marks=` in the gutter).
 - `Pretty` (any Python value), `Traceback` (an exception), `Bullets` (•, 1., a., i. lists).
 
 **Feedback**
@@ -1015,7 +1018,7 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 **Terminal**
 
 - `Terminal`, `TerminalState`: a shell or any program inside a widget (Linux, macOS and
-  Windows 10 1809 or newer, through ConPTY).
+  Windows 10 1809 or newer, through ConPTY). With `App(select=True)` a drag copies its output.
 
 **Drawing and styles**
 
@@ -1120,33 +1123,97 @@ at any address compatible with the API of OpenAI or of Anthropic. A form asks fo
 too. `/model` then lists the models of every provider you added, and the next chat starts with the one you picked last.
 
 Several conversations run at once, each in its own project: `ctrl+n` opens one while the others go on, `alt+↑` and
-`alt+↓` move between them, `ctrl+g` finds one and `alt+p` opens another folder. The list on the left (from 134
-columns; a summary line on a narrower terminal) says what each agent is doing: Working, Needs input, Ready for
-review, Failed or Idle.
+`alt+↓` move between them, `ctrl+g` finds one and `alt+p` opens another folder. Each one is a tab over the conversation,
+with `×` to close it and `+` for a new one. The list on the left (from 134 columns) says what each agent is doing,
+with its sub-agents under it. Under the list is how many conversations are in each state, and a click goes to the next
+one: Needs input, Working, Ready for review, Idle or Failed.
+
+"archive" in `ctrl+p` takes chats and projects you are done with off the lists. A project goes with its chats, and Home
+no longer hands it tasks. Nothing is deleted, no file of the project is touched, and "bring back" lists them: opening one
+brings it back, as opening its folder does.
+
+The row under the field tells where the agent works (the folder, this computer or a remote one, the branch) and what
+answers: the tools, the model and the thinking, each with a menu. Every conversation has its own. The tools are the web
+search and the MCP servers of the project, and you switch several without closing the menu. Each sub-agent can have a
+model too: you pick it in `/agents`, or ask the assistant for one ("open a sub-agent with haiku").
+
+The row over the field has the permission mode, the cost, the time worked, and buttons for the changes, the plan, the
+tasks and the panels. While the assistant works, its plan is a list there, with the time of the current step. Under
+each answer is who wrote it, in how long and how fast.
+
+`+` in the field mentions a file, runs a command or adds tools. `alt+r` records what you say, and again writes it in
+the field, for you to read before it goes. It needs `pw-record` or `arecord`, and OpenAI or Groq among your providers:
+the recording goes to that provider and is then deleted.
+
+`f2` opens the settings in a window, in sections with a search: general, model, providers, agents, skills, tools,
+variables, rules and memory. A file opened from there comes back to the same row when you close it.
+
+`alt+l` opens the look: the theme, the borders and how tabs, fields, progress and spinners are drawn. The chat keeps it.
+
+Agents, skills and rules are files of yours, listed in the settings (`/agents`, `/skills`), each one on in every project
+or only in some:
+
+- An **agent** is a sub-agent with its own instructions and model, and may change files or only read. You can
+  also rewrite the instructions of the assistant, of Home and of the three sub-agents it starts with, and
+  go back to the original.
+- A **skill** says how to do something: a folder with a `SKILL.md` and other files, such as examples and scripts. The
+  assistant reads its description and opens the rest when the task calls for it; `/its-name` in the field asks for it.
+- A **rule** goes in the instructions of every agent where it is on.
+
+You write them in the editor of the chat, or bring skills from a git repository by its address (`owner/repo` on GitHub).
+A list shows what the repository has, with the whole text of each skill and a warning where one looks risky. Nothing in
+it runs, only the ones you accept are kept, and they stay off until you turn them on. "Look for a new version" shows
+what changed before it takes the place of yours. What you remove goes to an archive.
+
+The assistant can answer with something to look at instead of words: an artifact, made of components of tuitela. It has
+tables, bars, lines, heatmaps, diagrams, trees, steps, progress, code, differences, pixel drawings, boxes, columns and
+buttons that write a request in the field for you to send. It sends them as data, which the chat checks and draws; no
+code runs. An artifact stays in the conversation, and `f9` opens the whiteboard beside it, with the last version of
+each one. Ask for a change and the new version takes the place of the old.
 
 The assistant hands work to three sub-agents (an explorer and a reviewer that only read, and a worker that writes),
-and leaves commands such as a development server running. The Tasks section on the right and `/tasks` show what each
-one is doing, with a button to stop it; the commands stop when the chat closes. Agents of different conversations
+and leaves commands such as a development server running. The panel on the right and `/tasks` show what each
+one is doing, with a button to stop it; the commands stop when the chat closes.
+
+Each sub-agent is a chat. A click on it opens a window over the conversation with what it was asked, its thinking, its
+tools and its answer, and a field to write to it. While it works, your message reaches it at its next step; after that,
+it goes on from where it ended, with the permissions of the conversation, and the assistant is not told. It starts with
+the task the assistant wrote and, when the assistant finds that it needs it, with a copy of the conversation. `esc`
+goes back and `ctrl+c` stops it.
+
+Agents of different conversations
 write to each other: a message wakes an idle one, up to five times in a row until you write again, and what it does
 then always asks first, whatever the mode of its conversation. A message nobody read before the chat closed is there
 when its conversation opens again.
 
 `alt+a` goes to Home, a chat that is always there, first in the list and apart from the projects. It opens with the app
 as you left it, and `/clear` is what empties it. Talk to it about anything, or ask it to hand a task to a project: it
-opens a chat there, in the background, and the answer comes back to it as a message. It has no files and no commands; an
-MCP server works there once you turn it on for Home. It only opens chats in projects you have opened before, or in
-`~/.config/tuitela-chat/general` for what belongs to no project, up to five in one answer, and the chat it opens starts
-in `read-only`. When a message of another chat or a goal started its turn, it asks before each one. "Handed out", in the
-panel on the right, has the last 20 tasks with the state of each, and a click opens the chat. With two windows of the
-chat open, Home is in the first.
+opens a chat there, in the background, and the answer comes back to it as a message. It has no files and runs no
+commands, but it reads its terminal (`f3`) as the others do. An MCP server works there once you turn it on for Home. It
+only opens chats in projects you have opened before, or in `~/.config/tuitela-chat/general` for what belongs to no
+project, up to five in one answer, and the chat it opens starts in `read-only`. When a message of another chat or a goal
+started its turn, it asks before each one. "Handed out", in the panel on the right, has the last 20 tasks with the state
+of each, and a click opens the chat. Ask it to archive a chat it opened, and it does once that chat is
+done. With two windows of the chat open, Home is in the first.
 
 `f6` opens the files of the project beside the conversation (in its place under 114 columns): the tree and the
 previews of the explorer example, and `enter` or `alt+e` opens a file in the modal editor, which opens and saves only
 inside the project. An open file follows what the agent writes; one with unsaved changes is kept, and saving it asks
 first. `f7` is focus mode: only the conversation, the files when they are open, the field and the permission mode.
 
-The panel on the right (`ctrl+b`) shows how full the context is, the plan the assistant wrote, its tasks, the files it
-changed and read, the tools it used, the instructions it follows and what it remembers. A changed file opens its diff,
+`f3` opens your own shell under the field, in the folder of the project. A drag selects its output and copies it. Blocks
+of commands in an answer have a `▶`, which runs them in that shell, as they show, when you click. It clears what was
+typed at the prompt, waits for a program that is running to end first, and asks before a block of more than 20 lines.
+When the command ends, the assistant goes on by itself from its output. The assistant can read
+this terminal and wait for a command to end, in every permission mode, with your keys and the secrets of `alt+v` masked;
+only you type in it. What it reads goes to the provider of the model: "Read the terminal", in the tools under the field,
+turns that off for a conversation.
+
+The panel on the right (`ctrl+b`) shows how full the context is, with what and how much is left before a summary, the
+plan, the sub-agents and the commands, the files the assistant made, changed and read, the tools it used, which MCP
+servers connected, the instructions it follows and what it remembers. On Linux it also has the CPU, the memory and the
+disk, and the servers running in the folder of the project, whoever started them, each with its port and a button that
+asks before it stops it. A changed file opens its diff,
 and a conversation stays Ready for review until you have looked at them all. The instructions are the project's
 `AGENTS.md` or `CLAUDE.md`. On a narrow terminal, which has no panel, `/plan`, `/tasks`, `/changes` and `/memory` open
 the same things.
@@ -1172,6 +1239,13 @@ allow meanwhile. It takes one goal at a time and goes to the next when it says t
 when a turn fails or with `esc`, and waits for you when it has a question or needs a permission. The last request can go
 a little over the dollars, since its price is known when it ends.
 
+`/loop 5m look at the tests` runs a prompt now and again every five minutes, in the same conversation; `/loop look at the
+tests every 5 minutes` is the same. Without an interval the assistant chooses when to go again, from a minute to an
+hour, and ends the loop by not choosing. You can write between two turns, and other chats can be on the screen. It ends
+when the assistant finds nothing left to do, after 50 turns or one dollar (when the price of the model is known), when
+one of its turns fails, with `esc` during a turn, with `/loop stop`, or when the chat closes. Its turns have the
+permissions of the conversation, and a question waits for you. A message of another chat waits until the loop ends.
+
 `alt+v` keeps the tokens and settings the commands of the agent need, for every project or for one, each with a line
 that says when to use it. The agent reads the name and that line, never the value of a secret. A secret goes only to a
 command that asks for it by name, and the chat asks you each time, whatever the permission mode: the dialog shows the
@@ -1193,6 +1267,7 @@ Some rules hold in every permission mode, `full` included:
 - The file tools stay inside the project, and never open the keys, your hooks or your instructions.
 - An agent that repeats the same step is told to try something else.
 - The question shows the whole command: a long one wraps and scrolls.
+- A question of the assistant takes one of its options or an answer you write (`tab`).
 
 They read the text of a command, so a script the agent writes can get around them. For work you do not trust, run the
 chat in a container.

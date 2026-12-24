@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from pydantic_ai import RunContext
@@ -27,7 +29,10 @@ class WithoutState(WrapperWorkspace):
         return await self.wrapped.run((*self.prefix, *argv), env=env, timeout=timeout, cwd=cwd)
 
 
+@dataclass
 class ProjectWorkspace(LocalWorkspace):
+    shown: tuple[Path, ...] = ()  # folders of the state folder that commands can read: those of the skills
+
     def get_workspace(self, ctx: RunContext[Any], *, ref: WorkspaceRef | None) -> WorkspaceBackend | None:
-        backend, prefix = super().get_workspace(ctx, ref=ref), without_state()
+        backend, prefix = super().get_workspace(ctx, ref=ref), without_state(shown=self.shown)
         return WithoutState(Workspace(backend), prefix) if backend is not None and prefix else backend

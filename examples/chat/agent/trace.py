@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import difflib
 import time
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -16,10 +17,13 @@ from pydantic_ai.exceptions import ApprovalRequired, CallDeferred, ModelRetry
 from pydantic_ai.messages import ModelResponse
 
 from .bridge import Bridge, Changed, Traced
+from .config import ANSWERS, SETUP, TOOLS, YOU
+from .prices import counted_tokens
 from .providers import error_text
 
 DETAIL_CHARS = 8_000  # kept of each step: a conversation keeps hundreds of them
 FILE_WRITES = ("write_file", "edit_file")
+KINDS = {"system-prompt": SETUP, "user-prompt": YOU, "text": ANSWERS, "thinking": ANSWERS}  # any other is of a tool
 COMPARED_BYTES = 1_000_000  # a larger file is not compared
 TOO_LARGE = "too large to show what changed"
 
@@ -47,6 +51,16 @@ def sent_text(ctx: RunContext[Any], request: Any) -> str:
     return cut("\n\n".join(lines))
 
 
+def shares_of(request: Any) -> tuple[tuple[str, int], ...]:
+    """What the context is made of: (kind, characters). Tokens of each kind, nobody tells."""
+    params = request.model_request_parameters
+    about_tools = sum(len(t.description or "") + len(str(t.parameters_json_schema)) for t in params.function_tools)
+    sizes = Counter({SETUP: about_tools + sum(len(part.content) for part in params.instruction_parts or ())})
+    for part in (part for message in request.messages for part in message.parts):
+        sizes[KINDS.get(part.part_kind, TOOLS)] += len(part_text(part))
+    return tuple((kind, sizes[kind]) for kind in (SETUP, YOU, ANSWERS, TOOLS) if sizes[kind])
+
+
 def content_of(path: Path) -> str | None:
     """The text of a file, empty when there is none yet; None for one too large to compare."""
     try:
@@ -72,9 +86,11 @@ class Trace(AbstractCapability[Any]):
     root: Path
     who: str = ""  # the sub-agent; empty for the assistant
 
-    def note(self, kind: str, title: str, detail: str = "", *, since: float | None = None, context: int = 0) -> None:
+    def note(self, kind: str, title: str, detail: str = "", *, since: float | None = None, context: int = 0,
+             wrote: int = 0, shares: tuple[tuple[str, int], ...] = ()) -> None:
         seconds = 0.0 if since is None else time.monotonic() - since
-        self.bridge.note(Traced(self.bridge.run, kind, title, detail, seconds, self.who, context))
+        self.bridge.note(Traced(self.bridge.run, kind, title, detail, seconds, self.who, context, wrote,
+                                shares))
 
     async def wrap_model_request(self, ctx: RunContext[Any], *, request_context: Any, handler: Any) -> ModelResponse:
         tools = len(request_context.model_request_parameters.function_tools)
@@ -83,9 +99,10 @@ class Trace(AbstractCapability[Any]):
         since = time.monotonic()
         response = await handler(request_context)  # an error reaches the pane by `Failed` or `TaskEnded`
         usage = response.usage
+        self.bridge.count(ctx.model, counted_tokens(usage))
         used, wrote = usage.input_tokens or 0, usage.output_tokens or 0
         self.note("answer", f"{used:,} tokens in, {wrote:,} out", cut("\n\n".join(map(part_text, response.parts))),
-                  since=since, context=used + wrote)
+                  since=since, context=used + wrote, wrote=wrote, shares=() if self.who else shares_of(request_context))
         return response
 
     async def on_run_error(self, ctx: RunContext[Any], *, error: BaseException) -> Any:
@@ -126,5 +143,5 @@ class Trace(AbstractCapability[Any]):
         after = await asyncio.to_thread(content_of, path)
         if before != after or after is None or path.exists() != existed:
             diff = await asyncio.to_thread(hunks, before, after)
-            self.bridge.note(Changed(self.bridge.run, name, diff))
+            self.bridge.note(Changed(self.bridge.run, name, diff, made=not existed))
         return result

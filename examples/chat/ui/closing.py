@@ -9,6 +9,7 @@ import sys
 from tuitela import App
 
 from ..agent.background import stop_commands
+from ..agent.voice import drop_all
 
 CLOSED_BY = (signal.SIGTERM,) if os.name == "nt" else (signal.SIGTERM, signal.SIGHUP)  # killed; terminal closed
 SIGNALLED = 128  # what a shell adds to the signal in the exit code
@@ -27,4 +28,5 @@ def run(app: App, **how) -> None:
     try:
         app.run(**how)
     finally:
+        drop_all()
         stop_commands([(c.root, c.id) for t in app.base_model().talks for c in t.commands])

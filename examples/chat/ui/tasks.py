@@ -14,17 +14,18 @@ from tuitela import Clickable, Col, Row, Spinner, Text, Viewport, fx
 from ..agent.background import CommandSeen, command_tool
 from ..agent.bridge import Traced
 from ..agent.shell import CHECK, START, STOP, is_over, started_id
-from ..agent.tasks import TaskAssigned, TaskDetached, TaskEnded, TaskStep
+from ..agent.tasks import DELEGATE, TaskAssigned, TaskDetached, TaskEnded, TaskSaid
 from .chats import switch
+from .crew import model_of, short_model
 from .debug import traced
-from .state import BROKEN, DONE, RUNNING, STOPPED, Chat, Entry, Task
+from .entries import joined, latest
+from .state import BROKEN, DONE, RUNNING, STOPPED, Aside, Chat, Entry, Task
 from .tool_text import arguments, plain_args, short_result
 
-STEPS_KEPT = 100  # of each sub-agent
 TASKS_KEPT = 30  # in the panel, the latest; one still running is never dropped
 ICONS = {DONE: ("✓", "$success"), BROKEN: ("×", "$error"), STOPPED: ("■", "$muted")}
 STOP_IT, LEAVE_IT = "Stop it", "Close"
-LAST_LINES = 8  # of the steps and of the output, in the dialog of a running task
+LAST_LINES = 8  # of the output, in the dialog of a running command
 TASK_WIDTH = 80
 MINUTE = 60
 
@@ -47,15 +48,23 @@ def find_task(m: Chat, task_id: str) -> Task | None:
 
 
 def assigned(m: Chat, msg: TaskAssigned) -> Chat:
-    return add_task(m, Task(id=msg.id, name=msg.agent, title=msg.prompt, root=m.root, started=time.monotonic()))
+    return add_task(m, Task(id=msg.id, name=msg.agent, title=msg.prompt, root=m.root, started=time.monotonic(),
+                            model=picked_model(m, msg), team=m.team,
+                            entries=(Entry("peer", msg.prompt, "the assistant"),)))
 
 
-def stepped(m: Chat, msg: TaskStep) -> Chat:
+def picked_model(m: Chat, msg: TaskAssigned) -> str:
+    """The news of the harness do not tell the model: the call that made the task does, else it is the one you picked
+    for this sub-agent, or that of the assistant."""
+    calls = (arguments(e.detail) or {} for e in reversed(m.entries) if e.role == "tool" and e.text == DELEGATE)
+    call = next((args for args in calls if args.get("task") == msg.prompt), {})
+    asked = call.get("model", "None")  # the text of a null
+    return asked if asked not in ("", "None") else model_of(m, msg.agent) or m.model_name
+
+
+def agent_said(m: Chat, msg: TaskSaid) -> Chat:
     task = find_task(m, msg.id)
-    if task is None:
-        return m
-    step = " ".join(part for part in (msg.text, plain_args(msg.args) if msg.args else "") if part)
-    return change_task(m, msg.id, steps=(*task.steps, step)[-STEPS_KEPT:])
+    return m if task is None else change_task(m, msg.id, entries=joined(task.entries, msg.said))
 
 
 def detached(m: Chat, msg: TaskDetached) -> Chat:
@@ -68,7 +77,8 @@ def ended(m: Chat, msg: TaskEnded) -> Chat:
     task = find_task(m, msg.id)
     if task is None:
         return m
-    m = change_task(m, msg.id, state=msg.outcome, output=msg.output, ended=time.monotonic())
+    m = change_task(m, msg.id, state=msg.outcome, output=msg.output, ended=time.monotonic(),
+                    entries=with_end(task.entries, msg))
     if msg.outcome == "failed":
         m = traced(m, Traced(msg.run, "error", "it failed", msg.output, who=task.name))
     if not task.detached:
@@ -77,11 +87,19 @@ def ended(m: Chat, msg: TaskEnded) -> Chat:
     return m.add(Entry("tool", task.name, f"{call}\n{short_result(msg.output or msg.outcome)}", received=msg.output))
 
 
+def with_end(entries: tuple[Entry, ...], msg: TaskEnded) -> tuple[Entry, ...]:
+    """Its report is its last answer, which is there already when it came as it was written."""
+    if msg.outcome == DONE:
+        return entries if not msg.output or entries[-1].role == "assistant" else (*entries,
+                                                                                  Entry("assistant", msg.output))
+    return (*entries, Entry("error", msg.output or msg.outcome))
+
+
 def settle_agents(m: Chat) -> Chat:
     """The answer ended: a sub-agent that had not finished was stopped with it."""
     now = time.monotonic()
-    return m.set(tasks=tuple(t.set(state=STOPPED, ended=now) if t.state == RUNNING and not t.command else t
-                             for t in m.tasks))
+    return m.set(tasks=tuple(t.set(state=STOPPED, ended=now) if t.state == RUNNING and not t.command and t.token is None
+                             else t for t in m.tasks))
 
 
 # ---------------------------------------------------------------- commands in the background
@@ -129,7 +147,10 @@ def stop_task(m: Chat, task_id: str):
         return m
     if task.command:
         return m, command_tool(task.root, STOP, task.id)  # it leaves the list once it really stopped
-    team = m.team
+    if task.token is not None:
+        task.token.cancel()  # side effect on purpose: stops the stream in progress
+        return m
+    team = task.team
 
     async def cancel() -> None:
         await asyncio.shield(team.cancel(task_id))
@@ -141,42 +162,64 @@ def stop_task(m: Chat, task_id: str):
 
 
 def seconds(task: Task) -> str:
-    spent = int((task.ended or time.monotonic()) - task.started)
-    return f"{spent // MINUTE}m{spent % MINUTE:02d}s" if spent >= MINUTE else f"{spent}s"
+    return lasted((task.ended or time.monotonic()) - task.started)
+
+
+def lasted(seconds: float) -> str:
+    """"42s", "3m59s", "28h48m"."""
+    minutes, rest = divmod(int(seconds), MINUTE)
+    hours, left = divmod(minutes, MINUTE)
+    return f"{hours}h{left:02d}m" if hours else f"{minutes}m{rest:02d}s" if minutes else f"{rest}s"
 
 
 def task_row(task: Task):
-    """Two lines, three for a sub-agent at work: who and for how long, what for, and what it is doing now."""
+    """Who and for how long, the model of a sub-agent, what for, and what it is doing now."""
     icon = Spinner() if task.state == RUNNING else Text(ICONS[task.state][0], style=ICONS[task.state][1], wrap=False)
     lines = [Row(icon, Text(" "), Text(task.name, style="bold", wrap=False, grow=1),
                  Text(seconds(task), style="$muted", wrap=False)),
              Text(f"  {first_line(task.title)}", style="$muted", wrap=False)]
-    if task.state == RUNNING and task.steps:
-        lines.append(Text(f"  {first_line(task.steps[-1])}", style="$secondary", wrap=False))
-    return Clickable(Col(*lines), on_click=open_task, value=task.id, key=("task", task.id))
+    if task.model:
+        lines.insert(1, Text(f"  {short_model(task.model)}", style="$muted", wrap=False))
+    if task.state == RUNNING and (now := doing(task)):
+        lines.append(Text(f"  {now}", style="$secondary", wrap=False))
+    row = Clickable(Col(*lines), on_click=open_task, value=task.id, key=("task", task.id), grow=1)
+    if task.state != RUNNING:
+        return row
+    return Row(row, Clickable(Text(" ■", style="$error", wrap=False), on_click=stop_task, value=task.id,
+                              key=("stop", task.id), tip="stop it"))
+
+
+def doing(task: Task) -> str:
+    """The last tool a sub-agent called, with what for."""
+    i = latest(task.entries, "tool")
+    return "" if i is None else f"{task.entries[i].text} {plain_args(first_line(task.entries[i].detail))}"
 
 
 def first_line(text: str) -> str:
     return text.strip().split("\n")[0]
 
 
-def running_summary(m: Chat) -> str:
-    n = len(m.running_tasks)
-    return f"{n} running" if n else str(len(m.tasks))
+def tally(tasks: Sequence[Task]) -> str:
+    """"1 running · 3 done · 1 failed": those there are."""
+    states = [t.state for t in tasks]
+    counted = ((states.count(RUNNING), "running"), (states.count(DONE) + states.count(STOPPED), "done"),
+               (states.count(BROKEN), "failed"))
+    return " · ".join(f"{n} {name}" for n, name in counted if n)
 
 
 def open_task(m: Chat, task_id: str):
-    """A dialog with a task as it is now: the work it was given, its steps and its report or output. One still
-    running can be stopped here, and shows only the end of each part, so the buttons stay in sight."""
+    """The chat of a sub-agent; of a command, a dialog with it as it is now. One still running can be stopped
+    there, and shows only the end of what it printed, so the buttons stay in sight."""
     task = find_task(m, task_id)
     if task is None:
         return m
+    if not task.command:
+        return m.set(aside=Aside(task.id)), fx.focus(("aside", "draft"))
     last = LAST_LINES if task.state == RUNNING else None
     lines: list = [Text(first_line(task.title) if last else task.title), Text("")]
-    lines += [Text(f"· {step}", style="$muted", wrap=last is None) for step in tail(task.steps, last)]
     if task.output:
-        lines += [Text("")] * bool(task.steps) + [Text(line) for line in tail(task.output.split("\n"), last)]
-    title = f"{task.name} · {task.state} · {seconds(task)}"
+        lines += [Text(line) for line in tail(task.output.split("\n"), last)]
+    title = " · ".join((task.name, task.state, seconds(task)))
     if last is None:
         return m, fx.alert(Viewport(Col(*lines), grow=1), title=title, width=TASK_WIDTH)
     return m, fx.choose("", (LEAVE_IT, STOP_IT), title=title, body=lines, on_pick=partial(picked, task_id=task_id))

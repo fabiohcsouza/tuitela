@@ -64,7 +64,7 @@ def chat(**kw) -> Tester:
 
 
 def pick(t: Tester, name: str) -> Tester:
-    return t.press("alt+c").type(name).press("enter")
+    return t.press("alt+c", "/").type(f"providers {name}").press("enter", "enter")
 
 
 def saved() -> Path:
@@ -124,7 +124,7 @@ def test_a_message_without_a_provider_opens_the_list_and_stays_in_the_field():
     t = chat()
     assert "alt+c" in t.screen()  # on the welcome card
     t.type("hello").press("enter")
-    assert "Connect a provider" in t.screen() and t.model.draft.value == "hello" and t.model.entries == ()
+    assert "Another provider" in t.screen() and t.model.draft.value == "hello" and t.model.entries == ()
 
 
 def test_a_message_with_other_providers_asks_for_a_model():
@@ -311,8 +311,7 @@ def service():
 
 
 def test_a_change_with_the_key_left_empty_keeps_it(asked):
-    t = chat(providers=(GATEWAY,))
-    t.press("alt+c").type("my gateway").press("enter")
+    t = pick(chat(providers=(GATEWAY,)), "my gateway")
     t.press("enter")  # Change
     assert "empty keeps the one saved" in t.screen()
     t.press("tab", "tab", "tab", "enter")
@@ -417,7 +416,7 @@ def test_an_error_of_a_sub_agent_does_not_repeat_the_key(service, tmp_path, capl
 def test_saves_at_the_same_time_keep_every_key():
     many = [Provider(f"p{i}", f"P{i}", GATEWAY.url, KEY) for i in range(20)]
     with ThreadPoolExecutor() as pool:
-        assert list(pool.map(run_now, map(save_provider, many))) == [None] * len(many)
+        assert list(pool.map(run_now, map(save_provider, many))) == [vault.Saved("providers")] * len(many)
     assert len(load_providers()[0]) == len(many)
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from typing import Any, NamedTuple
 
 from .providers import PRESETS, Provider
@@ -50,6 +51,23 @@ class Limits(NamedTuple):
         given, answered, read, written = (*tokens, 0, 0)[:4]
         return ((given - read - written) * self.given + answered * self.answered + read * (self.read or self.given)
                 + written * (self.written or self.given))
+
+
+Apart = tuple[tuple[str, tuple[int, ...]], ...]  # (model, tokens) of what other models than the assistant's used
+
+
+def turn_cost(tokens: tuple[int, ...], limits: Limits, apart: Apart, known: Mapping[str, Limits]) -> float:
+    """Of all the tokens of a turn, with those of the sub-agents that ran on another model at its own price.
+    One with no known price counts at the assistant's, or a limit of money would not see it."""
+    rest = [*tokens, 0, 0][:4]
+    others = 0.0
+    for name, used in apart:
+        price = known.get(name, Limits())
+        if not price.priced:
+            continue
+        others += price.cost(used)
+        rest = [max(0, left - n) for left, n in zip(rest, used, strict=True)]
+    return limits.cost(tuple(rest)) + others
 
 
 def counted_tokens(usage: Any) -> tuple[int, int, int, int]:

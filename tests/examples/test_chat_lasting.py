@@ -13,7 +13,7 @@ pytest.importorskip("pydantic_ai_harness")
 sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
 from chat.agent.bridge import GoalMet, Shortened
-from chat.agent.goals import SPENT, Work
+from chat.agent.goals import ALONE, SPENT, Work
 from chat.agent.lasting import AROUND, FOUND, search
 from chat.agent.models import _model_limits
 from chat.agent.prices import Limits
@@ -292,7 +292,7 @@ def test_the_agent_is_told_the_goal_and_says_when_it_is_met(tmp_path):
         else:
             yield {0: DeltaToolCall("finish_goal", '{"report": "all green"}')}
 
-    msgs = turn(FunctionModel(stream_function=model), tmp_path, work=Work("tests pass"))
+    msgs = turn(FunctionModel(stream_function=model), tmp_path, work=Work(ALONE.format(goal="tests pass")))
     assert "tests pass" in told[0] and GoalMet(1, "all green") in msgs and isinstance(msgs[-1], Done)
 
 

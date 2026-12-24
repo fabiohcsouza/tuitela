@@ -34,7 +34,7 @@ def home_loaded(m: Chat, msg: HomeLoaded):
         return m
     here, m = m.number, switch(m, HOME)
     new, title = m.entries, m.title
-    m = m.set(entries=with_mail((), m.mail)) if msg.saved is None else m.set(**restored(msg.saved))
+    m = m.set(entries=with_mail((), m.mail)) if msg.saved is None else m.set(**restored(m, msg.saved))
     came = {e.text for e in new if e.role == "peer"}  # they may be in the file of the messages nobody read too
     before = tuple(e for e in m.entries if e.role != "peer" or e.text not in came)
     m = m.set(entries=before + new, title=title or m.title, loading=False,
@@ -59,6 +59,7 @@ def chat_wanted(m: Chat, msg: NewChat) -> Chat:
         return m
     title = msg.title[:TITLE_CHARS]
     there = new_talk(m, msg.root).set(title=title)
+    there = there.set(model=msg.model) if msg.model else there
     msg.future.set_result(there.session)
     back = switch(there, m.number)
     return back.set(menu=m.menu, hist_pos=m.hist_pos, handed=(*m.handed, (there.session, title))[-HANDED_KEPT:])

@@ -14,15 +14,12 @@ from tuitela import (
     Key,
     ListState,
     Row,
-    Setting,
     Text,
     Viewport,
     fuzzy_filter,
     fx,
     set_at,
 )
-from tuitela.core.pty import SUPPORTED as PTY_SUPPORTED
-from tuitela.widgets.terminal import TerminalState
 
 from ..agent.build import resolve_model
 from ..agent.config import EFFORTS, MODES
@@ -31,15 +28,16 @@ from ..agent.store import list_sessions, load_session, save_prefs, save_session
 from ..agent.stream import compact
 from .bench.update import unsaved
 from .changes import cmd_changes
-from .chats import cmd_close, cmd_new, new_run, switch
-from .config import NO_PROVIDER, TERMINAL_KEY
+from .chats import cmd_close, cmd_new, dropped, new_run, stop_asides
+from .config import NO_PROVIDER
 from .connect import use_model
 from .goals import cmd_goals
+from .loop import cmd_loop
 from .mentions import match_files, mention_at_cursor
-from .notes import cmd_memory
 from .plan import cmd_plan
+from .settings.page import cmd_agents, cmd_memory, cmd_skills
 from .state import Chat, Entry, Talk, counted
-from .tasks import cmd_tasks
+from .tasks import change_task, cmd_tasks
 from .tidy import cmd_tidy
 
 SHORTCUTS = (
@@ -59,6 +57,7 @@ SHORTCUTS = (
     ("alt+v", "tokens and settings the agent can use, each with when to use it"),
     ("alt+s", "MCP servers: more tools, on or off for this project"),
     ("alt+h", "write Python that runs around the tools of the agent"),
+    ("alt+r", "speak: it records, and again writes it in the field (needs OpenAI or Groq)"),
     ("@", "mention a file (sent with the message)"),
     ("ctrl+o", "open/close the latest thinking (click opens any)"),
     ("ctrl+r", "show the latest answer as received (click the bullet of any message)"),
@@ -69,11 +68,13 @@ SHORTCUTS = (
     ("shift+tab", "switch the permission mode"),
     ("ctrl+b", "show/hide the side panel"),
     ("f4", "show/hide the list of chats"),
-    ("f3", "show/hide the terminal pane (your shell; f3 gives the keys back to the chat)"),
+    ("f3", "show/hide the terminal: your shell, where ▶ runs a command of an answer (f3 gives the keys back)"),
     ("f6", "show/hide the files of the project (enter edits one, :w saves it, :q closes it)"),
     ("f7", "focus mode: hide what surrounds the conversation"),
     ("f8", "show/hide the debug pane: each request, answer and tool of the agents"),
+    ("f9", "show/hide the whiteboard: the charts, tables and drawings of this conversation"),
     ("ctrl+t", "switch the theme"),
+    ("alt+l", "the look: borders, tabs, fields, spinner, colors"),
     ("ctrl+l", "clear the conversation"),
     ("?", "open this help"),
     ("ctrl+c", "stop or quit (asks first)"),
@@ -110,11 +111,13 @@ def edited(m: Chat, text: str):
 
 def exit_question(m: Chat) -> str:
     """`App(confirm_quit=...)`: ctrl+c and exit ask first."""
-    working = sum(t.busy for t in m.talks)
+    working = sum(t.busy or bool(t.turns_aside) for t in m.talks)
     lost = (" 1 chat is still working: that answer is lost." if working == 1
             else f" {working} chats are still working: those answers are lost.")
     left = sum(len(t.commands) for t in m.talks)
     stops = f" {counted(left, 'background command')} will be stopped." if left else ""
+    loops = sum(t.loop is not None for t in m.talks)
+    stops += f" {counted(loops, 'loop')} will end." if loops else ""
     changed = unsaved(m)
     loses = f" Unsaved changes in {', '.join(changed)} are lost." if changed else ""
     return f"Quit tuitela chat?{lost if working else ''}{stops}{loses} Conversations stay saved."
@@ -128,9 +131,13 @@ def cmd_clear(m: Chat, _arg: str):
 
 
 def do_clear(m: Chat):
+    stop_asides(m)
+    if m.busy:  # a loop or a message began a turn while the question was open
+        m = dropped(m)
     # a background command goes on, so it stays in sight
-    m = m.set(entries=(), history=(), tokens=(0, 0), context=0, cost=0.0, scroll=0, title="", edits=(),
-              failed=False, unseen=False, tasks=m.commands, plan=(), trace=ListState(), woken=0, quest=None, handed=())
+    m = m.set(entries=(), history=(), tokens=(0, 0), context=0, cost=0.0, last_cost=0.0, worked=0.0, shares=(),
+              scroll=0, title="", edits=(), failed=False, unseen=False, tasks=m.commands, plan=(), trace=ListState(),
+              woken=0, quest=None, loop=None, handed=(), aside=None, artifact="")
     return (m, autosave(m)) if m.home else m  # home opens again with what its file has
 
 
@@ -153,9 +160,10 @@ def renamed(m: Chat, name: str):
 def autosave(m: Talk):
     if not m.session or m.loading:
         return None
-    usage = {"tokens": list(m.tokens), "context": m.context, "cost": m.cost}
+    usage = {"tokens": list(m.tokens), "context": m.context, "cost": m.cost, "worked": m.worked}
+    setup = {"effort": m.effort, "crew": dict(m.crew), "off": list(m.off)}
     return save_session(m.session, m.model_name, [asdict(e) for e in m.entries], m.history, m.title, usage,
-                        str(m.root), m.plan, m.handed)
+                        str(m.root), m.plan, m.handed, setup)
 
 
 def cmd_compact(m: Chat, _arg: str = ""):
@@ -167,30 +175,6 @@ def cmd_compact(m: Chat, _arg: str = ""):
     m = new_run(m).set(busy=True, failed=False, started=time.monotonic(), token=None, scroll=0,
                        edits=tuple(e.set(seen=True) for e in m.edits))
     return m, compact(resolve_model(m.model, m.providers), m.history, m.run)
-
-
-def cmd_terminal(m: Chat):
-    """f3: show or hide a pane with your own shell, in the project folder. The assistant
-    cannot see or type in it; its commands still go through the Shell tool and the permission dialog."""
-    if m.term_open:
-        return m.set(term_open=False), fx.focus("draft")
-    if not PTY_SUPPORTED:
-        return m.add(Entry("error", "the terminal pane needs Linux, macOS or Windows 10 1809 or newer"))
-    if m.term is not None and m.term.running:
-        return m.set(term_open=True), fx.focus("term")
-    term = TerminalState(id=f"chat-terminal-{m.number}", cwd=str(m.project), escape=(TERMINAL_KEY,))
-    return m.set(term=term, term_open=True), [term.start(), fx.focus("term")]
-
-
-def terminal_closed(m: Chat, number: int):
-    """The shell of conversation `number` ended (exit, ctrl+d): close the pane, say so and give the keys back to the
-    prompt. The conversation may be another one by now."""
-    there = switch(m, number)
-    if there.number != number or there.term is None:
-        return m
-    how = there.term.error or f"status {there.term.status}"
-    there = there.set(term=None, term_open=False).add(Entry("info", f"terminal closed ({how})"))
-    return (there, fx.focus("draft")) if number == m.number else switch(there, m.number)
 
 
 def cmd_focus(m: Chat) -> Chat:
@@ -228,33 +212,27 @@ PREFS = (  # (Prefs field, label, help)
 )
 
 
-def cmd_settings(m: Chat):
-    items = [Setting(key, label, getattr(m.prefs, key), help=text) for key, label, text in PREFS]
-    items += [
-        Setting("mode", "Permissions", m.mode, options=tuple(dict(MODES)), help="when the assistant asks first"),
-        Setting("effort", "Thinking", m.effort, options=tuple(dict(EFFORTS)), help="how much the model thinks first"),
-    ]
-    return m, fx.settings(items, title="Settings", on_change=setting_changed)
-
-
 def setting_changed(m: Chat, change: Change):
-    """Each change in the settings dialog applies at once; the screen preferences are saved."""
-    if change.key in ("mode", "effort"):
-        return m.set(**{change.key: change.value})
+    """What the screen shows: a change applies at once and is saved."""
     prefs = m.prefs.set(**{change.key: change.value})
     return m.set(prefs=prefs), save_prefs(asdict(prefs))
 
 
 def toggle_entry(m: Chat, i: int) -> Chat:
     """Open or close a thinking entry (a click on its header, ctrl+o for the latest)."""
-    e = m.entries[i]
-    return m.set(entries=set_at(m.entries, i, e.set(open=not e.open)))
+    return change_entry(m, i, "open")
 
 
 def toggle_raw(m: Chat, i: int) -> Chat:
     """Show an answer as received, or formatted again (a click on its bullet or ≡, ctrl+r for the latest)."""
-    e = m.entries[i]
-    return m.set(entries=set_at(m.entries, i, e.set(raw=not e.raw)))
+    return change_entry(m, i, "raw")
+
+
+def change_entry(m: Chat, i: int, what: str) -> Chat:
+    """Turn a detail of a message on or off, in the chat of a sub-agent while it is open."""
+    entries = m.entries if m.agent is None else m.agent.entries
+    entries = set_at(entries, i, entries[i].set(**{what: not getattr(entries[i], what)}))
+    return m.set(entries=entries) if m.agent is None else change_task(m, m.agent.id, entries=entries)
 
 
 def toggle_section(m: Chat, name: str) -> Chat:
@@ -319,12 +297,15 @@ COMMANDS = (
     Command("compact", "summarize the conversation to free context", cmd_compact),
     Command("model", "switch the model (type to filter)", cmd_model,
             model_options),
+    Command("agents", "who works here: change them, or add one", cmd_agents, anytime=True),
+    Command("skills", "how to do things: write one, or bring them from a repository", cmd_skills, anytime=True),
     Command("permissions", "when to ask for permission (harness mode)", _choice("mode", MODES, "permissions"),
             mode_options),
     Command("thinking", "how much the model thinks", _choice("effort", EFFORTS, "thinking"),
             effort_options),
     Command("tidy", "read the conversations that ended and look after the memory", cmd_tidy, anytime=True),
     Command("goals", "let the assistant go on by itself through a list of goals", cmd_goals),
+    Command("loop", "run a prompt again and again: /loop 5m look at the tests", cmd_loop, anytime=True),
     Command("tasks", "see the sub-agents and background commands, or stop one", cmd_tasks, anytime=True),
     Command("plan", "see the steps the assistant wrote for itself", cmd_plan, anytime=True),
     Command("changes", "see the files the assistant changed", cmd_changes, anytime=True),
@@ -346,6 +327,7 @@ class MenuItem:
     command: Command | None = None
     value: str | None = None  # None: the command itself; str: one of its options
     file: str | None = None  # mention: file to insert in place of "@..."
+    skill: str | None = None  # one of yours, by name
 
 
 def menu_items(m: Chat) -> list[MenuItem]:
@@ -360,7 +342,9 @@ def menu_items(m: Chat) -> list[MenuItem]:
     name, sep, arg = m.draft.value[1:].partition(" ")
     if not sep:
         commands = ANYTIME if m.busy else COMMANDS_BY_NAME
-        return [MenuItem(f"/{c.name}", c.help, c) for _, c in fuzzy_filter(name.lower(), commands)]
+        yours = () if m.busy else tuple((s.name, s) for s in m.skills if s.name not in BY_NAME)
+        return [*(MenuItem(f"/{c.name}", c.help, c) for _, c in fuzzy_filter(name.lower(), commands)),
+                *(MenuItem(f"/{s.name}", s.about, skill=s.name) for _, s in fuzzy_filter(name.lower(), yours))]
     cmd = BY_NAME.get(name)
     if cmd is None or cmd.options is None or m.busy:
         return []
@@ -379,6 +363,19 @@ def menu_query(m: Chat) -> str:
 def pick_option(m: Chat, cmd: Command):
     """Dialog with the options of a command (/model, /permissions, /thinking): type to filter, enter picks."""
     return fx.find([(v, v, about) for v, about in cmd.options(m)], title=f"/{cmd.name}", on_pick=cmd.run)
+
+
+def skill_asked(m: Chat) -> tuple[str, str] | None:
+    """(name, what comes after it) when the field calls a skill: the one marked in the menu, or by its whole name."""
+    if not m.draft.value.startswith("/"):
+        return None
+    items = menu_items(m)
+    if items:
+        name = items[min(m.menu, len(items) - 1)].skill
+        return (name, "") if name else None
+    name, _, arguments = m.draft.value.strip()[1:].partition(" ")
+    known = {s.name for s in m.skills} - set(BY_NAME)
+    return (name, arguments.strip()) if name in known else None
 
 
 def run_command(m: Chat):
@@ -410,6 +407,8 @@ def complete(m: Chat) -> Chat:
         text, cursor = m.draft.value, m.draft.cursor
         head = text[:start] + f"@{item.file} "
         return m.set(draft=m.draft.set_text(head + text[cursor:].lstrip(), len(head)), menu=0)
+    if item.skill is not None:
+        return m.set(draft=m.draft.set_text(f"/{item.skill} "), menu=0)
     draft = f"/{item.command.name} " + (item.value or "")
     if item.value is None and item.command.options is None:
         draft = draft.rstrip()

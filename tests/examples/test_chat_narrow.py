@@ -34,10 +34,10 @@ def test_help_fits_a_short_terminal_and_its_descriptions_wrap_under_themselves()
     assert lines[first + 1].index("saved)") == lines[first].index("take this")  # wraps under the description
 
 
-def test_a_narrow_header_keeps_the_model_whole_and_the_footer_has_the_tokens():
+def test_a_narrow_screen_keeps_the_model_whole_and_the_footer_has_the_tokens():
     t = chat_at((80, 24))
     t.app.model = t.model.set(model="anthropic/claude-haiku-5.5", tokens=(52_100, 800))
     lines = t.resize(*t.size).screen().splitlines()
-    top, bottom = (next(line for line in lines if text in line) for text in ("read-only", "enter send"))
-    assert "tuitela chat" in top and "claude-haiku-5.5" in top
+    under, bottom = (next(line for line in lines if text in line) for text in ("tools ", "enter send"))
+    assert "project · main" in under and "claude-haiku-5.5" in under
     assert "↑ 52.1K ↓ 800" in bottom and "? help" in bottom and "ctrl+c quit" in bottom

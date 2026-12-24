@@ -24,6 +24,11 @@ class Unsaved:
     error: str
 
 
+@dataclass(frozen=True)
+class Saved:
+    part: str
+
+
 def read_part(part: str) -> list:
     """One of the lists in the file. Raises ValueError for a file that is not ours."""
     return _part(_read(), part)
@@ -63,13 +68,13 @@ def change_part(part: str, change: Callable[[list], list]):
     """Cmd: the file is read again first, since another chat may have written to it. One that cannot be read is left
     as it is: writing over it would lose the secrets in it."""
 
-    def run() -> Unsaved | None:
+    def run() -> Saved | Unsaved:
         try:
             with _writing:
                 data = _read()
                 _write({**data, part: change(_part(data, part))})
         except (OSError, ValueError) as e:
             return Unsaved(part, f"{type(e).__name__}: {e}")
-        return None
+        return Saved(part)
 
     return run

@@ -1,5 +1,5 @@
-"""alt+v: your variables, each with the description that tells the agent when to use it. The value of a secret is
-typed as a password and never shows again."""
+"""Your variables, each with the description that tells the agent when to use it. The value of a secret is
+typed as a password and never shows again. The settings list them (alt+v)."""
 
 from __future__ import annotations
 
@@ -7,13 +7,12 @@ from functools import partial
 
 from tuitela import Form, FormItem, FormState, Modal, Model, Viewport, fx
 
-from ..agent.env import MIN_HIDDEN, Variable, name_error, save_variable, value_error, variables
+from ..agent.env import MIN_HIDDEN, Variable, name_error, save_variable, value_error
 from ..agent.env import forget_variable as forget
-from .state import Chat, Entry
+from .state import Chat
 
 FORM_WIDTH = 70
 MAX_NAME, MAX_ABOUT = 60, 300
-NEW = "new"
 THIS, EVERY = "this project", "every project"
 CHANGE, REMOVE, LEAVE = "Change", "Remove", "Close"
 KEYS = "tab next field · ctrl+s save · esc cancel"
@@ -64,25 +63,11 @@ def closed(m: Chat, new: Variable | None = None, *, old: Variable | None):
     return (m, save_variable(new, old)) if new else m
 
 
-def row(v: Variable) -> tuple[str, str, str]:
-    where = THIS if v.project else EVERY
-    return v.name, f"{v.project}:{v.name}", f"{v.about} · {where}{'' if v.hidden else ' · not secret'}"
+def new_variable(m: Chat, *, known: tuple[Variable, ...]):
+    return open_form(m, known)
 
 
-def cmd_env(m: Chat):
-    """alt+v: pick a variable to change or remove, or add one."""
-    try:
-        known = variables(m.root)
-    except (OSError, ValueError) as e:
-        return m.add(Entry("error", f"could not read the variables: {type(e).__name__}: {e}"))
-    rows = [("New variable…", NEW, "a token or a setting for the commands of the agent"), *map(row, known)]
-    return m, fx.find(rows, title="Variables", on_pick=partial(picked, known=known))
-
-
-def picked(m: Chat, key: str, *, known: tuple[Variable, ...]):
-    old = next((v for v in known if row(v)[1] == key), None)
-    if old is None:
-        return open_form(m, known)
+def manage_variable(m: Chat, *, old: Variable, known: tuple[Variable, ...]):
     return m, fx.choose(old.about, (CHANGE, REMOVE, LEAVE), title=old.name,
                         on_pick=partial(manage, old=old, known=known))
 

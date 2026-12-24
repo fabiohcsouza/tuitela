@@ -63,10 +63,12 @@ def _prefix(folder: Path, more: tuple[str, ...] = ()) -> tuple[str, ...]:
     return prefix if probe.returncode == 0 else ()
 
 
-def without_state(*, ends: bool = False) -> tuple[str, ...]:
+def without_state(*, ends: bool = False, shown: tuple[Path, ...] = ()) -> tuple[str, ...]:
     """What goes before a command for it to see the state folder empty; nothing where bubblewrap does not run. With
-    `ends`, the programs it started end with it, where the system allows a list of processes of its own."""
-    return (_prefix(state_dir(), ENDS) if ends else ()) or _prefix(state_dir())
+    `ends`, the programs it started end with it, where the system allows a list of processes of its own. `shown`:
+    folders in there that it can read all the same, but not change."""
+    more = tuple(word for folder in shown for word in ("--ro-bind-try", str(folder), str(folder)))
+    return (_prefix(state_dir(), (*more, *ENDS)) if ends else ()) or _prefix(state_dir(), more) or _prefix(state_dir())
 
 
 def state_problem() -> str:

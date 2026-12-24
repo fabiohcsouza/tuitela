@@ -6,8 +6,10 @@ from dataclasses import dataclass
 
 from tuitela import ListGroup, fx
 
+from .archive import cmd_archive, cmd_archived
 from .commands import ANYTIME, BY_NAME, cmd_exit, cmd_help, pick_option
-from .config import DEBUG_KEY, FILES_KEY, FOCUS_KEY, TERMINAL_KEY
+from .config import BOARD_KEY, DEBUG_KEY, FILES_KEY, FOCUS_KEY, TERMINAL_KEY
+from .settings.rows import cmd_theme
 from .state import Chat
 
 NAME_WIDTH = 14  # column of the names, so what each one does lines up
@@ -15,31 +17,30 @@ WHILE_BUSY = frozenset(name for name, _ in ANYTIME)
 STOP = ("stop", "stop the answer", "esc")
 
 
-def cmd_theme(m: Chat):
-    return m, fx.pick_theme()
-
-
-# their keys do something else while you type or the agent answers, or are of the App
-DIRECT = {"help": cmd_help, "exit": cmd_exit, "theme": cmd_theme}
-WAITS = {"settings"}  # its key waits for the answer to end
+# no key, or one that does something else while you type or the agent answers, or that is of the App
+DIRECT = {"help": cmd_help, "exit": cmd_exit, "theme": cmd_theme, "archive": cmd_archive, "bring back": cmd_archived}
 
 # subject: (name, what it does, key). A name that is not a / command is run by its key.
 OPTIONS = (
     ("Configuration", (
         ("connect", "add providers and API keys", "alt+c"),
-        ("instructions", "write your own", "alt+i"),
+        ("instructions", "yours, and your rules", "alt+i"),
         ("env", "tokens and settings", "alt+v"),
         ("mcp", "servers with more tools", "alt+s"),
         ("hooks", "Python around its tools", "alt+h"),
-        ("settings", "what the screen shows", "f2"),
+        ("settings", "everything there is to configure", "f2"),
         ("theme", "switch the theme", "ctrl+t"),
+        ("look", "borders, tabs, fields, spinner", "alt+l"),
     )),
     ("Agent", (
         ("model", "switch the model", "alt+m"),
+        ("agents", "change them, or add one", ""),
+        ("skills", "how to do things", ""),
         ("memory", "what it remembers", "alt+n"),
         ("permissions", "when it asks first", "shift+tab"),
         ("thinking", "how much it thinks", ""),
         ("goals", "let it go on by itself", ""),
+        ("loop", "run a prompt again and again", ""),
         ("plan", "the steps it wrote", ""),
         ("tasks", "sub-agents and commands", ""),
         ("changes", "the files it changed", ""),
@@ -57,16 +58,20 @@ OPTIONS = (
         ("clear", "delete its messages", "ctrl+l"),
         ("close", "take it off the list", ""),
         ("project", "open another folder", "alt+p"),
+        ("archive", "put chats or projects away", ""),
+        ("bring back", "what you archived", ""),
         ("tokens", "how many it used", ""),
     )),
     ("View", (
         ("files", "the files of the project", FILES_KEY),
         ("edit", "open a file in the editor", "alt+e"),
+        ("whiteboard", "what the assistant drew", BOARD_KEY),
         ("terminal", "a pane with your shell", TERMINAL_KEY),
         ("debug", "each step of the agents", DEBUG_KEY),
         ("focus", "only the conversation", FOCUS_KEY),
         ("panel", "the side panel", "ctrl+b"),
         ("list", "the list of chats", "f4"),
+        ("speak", "record, then write it down", "alt+r"),
         ("last thinking", "open or close it", "ctrl+o"),
         ("last answer", "as received, or formatted", "ctrl+r"),
     )),
@@ -75,7 +80,7 @@ OPTIONS = (
         ("exit", "quit the chat", "ctrl+c"),
     )),
 )
-KEYS = {name: key for _, options in OPTIONS for name, _, key in (*options, STOP) if name not in BY_NAME}
+KEYS = {name: key for _, options in OPTIONS for name, _, key in (*options, STOP) if key and name not in BY_NAME}
 
 
 @dataclass(frozen=True)
@@ -94,7 +99,7 @@ def open_palette(m: Chat):
     turn are left out."""
     items: list = [row(*STOP)] if m.busy else []
     for subject, options in OPTIONS:
-        shown = [o for o in options if not m.busy or o[0] in WHILE_BUSY or (o[0] in KEYS and o[0] not in WAITS)]
+        shown = [o for o in options if not m.busy or o[0] in WHILE_BUSY or o[0] in KEYS or o[0] in DIRECT]
         items += [ListGroup(subject), *(row(*o) for o in shown)]
     return m, fx.find(items, title="Commands", on_pick=run_option)
 

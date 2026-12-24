@@ -165,7 +165,7 @@ assert len(t.model.notes.items) == 3 and not t.model.loading
 2. **Split the view** into functions that take what they draw: `yield from sidebar(m)`.
 3. **Split the state** when a part has its own keys and data: a sub-`Model`, its own `Update`,
    `update.mount("player", player)` for its keys and timers, and `Scope(player_view(m.player), "player")` for its
-   widgets.
+   widgets. A page that covers the others is `update.mount(page, when="open", takes_keys=True)`.
 4. **A widget of your own** last. Try an option of an existing one, then a function that returns nodes, then a
    `Component`; subclass `Node` (drawing) or `Widget` (focus and events) from `tuitela.widget` only to draw
    something new.

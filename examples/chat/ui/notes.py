@@ -1,5 +1,5 @@
-"""/memory: the notes the agent keeps for later conversations, about this project and for every one. Read, add, edit,
-archive, bring back or delete them."""
+"""The notes the agent keeps for later conversations, about this project and for every one. Read, add, edit, archive,
+bring back or delete them. The settings list them (alt+n, /memory)."""
 
 from __future__ import annotations
 
@@ -7,24 +7,17 @@ from functools import partial
 
 from tuitela import Markdown, Viewport, fx
 
-from ..agent.notes import Note, add_note, archive_note, forget_note, note_path, notes_of, read_note
-from ..agent.project import look
+from ..agent.notes import Note, add_note, archive_note, forget_note, note_path, read_note
 from .bench.update import cmd_edit
-from .state import Chat, Entry
+from .settings.page import changed as change_files
+from .state import Chat
 
 THIS, EVERY = "This project", "Every project"
 LEAVE_IT, EDIT_IT, FORGET_IT = "Close", "Edit", "Delete"
 ARCHIVE_IT, BRING_BACK = "Archive", "Bring back"
-NEW = "new"
 NOTE_ROWS = 14  # of a note in its dialog, before it scrolls
 
-
-def cmd_memory(m: Chat, _arg: str = ""):
-    """/memory: find a note, or write one."""
-    m = m.set(**look(m.root))
-    rows = [("New note…", NEW, "what the assistant should remember")]
-    rows += [(note.label, note, where(note)) for note in (*m.notes, *notes_of(m.root, archived=True))]
-    return m, fx.find(rows, title="Memory", on_pick=picked)
+changed = partial(change_files, what="the notes")
 
 
 def where(note: Note) -> str:
@@ -32,9 +25,7 @@ def where(note: Note) -> str:
     return f"archived · {place.lower()}" if note.archived else place.lower()
 
 
-def picked(m: Chat, note: Note | str):
-    if isinstance(note, Note):
-        return open_note(m, note)
+def new_note(m: Chat):
     return m, fx.choose("Who should remember it?", (THIS, EVERY), title="New note", on_pick=ask_text)
 
 
@@ -67,14 +58,5 @@ def manage(m: Chat, option: str, *, note: Note):
     return m
 
 
-def forget(m: Chat, *, note: Note) -> Chat:
+def forget(m: Chat, *, note: Note):
     return changed(m, partial(forget_note, m.root, note))
-
-
-def changed(m: Chat, change) -> Chat:
-    """The conversation after a change to the notes. They are a few lines: fast enough for the update."""
-    try:
-        change()
-    except (OSError, UnicodeError) as e:
-        return m.add(Entry("error", f"could not change the notes: {type(e).__name__}: {e}"))
-    return m.set(**look(m.root))

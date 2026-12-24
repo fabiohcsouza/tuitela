@@ -10,7 +10,7 @@ from pathlib import Path
 
 from pydantic_ai.capabilities import Hooks
 
-from .project import own_path, own_text
+from .library import own_path, own_text
 
 HOOKS_FILE = "hooks.py"
 TEMPLATE = '''# Your hooks, for {where}.

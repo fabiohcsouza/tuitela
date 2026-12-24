@@ -3,7 +3,8 @@ money it may spend. The screen (ui/goals.py) starts each turn and counts them.""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic_ai import RunContext, Tool
@@ -12,9 +13,9 @@ from pydantic_ai.exceptions import UsageLimitExceeded
 from pydantic_ai.models import ModelRequestContext
 
 from .bridge import Bridge, GoalMet
-from .prices import Limits, counted_tokens
+from .prices import Limits, counted_tokens, turn_cost
 
-SPENT = "the money for these goals is spent"
+SPENT = "the money for this work is spent"
 ALONE = """You work alone through a list of goals of the user, one at a time, turn after turn. The goal now:
 
 {goal}
@@ -25,11 +26,13 @@ call you get another turn for the same goal. When only the user can decide or do
 
 @dataclass(frozen=True)
 class Work:
-    """The part of the goals that one turn needs."""
+    """What a turn that nobody sent needs: one of the goals, or of a loop (agent/loop.py)."""
 
-    goal: str
+    told: str
     dollars: float | None = None  # left to spend; None: no limit
     limits: Limits = Limits()  # of the model, with its prices
+    prices: Mapping[str, Limits] = field(default_factory=dict)  # of the other models, for the sub-agents
+    loop: int | None = None  # seconds between two turns of the loop, 0 when the agent chooses; None: a goal
 
 
 def finish_tool(bridge: Bridge) -> Tool:
@@ -53,9 +56,12 @@ class Purse(AbstractCapability[Any]):
     that ever matters."""
 
     work: Work
+    bridge: Bridge
 
     async def before_model_request(self, ctx: RunContext[Any], request_context: ModelRequestContext,
                                    ) -> ModelRequestContext:
-        if self.work.dollars is not None and self.work.limits.cost(counted_tokens(ctx.usage)) >= self.work.dollars:
+        work = self.work
+        if work.dollars is not None and turn_cost(counted_tokens(ctx.usage), work.limits, self.bridge.apart,
+                                                  work.prices) >= work.dollars:
             raise UsageLimitExceeded(SPENT)
         return request_context

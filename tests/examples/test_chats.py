@@ -13,8 +13,8 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 from chat.agent import store
 from chat.agent.bridge import NO, YES, Ask, Changed
 from chat.agent.stream import Compacted, Delta, Done, Failed
-from chat.ui import commands
-from chat.ui.state import FAILED, IDLE, NEEDS_INPUT, REVIEW, WORKING, Chat, Edit, Entry
+from chat.ui import commands, terminal
+from chat.ui.state import DONE, FAILED, IDLE, NEEDS_INPUT, REVIEW, WORKING, Chat, Edit, Entry, Prefs, Talk, Task
 from chat.ui.update import update
 from chat.ui.view import view
 from pydantic_ai.models.test import TestModel
@@ -135,7 +135,7 @@ def test_an_empty_chat_moves_to_the_project_and_a_wrong_folder_says_so(tmp_path)
 def test_a_narrow_screen_says_who_needs_you_and_finds_chats():
     t = two_chats(size=NARROW)
     t.send(asked(first(t).run))
-    assert "2 chats" in t.screen() and "1 needs input" in t.screen()
+    assert "? fix the parser" in t.screen()  # its tab
     t.press("ctrl+g")
     assert "fix the parser" in t.screen() and "Needs input" in t.screen()
     t.press("esc").press("ctrl+g").type("parser").press("enter")
@@ -232,7 +232,7 @@ def test_each_chat_has_its_own_terminal(tmp_path):
     assert t.model.term is None and not t.model.term_open
     t.press("f3")
     assert t.model.term.cwd == str(tmp_path / "b") and t.model.others[0].term is first
-    m = commands.terminal_closed(t.model, 1)  # the shell of the chat that is not on the screen ends
+    m = terminal.terminal_closed(t.model, 1)  # the shell of the chat that is not on the screen ends
     assert m.number == 2 and m.term_open and "terminal closed" in m.others[0].entries[-1].text
 
 
@@ -254,3 +254,28 @@ def test_an_emptied_or_compacted_chat_drops_its_old_state():
     m = opened(failed=True, edits=(Edit("a.py", "+x"),), history=("h",)).model
     assert commands.do_clear(m).status == IDLE
     assert commands.cmd_compact(m)[0].set(busy=False).status == IDLE
+
+
+def test_the_list_has_the_subagents_under_their_chat_and_how_many_chats_are_in_each_state(tmp_path):
+    agents = tuple(Task(id=f"t{i}", name=f"helper{i}", title="look around", state=DONE) for i in range(5))
+    root = tmp_path
+    chats = (Talk(number=5, root=root, title="Other", tasks=agents),
+             Talk(number=6, root=root, title="Broken", failed=True))
+    m = Chat(root=root, model=TestModel(), prefs=Prefs(chats=True), others=chats)
+    t = Tester(App(m, update, view), (150, 44))
+    lines = [line[:32] for line in t.screen().splitlines()]
+    at = {name: next(i for i, line in enumerate(lines) if name in line)
+          for name in ("Other", "helper1", "helper4", "1 earlier", "Broken")}
+    assert sorted(at.values()) == list(at.values()) and "helper0" not in "".join(lines)
+    assert lines[at["helper1"]].index("helper1") > lines[at["Other"]].index("Other")
+    assert any("Failed" in line and line.split()[-1] == "1" for line in lines)
+    assert any("Idle" in line and line.split()[-1] == "2" for line in lines)
+    t.click(("agent", 5, "t4"))
+    assert t.model.number == 5 and t.model.agent.id == "t4" and "write to helper4" in t.screen()
+    t.press("esc").click(("state", "Failed"))
+    assert t.model.number == 6
+
+
+def test_a_chat_with_a_command_running_is_working_after_its_answer_was_read():
+    talk = Talk(tasks=(Task(id="c1", name="command", title="server", command=True),))
+    assert talk.status == WORKING and talk.set(unseen=True).status == REVIEW

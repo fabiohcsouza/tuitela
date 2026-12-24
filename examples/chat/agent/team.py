@@ -1,55 +1,35 @@
 """The sub-agents: who the assistant can hand work to, what each may do, and the news of what they are doing.
 
-A sub-agent starts with only the task it is given, works in the same folder and asks for the same permissions. It can
-work in the background: the assistant goes on, and gets the report as a message when it ends.
+A sub-agent starts with the task it is given, and with a copy of the conversation when the assistant says so
+(copied.py). It works in the same folder and asks for the same permissions. It can work in the background: the
+assistant goes on, and gets the report as a message when it ends.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from pydantic_ai import Agent, RunContext, Tool
-from pydantic_ai.messages import FunctionToolCallEvent
 from pydantic_ai_harness import FileSystem, RepoContext, Shell, SubAgent, SubAgents
 from pydantic_ai_harness.sub_agents import (
     DelegationReports,
+    ModelOption,
     TaskAssignedEvent,
     TaskBackgroundedEvent,
     TaskCancelledEvent,
     TaskCompletedEvent,
     TaskControl,
     TaskFailedEvent,
-    TaskProgressEvent,
-    TaskQuestionAskedEvent,
 )
 
-from .tasks import TaskAssigned, TaskDetached, TaskEnded, TaskStep
+from .copied import Borrows
+from .crew import Crew
+from .roster import Member
+from .tasks import TaskAssigned, TaskDetached, TaskEnded
 
 MAX_RUNNING = 4  # sub-agents working at once in a conversation
 TIMEOUT = 900.0  # seconds a sub-agent may take
-
-
-@dataclass(frozen=True)
-class Member:
-    name: str
-    about: str  # what the assistant reads to choose
-    instructions: str
-    writes: bool = False  # it also changes files and runs commands (asking first, as the assistant does)
-
-
-MEMBERS = (
-    Member("explorer", "Finds things in the project: where something is, how it works. Only reads.",
-           "Search and read the project to answer the task. Reply with the facts and the files (path:line) that show "
-           "them, and nothing you did not see."),
-    Member("worker", "Carries out one self-contained change: edits files and runs commands.",
-           "Do the task and only the task, then check it. Reply with what you changed, what you ran and its result. If "
-           "the user denies something, do not insist: say so.", writes=True),
-    Member("reviewer", "Reads code or a change and reports real problems. Only reads.",
-           "Review what the task names. Report only problems you can show, the worst first, each with its file and "
-           "line and how it fails. Say so when there are none."),
-)
 
 
 def tools(who: Member, guards: Callable[[str], list], denied: Sequence[str], shell: Callable[..., Shell]) -> list:
@@ -58,18 +38,26 @@ def tools(who: Member, guards: Callable[[str], list], denied: Sequence[str], she
     return [FileSystem(denied_patterns=denied), shell(tools=("run_command",)), *guards(who.name)]
 
 
-def team(guards: Callable[[str], list], watch: Callable[[str], list], told: Callable[[bool], list[str]],
-         shell: Callable[..., Shell], secrets: Callable[[str], list[Tool]], denied: Sequence[str]) -> SubAgents:
-    """`guards(name)`: the capabilities that ask the person before the sub-agent `name` writes or runs something.
+def members(guards: Callable[[str], list], watch: Callable[[str], list], told: Callable[[bool], list[str]],
+            shell: Callable[..., Shell], secrets: Callable[[str], list[Tool]], denied: Sequence[str], crew: Crew,
+            models: Mapping[str, Any], staff: Sequence[Member]) -> list[Agent]:
+    """The sub-agents, ready to run. `guards(name)`: the capabilities that ask the person before the sub-agent
+    `name` writes or runs something.
     `watch(name)`: those that see all it does. `told(commands)`: more instructions, for one that runs commands or not.
     `shell` makes its shell, `secrets(name)` its tool to give secrets to a command. `denied`:
-    patterns of files no sub-agent opens."""
-    agents = [SubAgent(Agent(name=who.name, description=who.about,
-                             instructions=[who.instructions, *told(who.writes)],
-                             tools=secrets(who.name) if who.writes else [],
-                             capabilities=[RepoContext(), *tools(who, guards, denied, shell), *watch(who.name)]),
-                       timeout_seconds=TIMEOUT) for who in MEMBERS]
-    return SubAgents(agents=agents, contain_errors=True,
+    patterns of files no sub-agent opens. `models`: those of the menu of the `crew`, ready. `staff`: who they are."""
+    own = {who: models[name] for who, name in crew.own if name in models}
+    return [Agent(own.get(who.name), name=who.name, description=who.about,
+                  instructions=[who.instructions, *told(who.writes)], tools=secrets(who.name) if who.writes else [],
+                  capabilities=[RepoContext(), *tools(who, guards, denied, shell), *watch(who.name), Borrows()])
+            for who in staff]
+
+
+def team(agents: Sequence[Agent], crew: Crew, models: Mapping[str, Any]) -> SubAgents:
+    """What the assistant gives work with: `agents` are the `members`."""
+    menu = {name: ModelOption(models[name], description=about or None) for name, about in crew.menu}
+    helpers = [SubAgent(agent, timeout_seconds=TIMEOUT) for agent in agents]
+    return SubAgents(agents=helpers, models=menu, contain_errors=True,
                      task_control=TaskControl(max_running_tasks=MAX_RUNNING, forward_events=True))
 
 
@@ -84,15 +72,11 @@ class Reports(DelegationReports):
         return output
 
 
-def task_news(ev: Any, run: int) -> TaskAssigned | TaskStep | TaskDetached | TaskEnded | None:
+def task_news(ev: Any, run: int) -> TaskAssigned | TaskDetached | TaskEnded | None:
     """An event of the harness about a sub-agent -> chat message."""
     match ev:
         case TaskAssignedEvent():
             return TaskAssigned(run, ev.task_id, ev.agent_name, ev.prompt)
-        case TaskProgressEvent(event=FunctionToolCallEvent(part=part)):
-            return TaskStep(run, ev.task_id, part.tool_name, part.args_as_json_str())
-        case TaskQuestionAskedEvent():
-            return TaskStep(run, ev.task_id, f"asked the assistant: {ev.question}")
         case TaskBackgroundedEvent():
             return TaskDetached(run, ev.task_id)
         case TaskCompletedEvent():

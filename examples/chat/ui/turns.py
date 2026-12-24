@@ -7,20 +7,26 @@ import time
 from pydantic_ai import CancellationToken
 
 from ..agent.build import resolve_model
+from ..agent.crew import crew
 from ..agent.goals import Work
 from ..agent.guardrails import masked
 from ..agent.request import Request
+from ..agent.roster import models_of
 from ..agent.stream import ask
 from .chats import new_run, projects
-from .state import Chat, Entry
+from .state import ARTIFACT, Chat, Entry
 
-SPOKEN = {"user": "user", "assistant": "assistant", "tool": "tool", "peer": "another agent"}
+SPOKEN = {"user": "user", "assistant": "assistant", "tool": "tool", ARTIFACT: "assistant", "peer": "another agent"}
 
 
 def said(entries: tuple[Entry, ...]) -> tuple[tuple[str, str], ...]:
     """(who, text) of what was said, with the whole results of the tools."""
     return tuple((SPOKEN[e.role], "\n".join(part for part in (e.text, e.detail, e.received) if part))
                  for e in entries if e.role in SPOKEN)
+
+
+def yours(entries: tuple[Entry, ...]) -> str:
+    return "\n".join(e.text for e in entries if e.role == "user")
 
 
 def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None):
@@ -30,9 +36,12 @@ def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None
     `work`, it goes on alone towards a goal, in the mode you chose for that."""
     mode, remembered = ("read-only", set()) if guest else (m.acting_mode, m.allowed)
     m = new_run(m)
+    models = {**dict(models_of(m.root)), **dict(m.crew)}  # what you picked here goes before the file of the agent
     req = Request(resolve_model(m.model, m.providers), masked(prompt), m.history, m.run, CancellationToken(), m.effort,
                   mode, remembered, m.root, m.session, m.mail.inbox if guest else None, m.plan,
-                  said(m.entries), m.known.window, work, projects(m) if m.home else None)
+                  said(m.entries), m.known.window, work, projects(m) if m.home else None,
+                  crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries)), m.off)
     m = m.set(busy=True, started=time.monotonic(), token=req.token, team=req.tasks, failed=False,
+              wrote=(0, 0.0),
               edits=tuple(e.set(seen=True) for e in m.edits))  # going on means they were seen
     return m, ask(req)

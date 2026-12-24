@@ -6,19 +6,23 @@ Lives in $XDG_STATE_HOME/tuitela-chat (default ~/.local/state/tuitela-chat). Eve
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import os
 import time
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from functools import cache
-from itertools import count
+from itertools import count, islice
 from pathlib import Path
 from threading import Lock
 from typing import Any
 
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 from pydantic_ai_harness.planning import PlanItem
+
+from .warm import load_libraries
 
 MAX_PROMPTS = 500
 MAX_SESSIONS_LISTED = 50
@@ -164,6 +168,8 @@ class SessionLoaded:
     root: str = ""  # the project folder (empty in sessions saved without it)
     plan: tuple[PlanItem, ...] = ()
     handed: tuple[tuple[str, str], ...] = ()  # (session, task) of the chats it gave a task to
+    # {"effort": how much it thinks, "crew": {sub-agent: model}, "off": [tool]}
+    setup: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -178,7 +184,7 @@ _written: dict[str, int] = {}  # conversation -> the order of the save its file 
 
 def save_session(session_id: str, model: str, entries: list[dict], history: tuple, title: str = "",
                  usage: dict | None = None, root: str = "", plan: tuple[PlanItem, ...] = (),
-                 handed: tuple[tuple[str, str], ...] = ()):
+                 handed: tuple[tuple[str, str], ...] = (), setup: dict | None = None):
     """Cmd: write the conversation (screen entries + messages for the model). Two saves can run at once, each in its
     thread: one that was asked for earlier never replaces a later one."""
     order = next(_orders)
@@ -192,6 +198,7 @@ def save_session(session_id: str, model: str, entries: list[dict], history: tupl
             "root": root,
             "usage": usage or {},
             "handed": handed,
+            "setup": setup or {},
             "plan": [step.model_dump(mode="json") for step in plan],
             "entries": entries,
             "history": json.loads(ModelMessagesTypeAdapter.dump_json(list(history))),
@@ -216,39 +223,55 @@ def session_path(session_id: str) -> Path:
     return state_dir() / "sessions" / f"{session_id}.json"
 
 
+def archived_path(session_id: str) -> Path:
+    return session_path(session_id).parent / "archive" / f"{session_id}.json"
+
+
 def session_saved(session_id: str) -> bool:
-    return session_path(session_id).exists()
+    return session_path(session_id).exists() or archived_path(session_id).exists()
 
 
 def _saved() -> list[tuple[str, dict]]:
-    """[(id, content)] of the saved conversations, newest first; one that cannot be read is left out."""
-    folder = state_dir() / "sessions"
-    out = []
-    paths = (p for p in folder.glob("*.json") if p.stem != HOME_SESSION)
-    for path in sorted(paths, reverse=True)[:MAX_SESSIONS_LISTED]:
+    """[(id, content)] of the saved conversations, newest first, without those of the archived projects."""
+    away = set(map(str, archived_projects()))
+    found = ((name, data) for name, data in _read(state_dir() / "sessions") if str(data.get("root")) not in away)
+    return list(islice(found, MAX_SESSIONS_LISTED))
+
+
+def _read(folder: Path) -> Iterator[tuple[str, dict]]:
+    """The conversations in a folder, newest first; one that cannot be read is left out."""
+    for path in sorted((p for p in folder.glob("*.json") if p.stem != HOME_SESSION), reverse=True):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):  # not JSON, or not text
             continue
         if isinstance(data, dict):
-            out.append((path.stem, data))
-    return out
+            yield path.stem, data
 
 
 def list_sessions() -> list[tuple[str, str]]:
     """[(id, title)] of the saved conversations, newest first."""
+    return _titled(_saved())
+
+
+def _titled(saved: Iterable[tuple[str, dict]]) -> list[tuple[str, str]]:
     out = []
-    for name, data in _saved():
-        first = next((e.get("text", "") for e in data.get("entries", []) if e.get("role") == "user"), "")
+    for name, data in saved:
+        first = next((str(e.get("text", "")) for e in _entries(data) if e.get("role") == "user"), "")
         title = data.get("title") if isinstance(data.get("title"), str) else ""
         out.append((name, (title or first).replace("\n", " ")[:TITLE_CHARS] or "(empty)"))
     return out
 
 
+def _entries(data: dict) -> tuple[dict, ...]:
+    """Its messages, whatever is in the file."""
+    entries = data.get("entries")
+    return tuple(e for e in entries if isinstance(e, dict)) if isinstance(entries, list) else ()
+
+
 def ended_sessions(root: Path) -> list[tuple[str, tuple[tuple[str, str], ...]]]:
     """[(id, ((role, text) of each message))] of the saved conversations of a project, newest first."""
-    return [(name, tuple((str(e.get("role")), str(e.get("text", ""))) for e in data.get("entries") or ()
-                         if isinstance(e, dict)))
+    return [(name, tuple((str(e.get("role")), str(e.get("text", ""))) for e in _entries(data)))
             for name, data in _saved() if data.get("root") == str(root)]
 
 
@@ -258,26 +281,106 @@ def saved_projects() -> tuple[Path, ...]:
     return tuple(Path(root) for root in roots if root and Path(root).is_dir())
 
 
+# ---------------------------------------------------------------- the archive: out of the lists, with nothing deleted
+
+
+@dataclass(frozen=True)
+class Archived:
+    """A conversation or a project left the lists; `error` when it could not. `future`: the agent that asked waits."""
+
+    what: str
+    error: str = ""
+    future: asyncio.Future | None = field(default=None, compare=False)
+
+
+def archived_sessions() -> list[tuple[str, str]]:
+    """[(id, title)] of the archived conversations, newest first."""
+    found = ((name, data) for name, data in _read(state_dir() / "sessions" / "archive")
+             if not session_path(name).exists())  # another window went on with it
+    return _titled(islice(found, MAX_SESSIONS_LISTED))
+
+
+def archived_projects() -> tuple[Path, ...]:
+    try:
+        data = json.loads((state_dir() / "archived.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ()
+    return tuple(Path(root) for root in data if isinstance(root, str)) if isinstance(data, list) else ()
+
+
+def archive_session(session_id: str, title: str):
+    """Cmd: a save that was asked for before does not bring it back."""
+    order = next(_orders)
+
+    def run() -> Archived:
+        target = archived_path(session_id)
+        with _writing:
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                session_path(session_id).replace(target)
+            except OSError as e:
+                return Archived(title, f"{type(e).__name__}: {e}")
+            _written[session_id] = order
+        return Archived(title)
+
+    return run
+
+
+def archive_project(root: Path, *, archived: bool = True):
+    """Cmd: its conversations leave the lists with it; none of its files is touched. Or it comes back."""
+
+    def run() -> Archived | None:
+        with _writing:
+            before = archived_projects()
+            after = tuple(p for p in before if p != root) + ((root,) if archived else ())
+            if set(after) == set(before):
+                return None
+            path = state_dir() / "archived.json"
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = path.with_suffix(f".{os.getpid()}.tmp")
+                tmp.write_text(json.dumps([str(p) for p in after]), encoding="utf-8")
+                tmp.replace(path)
+            except OSError as e:
+                return Archived(root.name, f"{type(e).__name__}: {e}")
+        return Archived(root.name) if archived else None
+
+    return run
+
+
+def _brought_back(session_id: str) -> Path:
+    """Its file; opening an archived conversation takes it out of the archive."""
+    path, away = session_path(session_id), archived_path(session_id)
+    with _writing:
+        if not path.exists() and away.exists():
+            away.replace(path)
+    return path
+
+
 def load_session(session_id: str):
-    """Cmd: read a saved conversation and return SessionLoaded (or SessionFailed)."""
+    """Cmd: read a saved conversation, archived or not, and return SessionLoaded (or SessionFailed)."""
 
     def run() -> Any:
-        path = session_path(Path(session_id).name)  # .name: no ../
         try:
+            path = _brought_back(Path(session_id).name)  # .name: no ../
             data = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
                 raise ValueError("it is not a conversation")
+            load_libraries()  # a part whose class is not imported yet is read as unknown: its tool would not find it
             history = tuple(ModelMessagesTypeAdapter.validate_python(data.get("history", [])))
             entries = tuple(e for e in data.get("entries", []) if isinstance(e, dict) and "role" in e)
             plan = tuple(PlanItem.model_validate(step) for step in data.get("plan", []))
             handed = tuple((str(session), str(task)) for session, task in data.get("handed", []))
         except (OSError, TypeError, ValueError) as e:
             return SessionFailed(f"{type(e).__name__}: {e}")
+        if data.get("root"):
+            archive_project(Path(str(data["root"])), archived=False)()  # what you open is no longer archived
         title = data.get("title") if isinstance(data.get("title"), str) else ""
         usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+        setup = data.get("setup") if isinstance(data.get("setup"), dict) else {}
         if not usage.get("context"):  # saved before usage was stored: estimate from the size of the history
             usage = {**usage, "context": len(json.dumps(data.get("history", []))) // CHARS_PER_TOKEN}
-        return SessionLoaded(data.get("id", session_id), data.get("model", ""), entries, history, title, usage,
-                             str(data.get("root") or ""), plan, handed)
+        return SessionLoaded(path.stem, data.get("model", ""), entries, history, title, usage,
+                             str(data.get("root") or ""), plan, handed, setup)
 
     return run

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from pydantic_ai_harness.planning import PlanItem
 
 from tuitela import Col, Row, Text, Viewport, fx
@@ -21,6 +23,11 @@ def step_row(s: PlanItem):
     now = s.status.value == "in_progress"
     text = (s.active_form if now else "") or s.content
     return Row(Text(f"{icon} ", style=color), Text(text, style="$fg" if now else "$muted", grow=1))
+
+
+def current_step(plan: Sequence[PlanItem]) -> str:
+    """What the agent is doing now; empty between two steps."""
+    return next((s.content for s in plan if s.status.value == "in_progress"), "")
 
 
 def cmd_plan(m: Chat, _arg: str = ""):

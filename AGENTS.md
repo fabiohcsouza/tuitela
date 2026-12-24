@@ -170,17 +170,33 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   named in its form. What holds in every mode is in `agent/guardrails.py`: keys masked before the model reads them, no
   masked key written back, what cannot be undone asks (`IRREVERSIBLE`, rules of the harness, never with "don't ask
   again"). The hooks and instructions of the user are in `tuitela-own` in the state folder; the agent's file tools
-  refuse it, a link in it stops the turn, and hooks are never loaded from the project. File and shell tools work only
+  refuse it, a link in it stops the turn, and hooks are never loaded from the project. A recording (`agent/voice.py`) starts only when the person asks, goes only to a provider they added, and is deleted
+  whatever happens. A server is stopped from the panel only after a question, if it is still the same program
+  (`agent/machine.py`). File and shell tools work only
   inside the project folder; `@` mentions refuse secrets (`.env`, keys, SSH files) and paths outside the project, also
   after following links. Writes and commands go through the permission dialog, `read-only` by default. The agent's
   notes about a project stay in the chat's state folder, never in the project; in `read-only` they ask too. One for
   every project asks in every mode (`GENERAL_WRITES` in `agent/notes.py`). What `/tidy` proposes is written only after
   the person accepts it, seeing the whole text, and never from the result of a tool (`agent/upkeep.py`). The
-  chat that is always there (`agent/home.py`) has no file, shell or sub-agent tools. It opens chats only in folders the
-  person opened and in its general folder, its task reaches them as the message of another agent (so `read-only`,
-  asking), and a turn the person did not start asks before each chat. Agents know a chat by the name of its
-  file, never by its number, which another chat has the next time (`agent/mail.py`). An agent that goes on alone
-  (`/goals`) has a limit of turns, one of money when the price is known, and the questions of any turn.
+  agents, skills and rules of the person are on shelves in `tuitela-own` too (`agent/library.py`), under the same rules.
+  The terminal of `f3` is the person's shell, outside the dialog and the sandbox: nothing of an agent is typed there but
+  a block the person clicks, whole on the screen and with no character that does not show, only at a prompt of the shell
+  and never twice (`ui/terminal.py`); a long one asks first. The assistant only reads it, with every key and secret
+  masked, also when broken in lines, and not in a turn another chat started (`agent/terminal.py`). The end of a clicked
+  command starts one turn, in the mode of its conversation, unless that reading is off.
+  A repository of skills (`agent/fetched.py`) is untrusted: `https` or `ssh` only, no hook and nothing of it runs, no
+  links, and only what the person saw whole and accepted is written, turned off. An artifact (`agent/board.py`) is data
+  checked against a closed list of components, with limits of size and depth, and is checked again when read from disk;
+  its buttons only write in the field, one visible line that is not a / command, and never send. The
+  chat that is always there (`agent/home.py`) has no file, shell or sub-agent tools; it reads its own terminal. It opens
+  chats only in folders the person opened and in its general folder, its task reaches them as the message of
+  another agent (so `read-only`, asking), and a turn the person did not start asks before each chat. It archives only
+  chats it opened, never one at work or with a draft, and asks in such a turn too. Agents know a
+  chat by the name of its file, never by its number, which another chat has the next time (`agent/mail.py`). An agent
+  that goes on alone
+  (`/goals`, `/loop`) has a limit of turns, one of money when the price is known, and the questions of any turn. What
+  the person writes to a sub-agent (`ui/side/`) is masked as in a message, and its turn has the guards it had with the
+  assistant.
 - Subprocesses take argv lists, never a shell string. No secrets in code, tests or snapshots.
 
 ## Commits and docs

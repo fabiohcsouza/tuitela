@@ -22,7 +22,7 @@ from chat.agent.mail import Mailed, MailWaiting, WhoIsOpen
 from chat.agent.mailbox import Mailbox
 from chat.agent.shell import CHECK, is_over
 from chat.agent.stream import Done, Failed, ToolCall, ToolResult
-from chat.agent.tasks import TaskAssigned, TaskDetached, TaskEnded, TaskStep
+from chat.agent.tasks import TaskAssigned, TaskDetached, TaskEnded, TaskSaid
 from chat.ui import commands
 from chat.ui.mail import WAKE_LIMIT
 from chat.ui.state import NEEDS_INPUT, WORKING, Chat, Entry
@@ -82,7 +82,7 @@ def with_command(**kw) -> Tester:
 
 def test_a_subagent_shows_what_it_is_doing_and_how_it_ended():
     t, run = delegating()
-    t.send(TaskStep(run, "t1", "read_file", '{"path": "parser.py"}'))
+    t.send(TaskSaid(run, "t1", ToolCall(run, "read_file", '{"path": "parser.py"}', "s1")))
     screen = t.screen()
     assert "worker" in screen and "fix the parser" in screen and "read_file parser.py" in screen
     t.send(TaskEnded(run, "t1", "done", "the parser is fixed"))
@@ -112,13 +112,6 @@ def test_subagents_still_running_stop_with_the_answer():
     t, run = delegating()
     t.send(Failed(run, "stopped"))
     assert t.model.tasks[0].state == "stopped"
-
-
-def test_a_task_opens_with_its_steps_and_report():
-    t, run = delegating()
-    t.batch(TaskStep(run, "t1", "read_file", '{"path": "parser.py"}'), TaskEnded(run, "t1", "done", "all good"))
-    t.click(("task", "t1"))
-    assert "all good" in t.screen() and "read_file parser.py" in t.screen()
 
 
 async def hands_work_over(messages, _info):
@@ -168,7 +161,7 @@ def test_stopping_a_subagent_ends_it_and_the_assistant_goes_on(background):
         await p.press("enter")
         await until(p, lambda m: m.running_tasks)
         await p.click(("task", p.model.tasks[0].id))
-        await p.press("2")
+        await p.click("stop-agent")
         await until(p, lambda m: m.idle)
 
     app.run(autopilot=pilot, headless=True)

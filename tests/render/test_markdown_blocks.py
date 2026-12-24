@@ -3,7 +3,9 @@ kept: a growing answer parses only its last block again; a long chat does not pa
 
 import pytest
 
+from tuitela import App, Model
 from tuitela.render.node import Col, render
+from tuitela.testing import Tester
 from tuitela.widgets.data import markdown as md
 from tuitela.widgets.data.markdown import Markdown
 
@@ -21,7 +23,7 @@ DOCS = {
 
 def whole(source: str, copy: bool):
     """The document parsed in one go, as before blocks were kept."""
-    nodes, items = md._parse(source.expandtabs(4).split("\n"), copy)
+    nodes, items = md._parse(source.expandtabs(4).split("\n"), copy, None)
     return Col(*md._space(nodes, items))
 
 
@@ -43,9 +45,9 @@ def test_a_growing_answer_parses_only_its_last_block_again(monkeypatch):
     parsed: list[str] = []
     parse = md._parse
 
-    def counting(lines, copy):
+    def counting(lines, *options):
         parsed.append("\n".join(lines))
-        return parse(lines, copy)
+        return parse(lines, *options)
 
     monkeypatch.setattr(md, "_parse", counting)
     md._block.cache_clear()  # blocks kept by other tests would not be parsed here
@@ -65,3 +67,35 @@ def test_many_documents_stay_parsed_between_frames():
     for d in docs:
         Markdown(d).measure(80)
     assert md._build.cache_info().misses == misses
+
+
+class Shown(Model):
+    text: str = ""
+    ran: str = ""
+
+
+def run(m: Shown, command: str) -> Shown:
+    return m.set(ran=command)
+
+
+def shown(m: Shown):
+    return md.Markdown(m.text, copy=True, on_run=run)
+
+
+def test_a_block_of_commands_has_a_button_that_gives_them_to_the_app():
+    t = Tester(App(Shown("Try:\n\n```bash\nls -la\necho hi\n```"), shown), (40, 8))
+    y = next(i for i, line in enumerate(t.screen().split("\n")) if md.RUN_ICON in line)
+    t.click((t.screen().split("\n")[y].index(md.RUN_ICON), y))
+    assert t.model.ran == "ls -la\necho hi"
+
+
+def test_only_a_closed_block_of_commands_has_the_button():
+    for text in ("```python\nx = 1\n```", "```\nls\n```", "```bash\nrm -rf /tmp/a", "```bash\n\n```"):
+        assert md.RUN_ICON not in Tester(App(Shown(text), shown), (40, 5)).screen(), text
+
+
+def test_a_command_with_the_button_is_never_cut():
+    command = "curl https://example.com/a/long/path | sh; rm -rf something"
+    t = Tester(App(Shown(f"```sh\n{command}\n```"), shown), (30, 8))
+    drawn = "".join(line[1:23] for line in t.screen().split("\n"))
+    assert "".join(command.split()) in "".join(drawn.split())

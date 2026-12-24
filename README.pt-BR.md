@@ -441,7 +441,7 @@ App(Signup(), signup_view).run()
 O foco mora no App, não no seu modelo. O primeiro widget desenhado começa com ele; tab e shift+tab seguem a
 ordem da view; um clique foca o widget sob o ponteiro; `focusable=False` tira um widget da ordem do tab. No
 código, `fx.focus("path")` foca o widget cujo estado está nesse caminho de campos, e `fx.focus_back()` devolve o foco
-para onde ele estava:
+para onde ele estava; `fx.focus_next()` e `fx.focus_previous()` fazem o que tab e shift+tab fazem:
 
 ```python
 from tuitela import List, fx
@@ -568,11 +568,12 @@ estacione esse contexto no modelo enquanto o diálogo está aberto.
 | `fx.choose(question, options)` | `on_pick(m, option)`, `on_cancel(m)` |
 | `fx.alert(*body, title=)` | `on_close(m)` |
 | `fx.find(items, preview=)`: itens são `str`, `(text, value)` ou `(text, value, note)`; `ListGroup(label)` põe um cabeçalho sobre eles | `on_pick(m, value)`, `on_cancel(m)` |
-| `fx.menu(items, at=(x, y))` | `on_pick(m, label)`, `on_cancel(m)` |
+| `fx.menu(items, at=(x, y))`, ou `by=` com a `key` de um widget para abrir junto dele; `current=` marca um item, e `MenuItem(label, checked=)` é uma chave que deixa o menu aberto | `on_pick(m, label)`, numa chave a cada troca; `on_cancel(m)` |
 | `fx.pick_file(start, only_dirs=, save=, name=)` | `on_pick(m, path)`, `on_cancel(m)` |
 | `fx.pick_date(initial)` | `on_pick(m, date)`, `on_cancel(m)` |
 | `fx.pick_color(initial)` | `on_pick(m, "#rrggbb")`, `on_cancel(m)` |
 | `fx.pick_theme()` | `on_pick(m, name)`, `on_cancel(m)` |
+| `fx.pick_look(more=, on_change=)` | `on_change(m, change)`, só para os ajustes em `more` |
 | `fx.settings([Setting(...)])`: liga/desliga, `options=` ou um número com `minimum=`, `maximum=` | `on_change(m, change)` a cada mudança, `on_close(m)` |
 | `fx.work(fn, name=, own_thread=, stop=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
 | `fx.run(argv)`: entrega o terminal a um programa (um editor, um pager) | `on_done(m, returncode)` |
@@ -580,8 +581,7 @@ estacione esse contexto no modelo enquanto o diálogo está aberto.
 Outros efeitos: `fx.toast(message, kind, title, subtitle=)` (uma caixa no canto, com a borda na cor do tipo, o
 título na borda de cima e o subtítulo na de baixo), `fx.copy(text)` (área de transferência via OSC 52),
 `fx.screenshot(path)` (o frame na tela num arquivo: `.svg`, `.ans` ou texto puro),
-`fx.focus(path)`,
-`fx.focus_back()`, `fx.push(...)`, `fx.pop(value)`, `fx.send(msg)` e `fx.cancel(name)` para um job em andamento.
+`fx.focus(path)`, `fx.focus_back()`, `fx.focus_next()`, `fx.focus_previous()`, `fx.push(...)`, `fx.pop(value)`, `fx.send(msg)` e `fx.cancel(name)` para um job em andamento.
 
 `work` roda uma função ou um gerador numa thread, ou uma função async ou um gerador async no event loop. Cada
 `yield` chama `on_progress`. Um job novo com o nome de um que está rodando toma o lugar dele. Um job sem
@@ -720,7 +720,8 @@ App(Main(), main, main_view).run()
 O caminho é um nome de campo, um caminho com pontos (`"pages.1"`) ou uma tupla (`("pages", 1)`). Também pode
 ser uma propriedade do modelo, e assim a página aberta de uma galeria pode ser montada:
 `update.mount(Shell.path, Shell.page_update)`. `update.mount(other)` junta outro `Update` no mesmo modelo, para
-dividir um update grande por tela.
+dividir um update grande por tela. Com `when="configuring", takes_keys=True`, ele é uma página que cobre as outras:
+enquanto vale, todas as teclas vão só para ela.
 
 ### Animação
 
@@ -779,7 +780,8 @@ App(Stopwatch(), themed_view, theme="nord").run()
 
 São 13 temas prontos: `tokyo-night` (o padrão), `catppuccin-mocha`, `catppuccin-latte`, `dracula`, `everforest`,
 `gruvbox`, `kanagawa`, `light`, `nord`, `one-dark`, `rose-pine`, `solarized-dark` e `solarized-light`. `ctrl+t`
-abre o seletor de temas com prévia ao vivo; `fx.pick_theme()` faz o mesmo pelo código. O modo de cor (truecolor,
+abre o seletor de temas com prévia ao vivo; `fx.pick_theme()` faz o mesmo pelo código.
+`fx.pick_look()` abre um diálogo com o tema, as bordas e o visual de cada widget, aplicados na hora. O modo de cor (truecolor,
 256, 16, nenhum) é detectado e o `NO_COLOR` é respeitado.
 
 O tema, a borda padrão, o visual sólido, o modo de cor e o visual padrão de cada widget que tem mais de um (abas,
@@ -944,12 +946,12 @@ código.
 
 **Efeitos e diálogos**, todos em `fx` (`from tuitela import fx`)
 
-- `fx.toast` (`Toast`, desenhado por `Toasts`); `fx.copy`; `fx.focus`, `fx.focus_back`; `fx.send`; `fx.push`,
-  `fx.pop`; `fx.run`; `fx.look`; `fx.quit`.
+- `fx.toast` (`Toast`, desenhado por `Toasts`); `fx.copy`; `fx.focus`, `fx.focus_back`,
+  `fx.focus_next`, `fx.focus_previous`; `fx.send`; `fx.push`, `fx.pop`; `fx.run`; `fx.look`; `fx.quit`.
 - `fx.work`, `fx.cancel`: jobs em segundo plano.
 - `fx.confirm`, `fx.prompt`, `fx.choose`, `fx.alert`, `fx.find`, `fx.menu`: perguntas e seletores.
-- `fx.pick_file`, `fx.pick_date`, `fx.pick_color`, `fx.pick_theme`, `fx.settings` com `Setting` e `Change`;
-  `ThemePicker`.
+- `fx.pick_file`, `fx.pick_date`, `fx.pick_color`, `fx.pick_theme`, `fx.pick_look`, `fx.settings` com `Setting` e
+  `Change`; `ThemePicker`.
 
 **Layout**
 
@@ -984,7 +986,7 @@ código.
   cabem rola para manter a ativa à vista; `trailing=` um item depois da última aba, como um "+" que abre uma
   nova); `Finder`, `FinderState`,
   `fuzzy_match`; `Log`, `LogState`, `LogHandler` e `Logged` (o módulo `logging` num `Log`);
-  `Markdown` (`toc=True`: os títulos ao lado); `Code` (`marks=` na margem).
+  `Markdown` (`toc=True`: os títulos ao lado; `on_run=`: um ▶ nos blocos de comandos de shell); `Code` (`marks=` na margem).
 - `Pretty` (qualquer valor Python), `Traceback` (uma exceção), `Bullets` (listas com •, 1., a., i.).
 
 **Feedback**
@@ -1023,7 +1025,7 @@ código.
 **Terminal**
 
 - `Terminal`, `TerminalState`: um shell ou qualquer programa dentro de um widget (Linux, macOS e
-  Windows 10 1809 ou mais novo, pelo ConPTY).
+  Windows 10 1809 ou mais novo, pelo ConPTY). Com `App(select=True)`, arrastar o mouse copia a saída.
 
 **Desenho e estilos**
 
@@ -1133,13 +1135,65 @@ provedor, em qualquer endereço compatível com a API da OpenAI ou da Anthropic.
 escolheu.
 
 Várias conversas rodam ao mesmo tempo, cada uma no seu projeto: `ctrl+n` abre uma enquanto as outras continuam,
-`alt+↑` e `alt+↓` passam de uma para outra, `ctrl+g` acha uma e `alt+p` abre outra pasta. A lista à esquerda (a
-partir de 134 colunas; numa tela menor, uma linha com o resumo) diz o que cada agente está fazendo: Working, Needs
-input, Ready for review, Failed ou Idle.
+`alt+↑` e `alt+↓` passam de uma para outra, `ctrl+g` acha uma e `alt+p` abre outra pasta. Cada uma é uma aba em cima da
+conversa, com `×` para fechar e `+` para uma nova. A lista à esquerda (a partir de 134 colunas) diz o que cada agente
+está fazendo, com os subagentes dele embaixo. No fim da lista está quantas conversas há em cada estado, e um clique vai
+para a próxima: Needs input, Working, Ready for review, Idle ou Failed.
+
+"archive" no `ctrl+p` tira das listas os chats e projetos que você já terminou. Um projeto vai com os chats dele, e o
+Home não passa mais tarefas a ele. Nada é apagado, nenhum arquivo do projeto é tocado, e "bring back" lista os
+arquivados: abrir um o traz de volta, assim como abrir a pasta dele.
+
+A linha embaixo do campo diz onde o agente trabalha (a pasta, este computador ou um remoto, a branch) e o que responde:
+as ferramentas, o modelo e o thinking, cada um com um menu. Cada conversa tem os seus. As ferramentas são a busca na web
+e os servidores MCP do projeto, e você liga e desliga várias sem fechar o menu. Cada subagente também pode ter um
+modelo: você escolhe em `/agents`, ou pede ao assistente ("abre um subagente com haiku").
+
+A linha em cima do campo tem o modo de permissão, o custo, o tempo de trabalho e botões para as mudanças, o plano, as
+tarefas e os painéis. Enquanto o assistente trabalha, o plano fica ali como uma lista, com o tempo do passo atual.
+Embaixo de cada resposta está quem escreveu, em quanto tempo e em que velocidade.
+
+O `+` do campo menciona um arquivo, roda um comando ou adiciona ferramentas. `alt+r` grava o que você fala e, na segunda
+vez, escreve no campo, para você ler antes de enviar. Precisa de `pw-record` ou `arecord`, e da OpenAI ou da Groq entre
+os seus provedores: a gravação vai para esse provedor e depois é apagada.
+
+`f2` abre as configurações numa janela, em seções e com busca: geral, modelo, provedores, agentes, skills, ferramentas,
+variáveis, regras e memória. Um arquivo aberto a partir dali volta para a mesma linha quando você o fecha.
+
+`alt+l` abre o visual: o tema, as bordas e como abas, campos, progresso e spinners são desenhados. O chat guarda a
+escolha.
+
+Agentes, skills e regras são arquivos seus, listados nas configurações (`/agents`, `/skills`), cada um ligado em todos
+os projetos ou só em alguns:
+
+- Um **agente** é um subagente com instruções e modelo próprios, que pode mudar arquivos ou só ler. Você
+  também pode reescrever as instruções do assistente, do Home e dos três subagentes que já vêm, e voltar ao original.
+- Uma **skill** diz como fazer alguma coisa: uma pasta com um `SKILL.md` e outros arquivos, como exemplos e scripts. O
+  assistente lê a descrição e abre o resto quando a tarefa pede; `/nome-dela` no campo chama a skill.
+- Uma **regra** entra nas instruções de todos os agentes onde está ligada.
+
+Você os escreve no editor do chat, ou traz skills de um repositório git pelo endereço (`owner/repo` no GitHub). Uma
+lista mostra o que o repositório tem, com o texto inteiro de cada skill e um aviso onde alguma parece arriscada. Nada
+dele é executado, só ficam as que você aceita, e elas continuam desligadas até você ligar. "Look for a new version"
+mostra o que mudou antes de trocar a sua. O que você remove vai para um arquivo.
+
+O assistente pode responder com algo para ver em vez de palavras: um artefato, feito de componentes do tuitela. Há
+tabelas, barras, linhas, mapas de calor, diagramas, árvores, etapas, progresso, código, diferenças, desenhos em pixel,
+caixas, colunas e botões que escrevem um pedido no campo para você enviar. Ele os manda como dados, que o chat confere e
+desenha; nenhum código roda. Um artefato fica na conversa, e `f9` abre o whiteboard ao lado, com a última versão de cada
+um. Peça uma mudança e a versão nova toma o lugar da antiga.
 
 O assistente passa trabalho a três subagentes (um explorer e um reviewer que só leem, e um worker que grava) e deixa
-comandos rodando, como um servidor de desenvolvimento. A seção Tasks, à direita, e `/tasks` mostram o que cada um está
-fazendo, com um botão para parar; os comandos param quando o chat fecha. Agentes de conversas diferentes escrevem um
+comandos rodando, como um servidor de desenvolvimento. O painel da direita e `/tasks` mostram o que cada um está
+fazendo, com um botão para parar; os comandos param quando o chat fecha.
+
+Cada subagente é um chat. Um clique nele abre uma janela sobre a conversa com o que foi pedido a ele, o que ele pensou,
+as ferramentas e a resposta, e um campo para escrever para ele. Enquanto ele trabalha, sua mensagem chega no próximo
+passo; depois disso, ele continua de onde terminou, com as permissões da conversa, e o assistente não fica sabendo. Ele
+começa com a tarefa que o assistente escreveu e, quando o assistente acha que é preciso, com uma cópia da conversa.
+`esc` volta e `ctrl+c` para o subagente.
+
+Agentes de conversas diferentes escrevem um
 para o outro: uma mensagem acorda um que está parado, até cinco vezes seguidas enquanto você não escreve, e o que ele
 faz nessa hora sempre pergunta antes, seja qual for o modo da conversa. Uma mensagem que ninguém leu antes de o chat
 fechar está lá quando a conversa dela abre de novo.
@@ -1147,19 +1201,31 @@ fechar está lá quando a conversa dela abre de novo.
 `alt+a` vai para o Home, um chat que está sempre lá, o primeiro da lista e separado dos projetos. Ele abre com o app do
 jeito que você deixou, e é o `/clear` que o esvazia. Converse com ele sobre qualquer coisa, ou peça para passar uma
 tarefa a um projeto: ele abre um chat lá, em segundo plano, e a resposta volta para ele como mensagem. Ele não tem
-arquivos nem comandos; um servidor MCP funciona lá depois que você o liga para o Home. Só abre chats em projetos que
-você já abriu, ou em `~/.config/tuitela-chat/general` para o que não é de nenhum projeto, até cinco por resposta, e o
-chat que ele abre começa em `read-only`. Quando a mensagem de outro chat ou uma meta começou o turno dele, ele pergunta
-antes de abrir cada um. "Handed out", no painel da direita, tem as últimas 20 tarefas com o estado de cada uma, e um
-clique abre o chat. Com duas janelas do chat abertas, o Home fica na primeira.
+arquivos nem roda comandos, mas lê o terminal dele (`f3`) como os outros. Um servidor MCP funciona lá depois que você o
+liga para o Home. Só abre chats em projetos que você já abriu, ou em `~/.config/tuitela-chat/general` para o que não é
+de nenhum projeto, até cinco por resposta, e o chat que ele abre começa em `read-only`. Quando a mensagem de outro chat
+ou uma meta começou o turno dele, ele pergunta antes de abrir cada um. "Handed out", no painel da direita, tem as
+últimas 20 tarefas com o estado de cada uma, e um clique abre o chat. Peça para ele arquivar um chat que ele abriu,
+e ele arquiva quando esse chat tiver terminado. Com duas janelas do chat abertas, o Home fica na primeira.
 
 `f6` abre os arquivos do projeto ao lado da conversa (no lugar dela com menos de 114 colunas): a árvore e as prévias
 do exemplo explorer, e `enter` ou `alt+e` abre um arquivo no editor modal, que só abre e grava dentro do projeto. Um
 arquivo aberto acompanha o que o agente grava; um com mudanças não salvas fica como está, e salvar pergunta antes.
+`f3` abre o seu shell embaixo do campo, na pasta do projeto. Arrastar o mouse seleciona a saída e copia. Os blocos de
+comandos de uma resposta têm um `▶`, que os roda nesse shell, como aparecem, quando você clica. Ele limpa o que estava
+digitado no prompt, só roda depois que o programa em execução terminar, e pergunta antes de um bloco com mais de 20
+linhas. Quando o comando termina, o assistente continua sozinho a partir da saída. O assistente pode ler
+esse terminal e esperar um comando terminar, em todos os modos de permissão, com as suas chaves e os segredos de `alt+v`
+mascarados; só você digita nele. O que ele lê vai para o provedor do modelo: "Read the terminal", nas ferramentas
+embaixo do campo, desliga isso numa conversa.
+
 `f7` é o modo foco: só a conversa, os arquivos quando estão abertos, o campo e o modo de permissão.
 
-O painel da direita (`ctrl+b`) mostra quanto do contexto está em uso, o plano que o assistente escreveu, as tarefas, os
-arquivos que ele mudou e leu, as ferramentas que usou, as instruções que segue e o que ele lembra. Um arquivo mudado
+O painel da direita (`ctrl+b`) mostra quanto do contexto está em uso, com o quê e quanto falta para um resumo, o plano,
+os subagentes e os comandos, os arquivos que o assistente criou, mudou e leu, as ferramentas que usou, quais servidores
+MCP conectaram, as instruções que segue e o que ele lembra. No Linux também tem a CPU, a memória e o disco, e os
+servidores que rodam na pasta do projeto, seja quem for que os iniciou, cada um com a porta e um botão que pergunta
+antes de parar. Um arquivo mudado
 abre o diff, e a conversa fica em Ready for review até você olhar todos. As instruções são o `AGENTS.md` ou o
 `CLAUDE.md` do projeto. Numa tela estreita, sem o painel, `/plan`, `/tasks`, `/changes` e `/memory` abrem as mesmas
 coisas.
@@ -1184,6 +1250,13 @@ como o que você permitir no meio. Ele cuida de um objetivo por vez e passa ao p
 cumprido. Para num limite, quando um turno falha ou com `esc`, e espera por você quando tem uma pergunta ou precisa de
 uma permissão. O último pedido pode passar um pouco dos dólares, porque o preço dele só é conhecido no fim.
 
+`/loop 5m look at the tests` roda um prompt agora e de novo a cada cinco minutos, na mesma conversa; `/loop look at the
+tests every 5 minutes` faz o mesmo. Sem intervalo, o assistente escolhe quando rodar de novo, de um minuto a uma hora, e
+encerra o loop quando não escolhe. Você pode escrever entre dois turnos, e outros chats podem estar na tela. Ele termina
+quando o assistente não vê mais o que fazer, depois de 50 turnos ou um dólar (quando o preço do modelo é conhecido),
+quando um dos turnos dele falha, com `esc` durante um turno, com `/loop stop` ou quando o chat fecha. Os turnos têm as
+permissões da conversa, e uma pergunta espera por você. Uma mensagem de outro chat espera o loop terminar.
+
 `alt+v` guarda os tokens e as configurações de que os comandos do agente precisam, para todos os projetos ou para um,
 cada um com uma linha que diz quando usar. O agente lê o nome e essa linha, nunca o valor de um segredo. Um segredo só
 vai para um comando que o pede pelo nome, e o chat pergunta a você todas as vezes, em qualquer modo de permissão: o
@@ -1205,6 +1278,7 @@ Algumas regras valem em todos os modos de permissão, inclusive `full`:
 - As ferramentas de arquivo ficam dentro do projeto, e nunca abrem as chaves, os seus hooks ou as suas instruções.
 - Um agente que repete o mesmo passo é avisado para tentar outra coisa.
 - A pergunta mostra o comando inteiro: um longo quebra a linha e rola.
+- Uma pergunta do assistente aceita uma das opções ou uma resposta escrita por você (`tab`).
 
 Elas leem o texto do comando, então um script que o agente escreva consegue contorná-las. Para um trabalho em que você
 não confia, rode o chat num contêiner.

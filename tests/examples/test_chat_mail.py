@@ -25,7 +25,9 @@ from chat.ui.mail import peer
 from chat.ui.state import Chat, Entry, Talk
 from chat.ui.update import update
 from chat.ui.view import view
+from pydantic_ai.messages import ModelRequest, ModelSource
 from pydantic_ai.models.test import TestModel
+from pydantic_ai_harness.memory import MemorySnapshotPart
 from pydantic_ai_harness.peers import PeerMessage, PeerSender
 
 from tuitela import App
@@ -143,6 +145,10 @@ from tuitela.testing import Tester
 HEAVY = {"pydantic_ai", "pydantic_ai_harness", "anthropic", "openai", "fastmcp"}
 
 def opened(app):
+    if sys.argv[2:]:  # a conversation to read before anything else
+        from chat.agent.store import load_session
+        print(type(load_session(sys.argv[2])().history[0].parts[0]).__name__)
+        return
     screen = Tester(app, (150, 40)).screen()
     assert not HEAVY & set(sys.modules), HEAVY & set(sys.modules)
     from chat.agent.warm import load_libraries
@@ -159,3 +165,12 @@ def test_the_screen_opens_without_the_libraries_of_the_agent():
     chat = Path(__file__).parents[2] / "examples" / "chat"
     done = subprocess.run([sys.executable, "-c", OPENING, str(chat)], capture_output=True, text=True, check=False)
     assert done.returncode == 0, done.stderr
+
+
+@pytest.mark.skipif(sys.version_info < (3, 15), reason="lazy imports are of Python 3.15")
+def test_a_saved_part_of_the_harness_comes_back_as_itself():
+    snapshot = MemorySnapshotPart(content="notes", source=ModelSource(author="agent"), scope_hash="a", memory_id="b")
+    store.save_session("s2", "m", [{"role": "user", "text": "x"}], (ModelRequest(parts=[snapshot]),), root="/")()
+    chat = Path(__file__).parents[2] / "examples" / "chat"
+    done = subprocess.run([sys.executable, "-c", OPENING, str(chat), "s2"], capture_output=True, text=True, check=False)
+    assert done.stdout.strip() == "MemorySnapshotPart" and "Unknown" not in done.stderr, done.stderr

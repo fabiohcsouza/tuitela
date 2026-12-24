@@ -4,6 +4,9 @@ agent."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
+
+DELEGATE = "delegate_task"  # the tool of the harness that gives work to a sub-agent
 
 
 @dataclass(frozen=True)
@@ -15,13 +18,13 @@ class TaskAssigned:
 
 
 @dataclass(frozen=True)
-class TaskStep:
-    """What a sub-agent is doing now."""
+class TaskSaid:
+    """What a sub-agent wrote, thought or did: a `Delta`, `Thought`, `ToolCall` or `ToolResult`, as those of the
+    assistant come."""
 
     run: int
     id: str
-    text: str
-    args: str = ""  # of a tool call, as JSON
+    said: Any
 
 
 @dataclass(frozen=True)

@@ -2751,6 +2751,7 @@ source = { editable = "." }
 chat = [
     { name = "pydantic-ai-harness", marker = "python_full_version >= '3.12'" },
     { name = "pydantic-ai-slim", extra = ["anthropic", "duckduckgo", "mcp", "openai"], marker = "python_full_version >= '3.12'" },
+    { name = "pyyaml", marker = "python_full_version >= '3.12'" },
 ]
 dev = [
     { name = "pytest" },
@@ -2769,6 +2770,7 @@ docs = [
 chat = [
     { name = "pydantic-ai-harness", marker = "python_full_version >= '3.12'" },
     { name = "pydantic-ai-slim", extras = ["openai", "anthropic", "duckduckgo", "mcp"], marker = "python_full_version >= '3.12'" },
+    { name = "pyyaml", marker = "python_full_version >= '3.12'" },
 ]
 dev = [
     { name = "pytest" },

@@ -8,9 +8,10 @@ from editor.model import Editor
 from editor.view import info, label
 from explorer.view import body
 
-from tuitela import Help, Scope, Tabs
+from tuitela import Clickable, Help, Scope, Tabs, Text
 from tuitela.widgets.editor.view import ModalEditor
 
+from ..settings.page import come_back, waiting
 from ..state import Chat
 from .update import EX_COMMANDS, close_tab, editor_path, files_path, pick_tab, picked, run
 
@@ -22,6 +23,9 @@ FILE_KEYS = (("enter", "edit"), ("/", "search"), ("n", "new"), ("r", "rename"), 
 def bench_view(m: Chat):
     bench = m.bench
     active = bench.editor.active + 1 if bench.on_editor else 0
+    if waiting(m):
+        yield Clickable(Text("‹ Settings", style="$secondary", wrap=False), on_click=come_back, key="settings",
+                        tip="back to the settings (f2)")
     yield Tabs(["files", *map(label, bench.open)], active, on_change=pick_tab, on_close=close_tab, focusable=False)
     if bench.on_editor:
         yield Scope(open_file(bench.editor), editor_path(m), grow=1)

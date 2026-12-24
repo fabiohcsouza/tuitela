@@ -181,7 +181,7 @@ class RenderContext:
     draws again only when the pointer enters or leaves one of those rects."""
 
     __slots__ = ("_pointer", "calls", "count", "cursor_on", "focus", "focused", "frame", "hints", "meter", "now",
-                 "paths", "pointer_read", "real_cursor", "scope", "views", "watched")
+                 "paths", "pointer_read", "real_cursor", "scope", "under", "views", "watched")
     active: RenderContext | None = None  # the context of the frame being drawn (`measure` has no Buffer to ask)
 
     def __init__(self, paths: dict[int, tuple], focus: Hashable | None = None, *, views: dict | None = None,
@@ -206,6 +206,7 @@ class RenderContext:
         self.real_cursor = False  # the App shows the terminal's own cursor at `buf.cursor`: fields draw none
         self.cursor_on = True  # a drawn cursor is in its visible half of the blink
         self.meter: Any = None  # the App's frame meter (`App(meter=True)`), read by `FrameMeter`
+        self.under: dict[Hashable, Rect] = {}  # where the widgets of the screens below are: a menu opens by one
 
     @property
     def pointer(self) -> tuple[int, int] | None:

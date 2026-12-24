@@ -12,8 +12,8 @@ from explorer.state import start as explore
 from tuitela import Model
 
 from ...agent.home import home_dir
+from ...agent.library import OWN
 from ...agent.notes import memory_dir
-from ...agent.project import OWN
 from ...agent.store import state_dir
 
 

@@ -3,7 +3,6 @@ and their agents go on: `elsewhere` gives each message to the conversation it be
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Callable
 from dataclasses import fields
 from pathlib import Path
@@ -13,18 +12,19 @@ from tuitela import fx
 
 from ..agent.background import command_tool
 from ..agent.bridge import Ask
+from ..agent.config import EFFORTS
 from ..agent.home import general_dir
 from ..agent.mailbox import Mailbox
 from ..agent.project import look
 from ..agent.shell import STOP
-from ..agent.store import SessionLoaded, new_session_id, saved_projects, session_saved
+from ..agent.store import SessionLoaded, archive_project, new_session_id, saved_projects, session_saved
 from ..agent.stream import Compacted, Done, Failed
 from .requests import request_dialog, settle
-from .state import FAILED, NEEDS_INPUT, WORKING, Chat, Entry, Talk, counted
+from .state import FAILED, NEEDS_INPUT, Chat, Entry, Talk, counted
 
 TALK_FIELDS = tuple(f.name for f in fields(Talk))
 TOAST_KINDS = {NEEDS_INPUT: "warning", FAILED: "error"}
-SAVED_FIELDS = ("role", "text", "detail", "open", "received")  # what a resumed message brings back
+SAVED_FIELDS = ("role", "text", "detail", "open", "received", "foot")  # what a resumed message brings back
 WAITING = "messages from other chats wait here: the agent reads them after it answers your next message"
 OTHER_FOLDER = ""  # the row of the project picker that opens a field for a path
 
@@ -100,8 +100,8 @@ def new_talk(m: Chat, root: Path) -> Chat:
     here = Talk(**{name: getattr(m, name) for name in TALK_FIELDS})
     number = 1 + max(t.number for t in (m, *m.others))
     session = fresh_session(m)
-    talk = Talk(number=number, root=root, model=m.model, effort=m.effort, session=session, mail=Mailbox(session),
-                **look(root))
+    talk = Talk(number=number, root=root, model=m.model, effort=m.effort, crew=m.crew, off=m.off, session=session,
+                mail=Mailbox(session), **look(root))
     return m.set(**{name: getattr(talk, name) for name in TALK_FIELDS}, others=(*m.others, here), menu=0, hist_pos=-1)
 
 
@@ -115,7 +115,7 @@ def with_mail(entries: tuple[Entry, ...], mail: Mailbox) -> tuple[Entry, ...]:
     return (*entries, *missed, *((Entry("info", WAITING),) if waits else ()))
 
 
-def restored(saved: SessionLoaded) -> dict[str, Any]:
+def restored(m: Chat, saved: SessionLoaded) -> dict[str, Any]:
     """The fields of a conversation that come from its file."""
     tokens = saved.usage.get("tokens") or (0, 0)
     entries = tuple(Entry(**{k: e[k] for k in SAVED_FIELDS if k in e}) for e in saved.entries)
@@ -123,7 +123,22 @@ def restored(saved: SessionLoaded) -> dict[str, Any]:
     return {"entries": with_mail(entries, mail), "history": saved.history, "session": saved.id, "title": saved.title,
             "scroll": 0, "mail": mail, "handed": saved.handed,
             "tokens": (int(tokens[0]), int(tokens[1])), "context": int(saved.usage.get("context") or 0),
-            "cost": float(saved.usage.get("cost") or 0.0), "plan": saved.plan}
+            "cost": float(saved.usage.get("cost") or 0.0), "worked": float(saved.usage.get("worked") or 0.0),
+            "plan": saved.plan, **setup(m, saved)}
+
+
+def setup(m: Chat, saved: SessionLoaded) -> dict[str, Any]:
+    """The model of the conversation, when a provider still answers for it, and its other choices."""
+    effort, own = saved.setup.get("effort"), saved.setup.get("crew")
+    found: dict[str, Any] = {"effort": effort} if effort in dict(EFFORTS) else {}
+    if isinstance(own, dict):
+        found["crew"] = tuple((str(who), str(model)) for who, model in own.items())
+    off = saved.setup.get("off")
+    if isinstance(off, list):
+        found["off"] = tuple(map(str, off))
+    if isinstance(m.model, str) and saved.model and m.can_use(saved.model):
+        found["model"] = saved.model
+    return found
 
 
 def blank(m: Chat) -> bool:
@@ -153,20 +168,51 @@ def cmd_close(m: Chat, _arg: str = ""):
     """/close: take the conversation off the list. It stays saved; what still runs in it is stopped, so it asks."""
     if m.home:
         return m, fx.toast("this chat is always here: /clear empties it")
-    if m.idle and not m.commands:
+    if m.idle and not m.commands and not m.turns_aside and not m.loop:
         return close(m)
-    lost = [] if m.idle else ["The answer being written is lost."]
+    lost = [] if m.idle and not m.turns_aside else ["The answer being written is lost."]
     if m.commands:
         lost.append(f"{counted(len(m.commands), 'background command')} will be stopped.")
+    if m.loop:
+        lost.append("Its loop ends.")
     return m, fx.confirm(" ".join([*lost, "The rest stays saved in /resume."]), title="Close the chat?",
                          yes="Stop and close", danger=True, on_yes=close)
 
 
-def close(m: Chat):
+def close_tab(m: Chat, i: int):
+    """The × of a tab. One that is not on the screen and has nothing going on leaves without being shown."""
+    there = m.talks[i]
+    if there.number == m.number or there.home or not there.idle or there.commands or there.turns_aside or there.loop:
+        moved = open_chat(m, there.number)
+        if not isinstance(moved, tuple):
+            return cmd_close(m)
+        shown, effects = moved
+        closing = cmd_close(shown)
+        closed, more = closing if isinstance(closing, tuple) else (closing, None)
+        return closed, [*effects, *(more if isinstance(more, list) else [more])]
+    if there.term is not None and there.term.running:
+        there.term.hangup()
+    return m.set(others=tuple(t for t in m.others if t is not there))
+
+
+def stop_asides(m: Chat) -> None:
+    """The conversation leaves: what its sub-agents were answering you is dropped."""
+    for task in m.turns_aside:
+        task.token.cancel()
+
+
+def dropped(m: Chat) -> Chat:
+    """The answer being written stops, and nothing it still sends is taken."""
     if m.token is not None:
         m.token.cancel()  # side effect on purpose: stops the stream in progress
     for _, request in m.asks:
         settle(request)
+    return new_run(m).set(busy=False, token=None, asks=())
+
+
+def close(m: Chat):
+    m = dropped(m)
+    stop_asides(m)
     if m.term is not None and m.term.running:
         m.term.hangup()
     stop = [command_tool(c.root, STOP, c.id) for c in m.commands]
@@ -217,18 +263,7 @@ def open_project(m: Chat, path: str):
         found = False
     if not found:
         return m.add(Entry("error", f"not a folder: {path.strip()}"))
+    back = archive_project(root, archived=False)  # what you open is no longer archived
     if blank(m):
-        return moved_to(m, root), fx.focus("draft")
-    return new_talk(m, root), fx.focus("draft")
-
-
-# ---------------------------------------------------------------- summary
-
-
-def summary(m: Chat) -> str:
-    """"3 chats · 1 needs input · 1 working": what a screen without the list shows."""
-    count = Counter(t.status for t in m.talks)
-    needs, working = count[NEEDS_INPUT], count[WORKING]
-    parts = [counted(len(m.talks), "chat")]
-    parts += [f"{needs} {'needs' if needs == 1 else 'need'} input"] if needs else []
-    return " · ".join(parts + ([f"{working} working"] if working else []))
+        return moved_to(m, root), [back, fx.focus("draft")]
+    return new_talk(m, root), [back, fx.focus("draft")]

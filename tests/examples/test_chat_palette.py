@@ -99,11 +99,12 @@ def test_help_opens_and_exit_asks_also_while_the_agent_answers():
 
 
 @pytest.mark.parametrize("name", ["model", "memory"])
-def test_a_command_with_a_key_opens_the_same_dialog(name):
+def test_a_command_with_a_key_does_the_same_as_the_key(name):
     key = next(key for _, options in palette.OPTIONS for n, _, key in options if n == name)
     chosen, pressed = make_tester(), make_tester()
     chosen.press("ctrl+p").type(name).press("enter")
-    assert chosen.dialog is not None and pressed.press(key).screen() == chosen.screen()
+    before = pressed.screen()
+    assert pressed.press(key).screen() == chosen.screen() != before
 
 
 def test_while_the_agent_answers_the_list_has_stop_and_leaves_out_what_waits():
@@ -113,3 +114,8 @@ def test_while_the_agent_answers_the_list_has_stop_and_leaves_out_what_waits():
     assert "switch the model" not in t.type("model").screen()
     t.press("esc", "ctrl+p").type("stop").press("enter")
     assert not t.model.busy
+
+
+def test_the_look_opens_from_its_key_and_from_the_settings():
+    t = make_tester().press("alt+l")
+    assert t.dialog is not None and "Spinner" in t.screen() and "Border" in t.screen()

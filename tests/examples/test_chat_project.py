@@ -197,12 +197,12 @@ def test_the_general_notes_are_read_in_every_project_and_the_archived_in_none(ro
 
 def test_you_write_a_note_archive_it_and_bring_it_back(root):
     t = opened(root)
-    t.type("/memory").press("enter", "enter", "enter").type("the tests run with nox").press("enter")
+    t.type("/memory").press("enter", "enter", "enter").type("the tests run with nox").press("enter", "esc")
     assert t.model.notes == (Note(FIRST),) and read_note(root, Note(FIRST)) == "- the tests run with nox\n"
     t.click(("note", FIRST)).press("right", "right", "enter")
     assert t.model.notes == () and notes_of(root, archived=True) == (Note(FIRST, archived=True),)
     note(root, FIRST, "a new one")
-    t.type("/memory").press("enter").type("archive").press("enter").press("right", "right", "enter")
+    t.type("/memory").press("enter", "/").type("archived").press("enter", "enter", "right", "right", "enter")
     assert read_note(root, Note(FIRST)) == "a new one\n- the tests run with nox\n"
     assert notes_of(root, archived=True) == ()
 
@@ -434,7 +434,7 @@ def test_the_trace_keeps_the_last_steps_and_follows_the_end_until_you_move(root)
 def test_a_step_opens_with_its_full_text(root):
     t = opened(root, debugging=True)
     t.send(Traced(t.model.run, "tool", "read_file", '{"path": "a.txt"}\n\nthe whole result'))
-    t.click(next(target for target, _ in t.app._last.regions if isinstance(target, tuple) and target[1:] == (0,)))
+    t.click(text="read_file")
     assert "the whole result" in t.screen()
 
 

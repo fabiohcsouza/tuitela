@@ -32,12 +32,13 @@ from chat.agent.models import fetch_models
 from chat.agent.project import look
 from chat.agent.providers import load_providers
 from chat.agent.sandbox import state_problem
-from chat.agent.store import load_model, load_prefs, load_prompts, new_session_id
+from chat.agent.store import archive_project, load_model, load_prefs, load_prompts, new_session_id, state_dir
 from chat.agent.warm import load_libraries
 from chat.ui import closing
 from chat.ui.commands import exit_question
 from chat.ui.home import home_talk
 from chat.ui.state import Chat, Entry, Prefs
+from chat.ui.tools import known_servers
 from chat.ui.update import update
 from chat.ui.view import view
 from tuitela import App, AppKeys
@@ -53,10 +54,13 @@ def main() -> None:
     name = os.environ.get(MODEL_ENV) or load_model() or MODEL
     home, session = home_talk(name), new_session_id()
     model = Chat(model=name, providers=providers, prompts=load_prompts(), session=session, mail=Mailbox(session),
-                 prefs=prefs, intro=True, entries=(Entry("error", error),) if error else (),
+                 prefs=prefs, servers=known_servers(), intro=True, entries=(Entry("error", error),) if error else (),
                  others=(home,) if home else (), **look(ROOT))
-    app = App(model, update, view, init=[load_home if home else None, load_libraries, *map(fetch_models, providers)],
-              keys=AppKeys(quit=("ctrl+c",)), confirm_quit=exit_question, hover=True, select=True, border="square")
+    init = [archive_project(ROOT, archived=False), load_home if home else None, load_libraries,
+            *map(fetch_models, providers)]
+    app = App(model, update, view, init=init,
+              keys=AppKeys(quit=("ctrl+c",)), confirm_quit=exit_question, hover=True, select=True, border="square",
+              settings=state_dir() / "look.json")
     closing.run(app)
 
 

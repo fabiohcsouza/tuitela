@@ -252,6 +252,11 @@ class WindowsPty:
     def running(self) -> bool:
         return self.started and not self._closed and self.returncode is None
 
+    @property
+    def busy(self) -> bool:
+        """Always False: a pseudo-console does not say which program has it."""
+        return False
+
     def spawn(self, argv: Sequence[str], *, env: Mapping[str, str] | None = None, cwd: str | None = None,
               size: tuple[int, int] = (80, 24)) -> None:
         if not SUPPORTED:

@@ -95,12 +95,13 @@ class Call:
 @dataclass(frozen=True)
 class FocusOn(Effect):
     """Give the focus to the widget whose state is at `path` (or whose `key=` is it); None: to no widget,
-    `BACK`: to the one that had it before the last `focus(...)`."""
+    `BACK`: to the one that had it before the last `focus(...)`; `NEXT` and `PREVIOUS`: to its neighbor in tab order."""
 
     path: Hashable
 
 
 BACK = object()  # FocusOn(BACK): the focus goes back (see `focus_back`)
+NEXT, PREVIOUS = object(), object()  # where tab and shift+tab would take the focus
 
 
 @dataclass(frozen=True)
@@ -143,6 +144,17 @@ def focus_back() -> FocusOn:
     `focus("query")` closes with `focus_back()`, wherever it was opened from. Each screen remembers its own: a
     screen opened with `push` starts with none, and `pop` gives the one below its own back."""
     return FocusOn(BACK)
+
+
+def focus_next() -> FocusOn:
+    """Move the focus to the next widget, like tab. `update.key("down")` with a handler that returns it lets the arrows
+    walk a column of fields: a widget that uses them (a list, an open select) keeps them."""
+    return FocusOn(NEXT)
+
+
+def focus_previous() -> FocusOn:
+    """Move the focus to the widget before, like shift+tab."""
+    return FocusOn(PREVIOUS)
 
 
 def push(model: Any, view: Callable, update: Callable | None = None, *, on_close: Callable | None = None,

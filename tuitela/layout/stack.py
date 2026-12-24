@@ -54,9 +54,10 @@ class Align(Container):
         Layers(view, Align(menu, "left", slide=m.slide, shadow=True))       # m.slide: a Tween
 
     `margin` keeps it away from the edges (1, 2 or 4 values, like padding); `backdrop=True` darkens the area around
-    it; `shadow=True` draws a shadow. `slide` (0.0 to 1.0, or a `Tween` started with `.started()`, which then moves
-    by itself) slides the child in from the edge it is anchored to: left/right by `align`, else top/bottom by
-    `valign` (from the bottom when in the middle). At 0 it is fully outside the area, at 1 in place.
+    it, whose widgets then take no focus, keys or clicks; `shadow=True` draws a shadow. `slide` (0.0 to 1.0, or a
+    `Tween` started with `.started()`, which then moves by itself) slides the child in from the edge it is anchored
+    to: left/right by `align`, else top/bottom by `valign` (from the bottom when in the middle). At 0 it is fully
+    outside the area, at 1 in place.
     """
 
     __slots__ = ("align", "backdrop", "child", "margin", "shadow", "slide", "valign")
@@ -106,19 +107,26 @@ class Align(Container):
         slide = self.slide.at(buf) if isinstance(self.slide, Tween) else self.slide
         if slide is not None and slide <= 0.0 and not opening:  # drawn while it opens: its widgets take the focus
             return
+        if self.backdrop:  # what is under it only shows: the focus, the keys and the clicks are of this layer
+            buf.widgets[:] = [w for w in buf.widgets if not covers(rect, w[2])]
         area = rect.inset(*self.margin)
         w, h = self.child.measure(area.w)
         at = self._slid(rect, place(area, w, h, self.align, self.valign), slide)
         if self.shadow:
             buf.shadow(at)
         hide_cursor(buf, rect if self.backdrop else at)
-        if rect.x <= at.x and rect.y <= at.y and at.x + at.w <= rect.x + rect.w and at.y + at.h <= rect.y + rect.h:
+        if covers(rect, at):
             self.child.render(buf, at)
             return
         # partly outside the area: draw it whole off screen and copy the visible part (regions are clipped too)
         tmp = buf.sub(at.w, at.h)
         self.child.render(tmp, Rect(0, 0, at.w, at.h))
         buf.blit(tmp, at.x, at.y, 0, at.h, rect)
+
+
+def covers(over: Rect, rect: Rect) -> bool:
+    return (over.x <= rect.x and over.y <= rect.y and rect.x + rect.w <= over.x + over.w
+            and rect.y + rect.h <= over.y + over.h)
 
 
 class Center(Align):

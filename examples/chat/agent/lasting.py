@@ -18,8 +18,8 @@ from pydantic_ai_harness.compaction import (
 )
 
 from .bridge import Bridge, Shortened
+from .config import FULL
 
-FULL = 0.8  # of the window: from there the old turns become a summary
 KEPT = 0.25  # of the window: the latest messages stay as they are
 SMALL_WINDOW = 32_000  # tokens, for a model nobody tells about: too early costs a summary, too late the whole answer
 FOUND = 8  # messages a search returns

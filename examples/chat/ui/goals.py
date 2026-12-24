@@ -9,7 +9,7 @@ from tuitela import Form, FormItem, FormState, Modal, Model, Row, Text, Viewport
 
 from ..agent.bridge import GoalMet
 from ..agent.config import MODES
-from ..agent.goals import Work
+from ..agent.goals import ALONE, Work
 from ..agent.guardrails import masked
 from .state import Chat, Entry, Quest, counted
 from .turns import begin
@@ -86,7 +86,8 @@ def next_turn(m: Chat):
     q = m.quest.set(used=m.quest.used + 1)
     goal = q.left[0]
     left = None if q.dollars is None else q.dollars - q.spent(m.cost)
-    m, answer = begin(m.set(quest=q), GO_ON.format(goal=goal), work=Work(goal, left, m.known))
+    work = Work(ALONE.format(goal=goal), left, m.known, m.limits)
+    m, answer = begin(m.set(quest=q), GO_ON.format(goal=goal), work=work)
     return m.add(Entry("info", f"turn {q.used} of {q.turns} · goal {q.met + 1} of {len(q.goals)}: {goal}")), answer
 
 

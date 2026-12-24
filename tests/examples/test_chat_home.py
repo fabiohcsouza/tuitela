@@ -16,9 +16,9 @@ pytest.importorskip("pydantic_ai_harness")
 sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
 from chat.agent import store
-from chat.agent.bridge import Ask
+from chat.agent.bridge import Ask, Bridge
 from chat.agent.goals import Work
-from chat.agent.home import HOME, MAX_STARTED, NewChat, general_dir, home_dir, load_home
+from chat.agent.home import HOME, MAX_STARTED, ArchiveChat, NewChat, archive_tool, general_dir, home_dir, load_home
 from chat.agent.mail import Mailed, MailWaiting
 from chat.agent.providers import PRESETS
 from chat.agent.request import Request
@@ -36,7 +36,7 @@ from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 from pydantic_ai.models.test import TestModel
 from pydantic_ai_harness.peers import PeerMessage, PeerSender
 
-from tuitela import App, AppKeys
+from tuitela import App, AppKeys, Field
 from tuitela.testing import Tester
 
 WIDE = (150, 40)
@@ -323,3 +323,61 @@ def test_a_goal_does_not_open_one_without_asking(tmp_path):
     home_dir().mkdir(parents=True)
     step = asyncio.run(first_step())
     assert isinstance(step, Ask) and "start_chat" in step.subject
+
+
+# ---------------------------------------------------------------- archiving what it opened
+
+
+def archive_asked(m: Chat, chat: str, *, runs: bool = True) -> tuple[Chat, Any]:
+    """(model, what its agent hears) of `archive_chat(chat)`."""
+
+    async def go() -> tuple[Chat, Any]:
+        future = asyncio.get_running_loop().create_future()
+        result = update(m, ArchiveChat(m.run, chat, future))
+        after, effects = result if isinstance(result, tuple) else (result, [])
+        if runs and effects:
+            after = update(after, effects[-1]())
+            after = after[0] if isinstance(after, tuple) else after
+        return after, future.result() if future.done() else "waiting"
+
+    return asyncio.run(go())
+
+
+def with_handed(**there) -> Chat:
+    """Home on the screen, and the chat `s1` with a task of it."""
+    m = opened(entries=(Entry("user", TASK), Entry("assistant", "done")), **there).press("alt+a").model
+    return m.set(handed=(("s1", TASK),))
+
+
+def test_it_archives_a_chat_it_opened():
+    m, heard = archive_asked(with_handed(), "chat-s1")
+    assert heard == "" and m.home and [t.session for t in m.talks] == [store.HOME_SESSION]
+    assert store.archived_sessions() == [("s1", TASK)] and store.list_sessions() == []
+
+
+def test_it_does_not_archive_what_you_opened_nor_what_is_going_on():
+    m = with_handed()
+    assert "not a chat you opened" in archive_asked(m.set(handed=()), "chat-s1")[1]
+    assert "not a chat you opened" in archive_asked(m, "chat-home")[1]
+    assert "did not end" in archive_asked(with_handed(busy=True), "chat-s1")[1]
+    assert "is writing" in archive_asked(with_handed(draft=Field("half a")), "chat-s1")[1]
+    assert store.archived_sessions() == []
+
+
+def test_archiving_one_already_gone_says_so():
+    m, heard = archive_asked(with_handed(), "chat-s1")
+    assert heard == "" and "FileNotFoundError" in archive_asked(m, "chat-s1")[1]
+
+
+def test_an_archive_asked_by_a_dropped_turn_is_answered():
+    async def go() -> Any:
+        future = asyncio.get_running_loop().create_future()
+        update(with_handed(), ArchiveChat(999, "chat-s1", future))
+        return await asyncio.wait_for(future, 1)
+
+    assert asyncio.run(go()) is None and store.archived_sessions() == []
+
+
+@pytest.mark.parametrize("asks", [True, False])
+def test_archiving_asks_when_the_turn_did_not_begin_with_you(asks):
+    assert archive_tool(Bridge(1), asks=asks).requires_approval is asks
