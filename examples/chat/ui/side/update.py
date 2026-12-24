@@ -20,7 +20,9 @@ from ...agent.stream import SAID, Done, Failed, ask
 from ...agent.stream import STOPPED as ENDED_BY_YOU
 from ..chats import autosave
 from ..commands import toggle_entry, toggle_raw
+from ..config import HOME_KEY
 from ..entries import joined, latest
+from ..home import cmd_home
 from ..mentions import attach_files
 from ..state import BROKEN, DONE, RUNNING, STOPPED, Chat, Entry, Task, counted
 from ..tasks import change_task, stop_task
@@ -35,6 +37,9 @@ side = Update()
 @side.on(Click, target=BACKDROP)
 def close_side(m: Chat):
     return m.set(aside=None), fx.focus("draft")
+
+
+side.key(HOME_KEY, help="home")(cmd_home)
 
 
 @side.key("ctrl+c", when="agent_running")

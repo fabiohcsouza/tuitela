@@ -32,9 +32,11 @@ from pydantic_ai_harness.sub_agents import TaskProgressEvent
 from .bridge import Bridge, Step
 from .build import build_agent, build_member
 from .mailbox import Reading, as_read
+from .outbox import Outbox
 from .prices import Apart, counted_tokens
 from .providers import error_text
 from .request import Request
+from .steering import Steering
 from .tasks import TaskSaid
 from .team import Reports, task_news
 
@@ -98,11 +100,13 @@ class Failed:
 SAID = (Delta, Thought, ToolCall, ToolResult)  # what shows in the conversation of whoever sent it
 
 
-def failed_turn(history: tuple, prompt: str, error: str, read: Iterable[PeerMessage] = ()) -> tuple:
+def failed_turn(history: tuple, prompt: str, error: str, read: Iterable[PeerMessage] = (),
+                more: Iterable[str] = ()) -> tuple:
     """The history plus the prompt that failed, with the messages of other chats it had read, and a note of the error,
     as two messages."""
     note = f"[this turn stopped before an answer: {error}]"
-    asked = ModelRequest(parts=[UserPromptPart(content=prompt), *map(as_read, read)])
+    asked = ModelRequest(parts=[UserPromptPart(content=prompt), *map(as_read, read),
+                               *(UserPromptPart(content=text) for text in more)])
     return (*history, asked, ModelResponse(parts=[TextPart(content=note)]))
 
 
@@ -198,6 +202,24 @@ def agent_of(req: Request, bridge: Bridge, mail: Reading | None) -> Agent:
                        projects=req.projects, crew=req.crew, off=req.off)
 
 
+def steering_of(req: Request, bridge: Bridge) -> tuple[Outbox | None, list]:
+    """What you write during the turn, and what reads it. A sub-agent you talk with has its own way."""
+    box = None if req.member else req.outbox
+    return box, [Steering(box, bridge, req.steered)] if box else []
+
+
+def written(box: Outbox | None) -> list[str]:
+    """What the turn took of what you wrote."""
+    return [q.full for q in box.sent] if box else []
+
+
+def cancelled(box: Outbox | None, stopped: Failed) -> Done | Failed:
+    """A turn interrupted to send a message now counts as ended, not as failed, with all it had done."""
+    if box is None or not box.interrupted:
+        return stopped
+    return Done(stopped.run, box.cut_history() or stopped.history, stopped.tokens, apart=stopped.apart)
+
+
 def ask(req: Request):
     async def stream():
         bridge = Bridge(req.run)
@@ -205,11 +227,13 @@ def ask(req: Request):
         pending: set[asyncio.Future] = set()
         mine, used = req.session, RunUsage()
         mail = Reading(req.inbox) if req.inbox is not None else None
+        box, steering = steering_of(req, bridge)
 
         async def failed(shown: str, why: str) -> Failed:
             if mail:
                 await mail.settle()
-            history = failed_turn(req.history, req.prompt, why, mail.read if mail else ())
+            history = failed_turn(req.history, req.prompt, why, mail.read if mail else (),
+                                  written(box))
             return Failed(req.run, shown, history, counted_tokens(used), bridge.apart)
 
         try:
@@ -218,7 +242,7 @@ def ask(req: Request):
                     req.prompt, model=req.model, message_history=list(req.history),
                     model_settings=thinking(req.model, req.effort),
                     cancellation_token=req.token, conversation_id=mine, usage=used,
-                    capabilities=[Reports(req.tasks, conversation_id=mine, priority="asap")]) as events:
+                    capabilities=[Reports(req.tasks, conversation_id=mine, priority="asap"), *steering]) as events:
                 with req.tasks.bind():
                     async for msg in merged(events.__aiter__(), bridge, req.run, pending):
                         if isinstance(msg, Done):
@@ -227,7 +251,7 @@ def ask(req: Request):
                                 await mail.settle()
                         yield msg
         except RunCancelled:
-            yield await failed(STOPPED, "the user stopped it")
+            yield cancelled(box, await failed(STOPPED, "the user stopped it"))
         except Exception as e:  # noqa: BLE001 - any failure of a turn is shown in the conversation
             error = error_text(e, req.model)
             yield await failed(error, error)

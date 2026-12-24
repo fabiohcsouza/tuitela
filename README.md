@@ -420,6 +420,8 @@ App(Signup(), signup_view).run()
   is how per-item actions work without lambdas.
 - `Clickable(node, on_click=fn, value=i, tip="...")` makes any node a click target.
 - `Autocomplete(m.draft, suggestions=rows, index=m.menu, columns=True)` is a command line: the names in columns
+- `Autocomplete(m.draft, suggestions=rows, lines=8)` with a `Field(multiline=True)` is a message field: it grows
+  with the text, and shift+enter, alt+enter or `\` before enter start a new line.
   over the field and the description of the marked one in a box. `ModalEditor(commands=...)` shows the same
   over its `:` prompt, with a fuzzy match, and `info=` puts the app's own text on its status line.
   `fuzzy_filter(text, rows)` keeps the rows whose letters appear in order, best first: the same match for rows
@@ -1188,7 +1190,8 @@ then always asks first, whatever the mode of its conversation. A message nobody 
 when its conversation opens again.
 
 The app opens in Home, a chat that is always there, first in the list and apart from the projects, as you left it.
-`alt+a` goes back to it, and `/clear` is what empties it. Talk to it about anything, or ask it to hand a task to a project: it
+`alt+a` goes back to it from any chat (while the agent works, enter queues your message
+for its next step, `alt+g` sends it now, and shift+enter, alt+enter or `\` and enter start a new line), and `/clear` is what empties it. Talk to it about anything, or ask it to hand a task to a project: it
 opens a chat there, in the background, and the answer comes back to it as a message. It has no files and runs no
 commands, but it reads its terminal (`f3`) as the others do. An MCP server works there once you turn it on for Home. It
 only opens chats in projects you have opened before, or in `~/.config/tuitela-chat/general` for what belongs to no

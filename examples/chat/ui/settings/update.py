@@ -5,6 +5,8 @@ from __future__ import annotations
 from tuitela import Click, Field, Update, fx
 from tuitela.layout.overlay import BACKDROP
 
+from ..config import HOME_KEY
+from ..home import cmd_home
 from ..state import Chat
 from .page import BAR, QUERY, ROW, close_settings, read_again
 from .rows import SECTIONS, Line, shown
@@ -64,6 +66,15 @@ def to_rows(m: Chat):
 @settings.key("/", help="search")
 def to_search(m: Chat):
     return m, fx.focus(QUERY)
+
+
+@settings.key(HOME_KEY, help="home")
+def to_home(m: Chat):
+    closed = close_settings(m)
+    m, effects = closed if isinstance(closed, tuple) else (closed, None)
+    moved = cmd_home(m)
+    m, more = moved if isinstance(moved, tuple) else (moved, None)
+    return m, [effects, more]
 
 
 @settings.on(Click, target=BACKDROP)

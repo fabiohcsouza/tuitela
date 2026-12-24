@@ -12,7 +12,7 @@ from explorer.update import update as explorer_update
 from tuitela import Change, Click, Key, Scroll, SetLook, Update, fx, set_at
 
 from ..agent.background import CommandSeen
-from ..agent.bridge import Ask, Changed, Drawn, GoalMet, LoopSaid, ServerSeen, Shortened, Traced
+from ..agent.bridge import Ask, Changed, Delivered, Drawn, GoalMet, LoopSaid, ServerSeen, Shortened, Traced
 from ..agent.fetched import Fetched
 from ..agent.guardrails import masked
 from ..agent.home import ArchiveChat, HomeLoaded, LookAtTasks, NewChat
@@ -87,6 +87,7 @@ from .mail import mail_waiting, mailed, reported, who_is_open
 from .mentions import attach_files
 from .palette import Chosen, open_palette, run_option
 from .plan import current_step
+from .queue import SEND_KEY, delivered, flush, send_now, synced
 from .report import answer_for
 from .requests import request_dialog, settle
 from .settings.page import (
@@ -102,7 +103,7 @@ from .settings.page import (
 from .settings.rows import cmd_look
 from .settings.update import settings
 from .side.update import follow_up, side
-from .state import HEARD_EVERY, Chat, Edit, Entry, Talk, Task, counted
+from .state import HEARD_EVERY, Chat, Edit, Entry, Talk, Task
 from .tasks import (
     agent_said,
     assigned,
@@ -117,7 +118,6 @@ from .tasks import (
 from .terminal import CommandOver, ShellReady, cmd_terminal, command_over, look_at_terminal, shell_ready, wake
 from .tidy import reviewed, tend
 from .tools import known_servers
-from .turns import begin
 from .voice import cmd_voice, heard, recording
 
 MAX_PROMPTS = 500
@@ -154,8 +154,6 @@ def send_prompt(m: Chat):
         return run_command(m)
     if m.loading:
         return m, fx.toast("this chat is still opening: enter again in a moment")
-    if not m.idle:
-        return m  # the message stays in the field
     if not m.ready:
         return need_model(m)  # and here
     if skill:
@@ -167,12 +165,14 @@ def send_prompt(m: Chat):
             full = called(skill[0], masked(skill[1])) + full.removeprefix(prompt)  # the files you mentioned
         except (OSError, ValueError) as e:
             return m.add(Entry("error", f"could not read the skill {skill[0]}: {e}"))
-    m, answer = begin(m, full)
-    m = m.add(Entry("user", prompt)).set(draft=m.draft.clear(), scroll=0, menu=0, hist_pos=-1, woken=0,
-                                         prompts=(m.prompts + (prompt,))[-MAX_PROMPTS:])
-    for name, lines in read:
-        m = m.add(Entry("read", name, counted(lines, "line")))
     said = [fx.toast(KEY_HIDDEN, "warning")] if typed != prompt else []
+    m.outbox.add(prompt, full, tuple(read))
+    m = synced(m).set(draft=m.draft.clear(), scroll=0, menu=0, hist_pos=-1,
+                      prompts=(m.prompts + (prompt,))[-MAX_PROMPTS:])
+    if m.busy:  # it goes at the next step of the agent
+        return m, [save_prompt(prompt), *said]
+    m.outbox.held = False
+    m, answer = flush(m)  # after what was still waiting
     return m, [answer, save_prompt(prompt), autosave(m), *said]
 
 
@@ -182,7 +182,7 @@ def send_prompt(m: Chat):
 @update.on((Delta, Thought, ToolCall, ToolResult, Changed, Drawn, Ask, Done, Failed, Compacted, TaskAssigned, TaskSaid,
             TaskDetached, TaskEnded, WhoIsOpen, Mailed, Traced, Planned,
             Shortened, GoalMet, LoopSaid, NewChat, ServerSeen, LookAtTerminal,
-            ArchiveChat, LookAtTasks))
+            ArchiveChat, LookAtTasks, Delivered))
 def by_run(m: Chat, msg):
     """Each message goes to the conversation whose agent sent it; one from an answer already dropped goes nowhere."""
     if msg.run == m.run:
@@ -282,7 +282,9 @@ def on_done(m: Chat, msg: Done):
         m, answer = follows
         return m, [answer, autosave(m)]
     m, upkeep = tend(after_run(follows or m))
-    m, answer = wake(m)
+    m, answer = flush(m)  # what you wrote goes before anything else
+    if not m.busy:
+        m, answer = wake(m)
     told = None
     if m.owes and not m.busy and not m.mail.left():  # with a message to read, it is not over
         m, told = answer_for(m, m, "It ended its turn without writing to you.")
@@ -303,7 +305,9 @@ def on_compacted(m: Chat, msg: Compacted):
     m = m.set(busy=False, history=msg.history, context=o, tokens=(m.tokens[0] + i, m.tokens[1] + o),
               cost=m.cost + m.known.cost(msg.tokens))
     note = f"conversation compacted: {before:,} → about {o:,} tokens of context\n\n{msg.summary}"
-    m, answer = wake(m.add(Entry("info", note)))
+    m, answer = flush(m.add(Entry("info", note)))
+    if not m.busy:
+        m, answer = wake(m)
     return m, [answer, autosave(m), None if m.busy else look_at_mail(m.number, m.mail)]
 
 
@@ -311,6 +315,7 @@ def on_compacted(m: Chat, msg: Compacted):
 def on_failed(m: Chat, msg: Failed):
     """The failed turn stays in the history, so "what went wrong?" has an answer."""
     i, o = msg.tokens[:2]
+    m.outbox.held = True
     m = turn_over(m, msg)
     m = m.add(Entry("error", msg.error)).set(busy=False, token=None, over="", history=msg.history or m.history,
                                              failed=msg.error != STOPPED, tokens=(m.tokens[0] + i, m.tokens[1] + o),
@@ -325,6 +330,7 @@ def on_failed(m: Chat, msg: Failed):
 
 # ---------------------------------------------------------------- sub-agents, background commands, other chats
 
+update.on(Delivered)(delivered)
 update.on(Traced)(traced)
 update.on(TaskAssigned)(assigned)
 update.on(TaskSaid)(agent_said)
@@ -441,6 +447,7 @@ def on_scroll(m: Chat, msg: Scroll) -> Chat:
 
 
 def cancel_run(m: Chat) -> Chat:
+    m.outbox.held, m.outbox.interrupted = True, False
     m = goals_ended(m, "you stopped them")  # here: the turn may have just ended well, and the next would begin
     m = run_stopped(m, "you stopped it")
     if m.token is None:  # compacting: there is no stream to stop, so just drop the answer when it comes
@@ -464,6 +471,7 @@ update.key("ctrl+p")(open_palette)  # instead of the App's own, which knows only
 update.key("ctrl+n")(cmd_new)
 update.key("ctrl+g")(cmd_chats)
 update.key("alt+a")(cmd_home)
+update.key(SEND_KEY)(send_now)
 update.key("alt+l")(cmd_look)
 update.key("alt+up")(previous_chat)
 update.key("alt+down")(next_chat)

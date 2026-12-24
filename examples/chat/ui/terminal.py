@@ -20,7 +20,7 @@ from ..agent.fetched import readable
 from ..agent.guardrails import masked
 from ..agent.terminal import LookAtTerminal, Seen
 from .chats import autosave, switch
-from .config import TERMINAL_KEY, TERMINAL_ROWS
+from .config import HOME_KEY, TERMINAL_KEY, TERMINAL_ROWS
 from .state import Chat, Entry, counted
 from .turns import begin
 
@@ -56,7 +56,7 @@ def opened(m: Chat):
     """The pane shows, with a shell in the project folder: (model, cmd), None when the shell was already there."""
     if m.term is not None and m.term.running:
         return m.set(term_open=True), None
-    term = TerminalState(id=f"chat-terminal-{m.number}", cwd=str(m.project), escape=(TERMINAL_KEY,))
+    term = TerminalState(id=f"chat-terminal-{m.number}", cwd=str(m.project), escape=(TERMINAL_KEY, HOME_KEY))
     return m.set(term=term, term_open=True), term.start()
 
 

@@ -10,7 +10,6 @@ from typing import Any
 from tuitela import (
     Change,
     Col,
-    Field,
     Key,
     ListState,
     Row,
@@ -23,6 +22,7 @@ from tuitela import (
 
 from ..agent.build import resolve_model
 from ..agent.config import EFFORTS, MODES
+from ..agent.outbox import Outbox
 from ..agent.providers import provider_of
 from ..agent.store import list_sessions, load_session, save_prefs
 from ..agent.stream import compact
@@ -64,6 +64,8 @@ SHORTCUTS = (
     ("ctrl+r", "show the latest answer as received (click the bullet of any message)"),
     ("ctrl+n", "new chat (the others go on)"),
     ("ctrl+g", "find an open chat"),
+    ("shift+enter", "new line in the message (also alt+enter, or \\ and then enter)"),
+    ("alt+g", "send now what waits while the agent works (enter queues it)"),
     ("alt+↑/↓", "previous/next chat"),
     ("f2", "open settings (what is shown, permissions, thinking)"),
     ("shift+tab", "switch the permission mode"),
@@ -106,7 +108,7 @@ def edited(m: Chat, text: str):
     """Each edit of the prompt (typed by the field itself): the popup starts over; a "?" typed in the empty
     field opens the help instead."""
     if text == "?" and not m.busy:
-        return m.set(draft=Field()), help_dialog()
+        return m.set(draft=m.draft.clear()), help_dialog()
     return m.set(menu=0, hist_pos=-1)
 
 
@@ -139,7 +141,7 @@ def do_clear(m: Chat):
     # a background command goes on, so it stays in sight
     m = m.set(entries=(), history=(), tokens=(0, 0), context=0, cost=0.0, last_cost=0.0, worked=0.0, shares=(),
               scroll=0, title="", edits=(), failed=False, unseen=False, tasks=m.commands, plan=(), trace=ListState(),
-              woken=0, quest=None, loop=None, handed=(), aside=None, artifact="")
+              woken=0, quest=None, loop=None, handed=(), aside=None, artifact="", queued=(), outbox=Outbox())
     if told is not None:
         return m, told
     return (m, autosave(m)) if m.home else m  # home opens again with what its file has

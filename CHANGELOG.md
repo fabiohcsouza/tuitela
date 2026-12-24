@@ -6,6 +6,12 @@ change in any minor version.
 ## [Unreleased]
 
 ### Added
+- `Autocomplete(lines=)` with a `Field(multiline=True)` is a message field that grows with its text: shift+enter,
+  alt+enter or a backslash before enter start a new line, and enter still sends.
+- The chat takes messages while the agent works: enter queues them, they go with its next request, and each can be
+  edited or removed. `alt+g` (Send now) interrupts the answer, but never a tool that is running.
+- The chat goes home with `alt+a` also from the settings, the chat of a sub-agent and the terminal, and the footer
+  shows the key.
 - `fx.menu(by=)` opens a menu next to a widget, `current=` marks an item, and `MenuItem(label, checked=)` is a switch
   that leaves the menu open, for picking several.
 - `fx.pick_look()` is the look dialog of the gallery, for any app: the theme, the borders and the look of each widget,
@@ -91,6 +97,7 @@ change in any minor version.
   and the welcome card goes away with the first message.
 
 ### Fixed
+- alt+enter is read as `alt+enter` also in terminals without the kitty protocol.
 - `Tester.tick()` also fires the timers of the screens under a dialog, as the App does.
 - Chat: the permission dialog shows the whole command: a long line was cut without a sign.
 - A child with `grow` keeps its `min_height` (`min_width` in a row) when there is little room.

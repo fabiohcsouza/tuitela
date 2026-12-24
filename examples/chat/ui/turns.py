@@ -36,11 +36,13 @@ def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None
     `work`, it goes on alone towards a goal, in the mode you chose for that."""
     mode, remembered = ("read-only", set()) if guest else (m.acting_mode, m.allowed)
     m = new_run(m)
+    m.outbox.begin()
     models = {**dict(models_of(m.root)), **dict(m.crew)}  # what you picked here goes before the file of the agent
     req = Request(resolve_model(m.model, m.providers), masked(prompt), m.history, m.run, CancellationToken(), m.effort,
                   mode, remembered, m.root, m.session, m.mail.inbox if guest else None, m.plan,
                   said(m.entries), m.known.window, work, projects(m) if m.home else None,
-                  crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries)), m.off)
+                  crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries)), m.off,
+                  outbox=m.outbox, steered=not guest)
     m = m.set(busy=True, started=time.monotonic(), heard=0.0, token=req.token, team=req.tasks, failed=False,
               wrote=(0, 0.0),
               edits=tuple(e.set(seen=True) for e in m.edits))  # going on means they were seen

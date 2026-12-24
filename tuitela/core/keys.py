@@ -263,6 +263,8 @@ def _escape(s: str, i: int, flush: bool) -> tuple[Event | None, int] | None:
         return Key("esc"), i + 1
     if nx in "\x7f\x08":
         return Key("alt+backspace"), i + 2
+    if nx in "\r\n":
+        return Key("alt+enter"), i + 2
     if nx not in "[O":
         return Key("alt+" + nx), i + 2
     return _sequence(s, i, flush)

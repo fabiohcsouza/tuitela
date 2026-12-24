@@ -48,6 +48,7 @@ from .config import (
     DEBUG_KEY,
     FILES_KEY,
     FOCUS_KEY,
+    HOME_KEY,
     ICON_ROOM,
     LOGO,
     MENU_ROWS,
@@ -59,6 +60,7 @@ from .config import (
 from .debug import debug_pane
 from .intro import intro_view
 from .mentions import MENTIONED
+from .queue import queue_rows
 from .settings.view import settings_view
 from .side.view import side_view
 from .sidebar import compact, sidebar
@@ -68,10 +70,12 @@ from .tabs import tabs
 from .terminal import run_here, terminal_pane
 from .tool_text import arguments, plain_args
 
+FIELD_LINES = 8  # the message field grows up to these
+NEW_LINE_HINT = "ask something…  (\\ enter: new line)"
 FOOTER_KEYS = (("enter", "send"), ("ctrl+p", "commands"), ("@", "file"), ("?", "help"), ("ctrl+c", "quit"),
                ("/", "agent"), ("ctrl+t", "theme"), ("shift+tab", "mode"), ("f2", "settings"), ("ctrl+n", "new chat"),
-               ("ctrl+g", "chats"), (FILES_KEY, "files"), (BOARD_KEY, "whiteboard"), ("f3", "terminal"),
-               (FOCUS_KEY, "focus"), (DEBUG_KEY, "debug"), ("ctrl+b", "panel"),
+               ("ctrl+g", "chats"), (HOME_KEY, "home"), (FILES_KEY, "files"), (BOARD_KEY, "whiteboard"),
+               ("f3", "terminal"), (FOCUS_KEY, "focus"), (DEBUG_KEY, "debug"), ("ctrl+b", "panel"),
                ("pgup/pgdn", "scroll"))  # esc: the line of a running answer shows it
 ALL_FROM = 130  # columns from which the list of chats fits beside the conversation and the side panel
 BESIDE_FROM = 110  # columns from which the files fit beside the conversation; under it they take its place
@@ -217,8 +221,8 @@ def prompt_field(m: Chat):
     items = menu_items(m)
     rows = [(i.label, i.help) for i in items]
     return Autocomplete(m.draft, suggestions=rows, index=min(m.menu, max(0, len(rows) - 1)), query=menu_query(m),
-                        placeholder="ask something…", on_change=edited, keeps=("tab",), max_rows=MENU_ROWS,
-                        columns=True, id="menu", grow=1)
+                        placeholder=NEW_LINE_HINT, lines=FIELD_LINES, on_change=edited, keeps=("tab",),
+                        max_rows=MENU_ROWS, columns=True, id="menu", grow=1)
 
 
 def aside_view(m: Chat):
@@ -331,6 +335,8 @@ def middle(m: Chat, talk: Node, *, beside: bool = False, note: str = ""):
     with Box(padding=(0, 0 if m.split else SCROLL_BAR, 0, 0)), Col(gap=1):
         field = Panel(Row(add_button(), prompt_field(m), *field_buttons(m)), subtitle=note, border_style="$border",
                       padding=(0, 1))
+        if m.queued:
+            yield from queue_rows(m)
         yield field if note else Col(status_row(m), field, under_field(m))
         if m.term_open and m.term is not None:
             yield from terminal_pane(m)
