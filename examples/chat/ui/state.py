@@ -97,7 +97,6 @@ class Aside(Model):
 
     id: str  # of its task
     draft: Field = Field()
-    scroll: int = 0
 
 
 class Quest(Model):
@@ -268,6 +267,11 @@ class Talk(Model):
     @property
     def beside(self) -> bool:
         return self.agent is not None
+
+    @property
+    def covered(self) -> bool:
+        """A window is over the conversation: the settings or the chat of a sub-agent."""
+        return self.configuring or self.beside
 
     @property
     def agent_running(self) -> bool:

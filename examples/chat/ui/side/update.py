@@ -8,7 +8,7 @@ import time
 
 from pydantic_ai import CancellationToken
 
-from tuitela import Click, Scroll, Update, fx
+from tuitela import Click, Update, fx
 from tuitela.layout.overlay import BACKDROP
 
 from ...agent.build import resolve_model
@@ -25,16 +25,13 @@ from ..mentions import attach_files
 from ..state import BROKEN, DONE, RUNNING, STOPPED, Chat, Entry, Task, counted
 from ..tasks import change_task, stop_task
 
-PAGE = 10  # lines of pgup and pgdn
-WHEEL = 3  # and of each step of the mouse wheel
-
 side = Update()
 
 
 @side.key("esc", help="back to the conversation")
 @side.on(Click, target=BACKDROP)
 def close_side(m: Chat):
-    return m.set(aside=None), fx.focus("draft")
+    return m.set(aside=None), fx.focus_back()
 
 
 @side.key("ctrl+c", when="agent_running")
@@ -48,20 +45,6 @@ def toggle_latest(m: Chat, key) -> Chat:
     role, toggle = ("thinking", toggle_entry) if key.name == "ctrl+o" else ("assistant", toggle_raw)
     i = latest(m.agent.entries, role)
     return m if i is None else toggle(m, i)
-
-
-@side.key("pgup", "pgdn")
-def page(m: Chat, key) -> Chat:
-    return scrolled(m, PAGE if key.name == "pgup" else -PAGE)
-
-
-@side.on(Scroll)
-def wheel(m: Chat, msg: Scroll) -> Chat:
-    return scrolled(m, -msg.delta * WHEEL)
-
-
-def scrolled(m: Chat, lines: int) -> Chat:
-    return m.set(aside=m.aside.set(scroll=max(0, m.aside.scroll + lines)))
 
 
 # ---------------------------------------------------------------- writing to it
@@ -89,7 +72,7 @@ def write(m: Chat, text: str):
 def sent(m: Chat, task: Task, text: str, read) -> Chat:
     lines = [Entry("read", name, counted(n, "line")) for name, n in read]
     m = change_task(m, task.id, entries=(*task.entries, Entry("user", text), *lines))
-    return m.set(aside=m.aside.set(draft=m.aside.draft.clear(), scroll=0))
+    return m.set(aside=m.aside.set(draft=m.aside.draft.clear()))
 
 
 def model_for(m: Chat, task: Task):

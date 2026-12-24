@@ -432,7 +432,7 @@ def toggle_latest_raw(m: Chat) -> Chat:
     return m if i is None else toggle_raw(m, i)
 
 
-@update.on(Scroll)
+@update.on(Scroll, unless="covered")
 def on_scroll(m: Chat, msg: Scroll) -> Chat:
     return m.set(scroll=max(0, m.scroll - msg.delta * 3))
 

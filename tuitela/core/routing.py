@@ -2,6 +2,7 @@
 
 Routing order of a key: the screen on top (a dialog is a modal screen), then the focused widget (if its state
 handles the key; tab only when the state `keeps` it), then tab / shift+tab move the focus, then the app's update.
+In a `Modal`, the scroll keys that neither the focused widget nor a shortcut takes scroll its Viewport.
 A click focuses the widget under the pointer and goes to it; an open dropdown (a focused state with `open`
 true) gets every click until it closes. Paste goes to the focused widget, the wheel to the widget under it.
 """
@@ -15,6 +16,7 @@ from functools import partial
 from typing import Any
 
 from ..layout.overlay import BACKDROP
+from ..layout.viewport import SCROLL_KEYS
 from ..render.buffer import Buffer
 from ..render.geometry import Rect
 from ..render.node import UNSET, Node, RenderContext, Widget, as_node
@@ -26,6 +28,8 @@ from .update import UNHANDLED, Update
 from .wiring import call, get_path, index, set_path
 
 Entry = tuple[Hashable, Widget, Rect, Any]  # (key, node, rect, path) as registered on the Buffer
+LINE_KEYS = {"up": -1, "down": 1}  # in a Modal, one notch of the wheel
+ENDS = ("home", "end")
 NOBODY = object()  # the focus of the screens below the top one: no widget there has it
 INPUT = (Key, Paste, Click, Release, Scroll, MouseMove)  # what a dialog keeps from the screens below it
 
@@ -378,11 +382,31 @@ class Router:
         taker = self._key_taker(entry, msg, name in TAB_KEYS) if entry is not None else None
         if taker is _THE_APP:
             return None
-        if taker is not None:
+        if taker is not None and not (taker is entry and self._idle_end(entry, name)):
             return self._react(taker, msg)
         if name in TAB_KEYS and any(e[1].focusable for e in self._entries()):
             self._move_focus(TAB_KEYS[name])
             return True
+        return self._scroll_modal(msg)
+
+    def _in_modal(self) -> bool:
+        return self._last is not None and any(target == BACKDROP for target, _ in self._last.regions)
+
+    def _idle_end(self, entry: Entry, name: str | None) -> bool:
+        """home or end on an empty text field of a Modal: there is no cursor to move, so it scrolls."""
+        return name in ENDS and getattr(entry[1].state, "value", None) == "" and self._in_modal()
+
+    def _scroll_modal(self, msg: Any) -> bool | None:
+        """A scroll key nobody took, for the scrolling area of the Modal on screen. None: not one."""
+        if not isinstance(msg, Key) or not isinstance(self.update, Update) or self._shortcut(self.model, msg):
+            return None
+        step = LINE_KEYS.get(msg.name)
+        sent = msg if step is None else Scroll(0, 0, step)
+        if (step is None and msg.name not in SCROLL_KEYS) or not self._in_modal():
+            return None
+        for entry in self._entries():
+            if not entry[1].focusable and self._fresh(entry).handles(sent):
+                return self._react(entry, sent)
         return None
 
     def _kept(self, msg: Any) -> bool:

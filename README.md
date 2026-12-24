@@ -605,7 +605,8 @@ job's `finally` runs.
 
 `fx.push(model, view, update=None, on_close=fn)` opens a screen with its own model, view and update. `fx.pop(value)`
 closes it and calls `on_close(parent_model, value)`. With `modal=True` the screen is a dialog: esc, ctrl+c or a
-click outside the `Modal` closes it with `fx.pop()`. The built-in dialogs are written this way.
+click outside the `Modal` closes it with `fx.pop()`. The built-in dialogs are written this way. In a `Modal`, the arrows, pgup, pgdn, home and
+end that nothing else takes scroll its `Viewport`.
 
 ```python
 from tuitela import Modal, fx

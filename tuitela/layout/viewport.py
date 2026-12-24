@@ -73,12 +73,13 @@ def _plain(node: Node) -> bool:
 
 class ScrollState(Model):
     """The scroll position the App keeps for a `Viewport()` without `offset` (`x` sideways), the focus it last
-    followed, and which scrollbar is being dragged ("bar" or "hbar")."""
+    followed, which scrollbar is being dragged ("bar" or "hbar"), and how far it could scroll in the last frame."""
 
     offset: int = 0
     followed: Any = None
     x: int = 0
     dragging: str | None = None
+    limit: int | None = None
 
     def handles(self, msg: Any, tag: Hashable = None) -> bool:
         """`tag`: the tag of the click targets of the Viewport that draws it."""
@@ -171,7 +172,8 @@ class Viewport(Container, Widget):
 
     `focusable=True`: the Viewport itself takes the focus (tab, a click), for content with nothing focusable.
     An `offset` larger than possible is clamped at draw time. With `anchor="bottom"`
-    the offset counts from the end (0 = shows the end, like in a chat or log).
+    the offset counts from the end (0 = shows the end, like in a chat or log). One that scrolls by itself follows
+    new content at the end, and stays where it is when the reader scrolled up.
     With `x` (columns scrolled to the right) the child keeps its natural width instead of
     being fitted to the area, so wide content (a table, a diagram) can be scrolled sideways.
     """
@@ -256,7 +258,7 @@ class Viewport(Container, Widget):
         sizes = [] if column is None else _heights(column, width, _token(buf.ctx))
         ch = self._content_h(column, sizes, width)
         limit = max(0, ch - view.h)
-        offset = min(self.offset, limit)
+        offset = min(self.offset + self._grown(limit), limit)
         if self.anchor == "bottom":
             offset = limit - offset
         x = min(self.x or 0, width - cw)
@@ -271,6 +273,13 @@ class Viewport(Container, Widget):
             buf.blit(tmp, view.x - x, view.y, 0, view.h, clip)
         if self.scrollbar:
             self._bars(buf, rect, view, (offset, limit, ch), (x, width))
+
+    def _grown(self, limit: int) -> int:
+        """Rows added since the last frame under a reader who had scrolled up from the end."""
+        state = self.state
+        if self.anchor != "bottom" or not isinstance(state, ScrollState) or not self.offset or state.limit is None:
+            return 0
+        return max(0, limit - state.limit)
 
     def _window(self, buf: Buffer, full: Rect, offset: int, height: int) -> Buffer:
         """The child drawn into a buffer the size of the window: the whole child is laid out (its widgets take
@@ -307,8 +316,9 @@ class Viewport(Container, Widget):
                 top = _revealed(top, height, limit, y, r.h)
             followed = now
         stored = limit - top if self.anchor == "bottom" else top
-        if (stored, followed) != (state.offset, state.followed):
-            ctx.keep(self.focus_key, state.set(offset=stored, followed=followed))
+        kept = limit if self.anchor == "bottom" else None
+        if (stored, followed, kept) != (state.offset, state.followed, state.limit):
+            ctx.keep(self.focus_key, state.set(offset=stored, followed=followed, limit=kept))
         return top
 
     def _left(self, before: Any, now: Any) -> bool:

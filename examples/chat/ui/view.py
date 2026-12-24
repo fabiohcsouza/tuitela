@@ -224,7 +224,9 @@ def prompt_field(m: Chat):
 def aside_view(m: Chat):
     """The chat of a sub-agent: the same messages, in a window over the conversation."""
     said = messages(m, m.agent.entries, m.agent.state == RUNNING, key=aside_slot)
-    return side_view(m, Viewport(Col(*said), m.aside.scroll, anchor="bottom", selectable=True, grow=1))
+    wrote = sum(e.role == "user" for e in m.agent.entries)  # what you send takes you back to the end
+    return side_view(m, Viewport(Col(*said), anchor="bottom", selectable=True, grow=1,
+                                 key=("aside", m.agent.id, wrote)))
 
 
 def aside_slot(shown: tuple):

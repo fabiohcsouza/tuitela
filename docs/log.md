@@ -5,6 +5,10 @@ One entry per work session, newest first. What each release changed for users is
 
 ## 2026-12-24
 
+- Did: the window of a sub-agent scrolls. Why it did not: `takes_keys` covers only keys, so the wheel went to the
+  `on_scroll` of the conversation, and the window's `Viewport` had an offset of the model that was never clamped. Its
+  `Viewport` now scrolls by itself; the library sends the scroll keys of a `Modal` to it and keeps a reader in place
+  → `tests/examples/test_chat_modal.py`, `tests/layout/test_covered.py`. Checked: `task check`; frame times not measured.
 - Did: the output of the terminal can be selected, a ▶ runs the commands of an answer in it (`ui/terminal.py`), and the
   assistant reads it (`agent/terminal.py`). Why a click and not a tool that types: your shell is outside the permission
   dialog and the sandbox. A long line of a block was cut on the screen, and the cut part would have run → a block with
