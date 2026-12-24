@@ -337,6 +337,7 @@ class Chat(Talk):
     config: Any = None  # Config of the settings, while they are open or wait for a file
     focused: bool = False  # focus mode: only the conversation, without what surrounds it
     intro: bool = False  # the opening animation is playing (True at startup)
+    manual: Any = None  # manual.app_help, what the agent looks up about the chat; given at the start
 
     @property
     def known(self) -> Limits:

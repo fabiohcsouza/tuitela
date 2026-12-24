@@ -74,12 +74,16 @@ SHORTCUTS = (
     ("f7", "focus mode: hide what surrounds the conversation"),
     ("f8", "show/hide the debug pane: each request, answer and tool of the agents"),
     ("f9", "show/hide the whiteboard: the charts, tables and drawings of this conversation"),
+    ("e", "with a file marked in the files of the project: edit it here"),
     ("ctrl+t", "switch the theme"),
     ("alt+l", "the look: borders, tabs, fields, spinner, colors"),
     ("ctrl+l", "clear the conversation"),
     ("?", "open this help"),
     ("ctrl+c", "stop or quit (asks first)"),
 )
+
+
+MENU_KEYS = (("↑/↓", "move"), ("tab", "complete"), ("enter", "run"), ("esc", "close"))  # of on_menu_key
 
 
 @dataclass(frozen=True)

@@ -1305,6 +1305,10 @@ it took; a click on a step shows its full text, up to 8,000 characters.
 
 ![Chat: the assistant at work, with its plan, the files it changed and the debug pane](assets/images/chat-agent.svg)
 
+Ask the assistant or Home about the chat itself, such as which key switches the permission mode: it looks the answer up
+in the shortcuts, commands and settings the chat has, and in this chapter, and says when it does not know. That only
+reads: it changes no setting and no permission.
+
 ![Chat: the opening logo, the / menu and the /model picker](assets/images/chat-demo.gif)
 
 [Still image](assets/images/chat.svg)

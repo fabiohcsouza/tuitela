@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from functools import partial
 
 from pydantic_ai import CancellationToken
 
@@ -40,7 +41,8 @@ def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None
     req = Request(resolve_model(m.model, m.providers), masked(prompt), m.history, m.run, CancellationToken(), m.effort,
                   mode, remembered, m.root, m.session, m.mail.inbox if guest else None, m.plan,
                   said(m.entries), m.known.window, work, projects(m) if m.home else None,
-                  crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries)), m.off)
+                  crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries)), m.off,
+                  manual=partial(m.manual, m) if m.manual else None)
     m = m.set(busy=True, started=time.monotonic(), heard=0.0, token=req.token, team=req.tasks, failed=False,
               wrote=(0, 0.0),
               edits=tuple(e.set(seen=True) for e in m.edits))  # going on means they were seen

@@ -1318,6 +1318,10 @@ levou; um clique num passo mostra o texto completo, até 8.000 caracteres.
 
 ![Chat: o assistente trabalhando, com o plano, os arquivos que mudou e o painel de debug](assets/images/chat-agent.svg)
 
+Pergunte ao assistente ou à Home sobre o próprio chat, como qual tecla troca o modo de permissão: a resposta é
+procurada nos atalhos, comandos e settings que o chat tem e neste capítulo (em inglês), e ele diz quando não sabe. Isso
+só lê: não muda nenhuma setting nem permissão.
+
 ![Chat: o logo de abertura, o menu / e o seletor /model](assets/images/chat-demo.gif)
 
 [Imagem parada](assets/images/chat.svg)

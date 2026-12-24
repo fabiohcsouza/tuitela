@@ -53,9 +53,10 @@ from pydantic_ai_harness import (
 from pydantic_ai_harness.peers import Peers
 from pydantic_ai_harness.permissions import PermissionRule, ask_permissions
 
+from .about import help_tool
 from .board import show_tool
 from .bridge import FOR_EVERY_PROJECT, Bridge, Traced
-from .config import COMMANDS, DATA, MEMORY, SEARCH_RESULTS, TERMINAL, WEB
+from .config import ABOUT_APP, COMMANDS, DATA, MEMORY, SEARCH_RESULTS, TERMINAL, WEB
 from .copied import Lends
 from .crew import NO_CHOICE, Crew
 from .env import env_text, in_effect, variables
@@ -213,7 +214,7 @@ def work_tool(work: Work, bridge: Bridge) -> Tool:
 def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet, root: Path, session: str = "new",
                 inbox: Any = None, said: tuple[tuple[str, str], ...] = (), window: int = 0,
                 work: Work | None = None, projects: tuple[Path, ...] | None = None, crew: Crew = NO_CHOICE,
-                off: tuple[str, ...] = ()) -> Agent:
+                off: tuple[str, ...] = (), manual: Callable[[str], str] | None = None) -> Agent:
     """One agent per question: the bridge (queue of requests to the screen) belongs to that run. `session` and
     `inbox` are those of the conversation, for the other agents to write to it; `said`, `window` and `work` are in
     `stream.Request`. `projects`: only for the chat that is always there, those it can hand a task to. `crew`: the
@@ -240,6 +241,8 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
         asks = inbox is not None or work is not None
         tools = [start_tool(bridge, office, projects, crew.menu, asks=asks), archive_tool(bridge, asks=asks),
                  tasks_tool(bridge)]
+    if manual is not None:
+        main, tools = (*main, ABOUT_APP), [*tools, help_tool(manual)]
     return Agent(
         model,
         instructions=[text for text in (*main, TOLD if sees else "", DATA, MEMORY, ABOUT_THE_PAST, *mine,
