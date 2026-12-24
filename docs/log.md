@@ -37,6 +37,14 @@ One entry per work session, newest first. What each release changed for users is
   sub-agent is running, and keeps in the history what the turn had done. `alt+a` already went home, but not from the
   settings, a sub-agent's chat or the terminal. The message field had no way to start a line (`Autocomplete(lines=)`).
   Checked with `tests/examples/test_chat_queue.py` and `task check`; not tried in a real terminal with a real model.
+- Did: a message of Home to a chat it opened keeps that chat's mode, up to the ceiling. Only what Home sends in a turn
+  the person started counts, or another chat could reach those permissions through Home. The turn reads only those
+  messages. Checked: `tests/examples/test_chat_home_mail.py`.
+- Did: chats that Home opens begin in the mode the person chose for edits (`Prefs.handed_mode`, new mode `edit`).
+  Why they asked for everything: the task arrived as a message of another chat, whose turn is forced to `read-only`
+  → the new chat now begins the task itself (`ui/home.py`); later messages are still `read-only`. `shift+tab` did
+  nothing while the agent worked (`when="idle"`) → it sets the `Gate` the running turn reads (`ui/mode.py`), also from
+  the permission dialog. Checked: `tests/examples/test_chat_modes.py`, `test_chat_home.py`.
 - Did: the output of the terminal can be selected, a ▶ runs the commands of an answer in it (`ui/terminal.py`), and the
   assistant reads it (`agent/terminal.py`). Why a click and not a tool that types: your shell is outside the permission
   dialog and the sandbox. A long line of a block was cut on the screen, and the cut part would have run → a block with

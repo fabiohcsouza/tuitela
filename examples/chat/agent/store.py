@@ -110,12 +110,12 @@ def load_prompts() -> tuple[str | Prompt, ...]:
 
 
 def load_prefs() -> dict:
-    """Saved screen preferences (only keys with True/False values); empty when there is no file."""
+    """Saved preferences (switches and names); empty when there is no file."""
     try:
         data = json.loads((state_dir() / "prefs.json").read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
-    return {k: v for k, v in data.items() if isinstance(v, bool)} if isinstance(data, dict) else {}
+    return {k: v for k, v in data.items() if isinstance(v, bool | str)} if isinstance(data, dict) else {}
 
 
 def save_prefs(prefs: dict):

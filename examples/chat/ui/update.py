@@ -14,7 +14,7 @@ from tuitela import Change, Click, Key, Scroll, SetLook, Update, fx, set_at
 from ..agent.background import CommandSeen
 from ..agent.bridge import Ask, Changed, Delivered, Drawn, GoalMet, LoopSaid, ServerSeen, Shortened, Traced
 from ..agent.fetched import Fetched
-from ..agent.home import ArchiveChat, HomeLoaded, LookAtTasks, NewChat
+from ..agent.home import ArchiveChat, HomeLoaded, LookAtTasks, NewChat, RenameChat
 from ..agent.machine import Machine, ServerStopped
 from ..agent.mail import Mailed, MailWaiting, Reported, WhoIsOpen, look_at_mail
 from ..agent.models import ModelsFailed, ModelsLoaded
@@ -62,7 +62,6 @@ from .commands import (
     cmd_focus,
     complete,
     menu_items,
-    next_mode,
     on_menu_key,
     run_command,
     setting_changed,
@@ -79,11 +78,12 @@ from .entries import call_of, drawn, joined, latest
 from .fetched import fetched
 from .goals import after_turn, goal_met
 from .goals import ended as goals_ended
-from .home import chat_wanted, cmd_home, home_loaded, look_at_tasks
+from .home import chat_wanted, cmd_home, home_loaded, look_at_tasks, rename_wanted
 from .intro import end_intro
 from .loop import LOOK, after_run, look_at_loops, loop_said, run_stopped
 from .machine import LOOK_EVERY, look_again, looked, server_stopped
 from .mail import mail_waiting, mailed, reported, who_is_open
+from .mode import next_mode
 from .palette import Chosen, open_palette, run_option
 from .plan import current_step
 from .queue import SEND_KEY, delivered, flush, send_now, synced
@@ -182,7 +182,7 @@ def send_prompt(m: Chat):
 @update.on((Delta, Thought, ToolCall, ToolResult, Changed, Drawn, Ask, Done, Failed, Compacted, TaskAssigned, TaskSaid,
             TaskDetached, TaskEnded, WhoIsOpen, Mailed, Traced, Planned,
             Shortened, GoalMet, LoopSaid, NewChat, ServerSeen, LookAtTerminal,
-            ArchiveChat, LookAtTasks, Delivered))
+            ArchiveChat, RenameChat, LookAtTasks, Delivered))
 def by_run(m: Chat, msg):
     """Each message goes to the conversation whose agent sent it; one from an answer already dropped goes nowhere."""
     if msg.run == m.run:
@@ -199,7 +199,7 @@ def by_run(m: Chat, msg):
         settle(msg)  # deny it, so the agent can finish
     if isinstance(msg, WhoIsOpen) and not msg.future.done():
         msg.future.set_result(())
-    if isinstance(msg, (NewChat, LookAtTerminal, ArchiveChat, LookAtTasks)) and not msg.future.done():
+    if isinstance(msg, (NewChat, LookAtTerminal, ArchiveChat, RenameChat, LookAtTasks)) and not msg.future.done():
         msg.future.set_result(None)
     return m
 
@@ -349,6 +349,7 @@ update.on(LookAtTerminal)(look_at_terminal)
 update.on(ShellReady)(shell_ready)
 update.on(CommandOver)(command_over)
 update.on(ArchiveChat)(archive_wanted)
+update.on(RenameChat)(rename_wanted)
 update.on(LookAtTasks)(look_at_tasks)
 update.on(Reported)(reported)
 update.on(Mailed)(mailed)
@@ -361,7 +362,7 @@ update.on(MailWaiting)(mail_waiting)
 @update.on(Ask)
 def on_ask(m: Chat, msg: Ask):
     aid = m.ask_seq + 1
-    return m.set(ask_seq=aid, asks=m.asks + ((aid, msg),)), request_dialog(aid, msg)
+    return m.set(ask_seq=aid, asks=m.asks + ((aid, msg),)), request_dialog(aid, msg, m.acting_mode)
 
 
 # ---------------------------------------------------------------- cmd replies
@@ -495,7 +496,7 @@ def toggle_chats(m: Chat):
     return setting_changed(m, Change("chats", not m.prefs.chats))
 
 
-@update.key("shift+tab", when="idle")
+@update.key("shift+tab")
 def switch_mode(m: Chat):
     return None if menu_items(m) else next_mode(m)  # None: the open menu takes it (it moves up)
 

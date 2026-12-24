@@ -157,6 +157,7 @@ class Prefs(Model):
     fast_model: str = ""  # of the summaries and /tidy (roles.py); empty: that of the conversation
     agents_model: str = ""  # of the sub-agents without one of their own
     handed_model: str = ""  # of the chats Home opens
+    handed_mode: str = "edit"  # the most a chat that Home opens to edit starts with
 
 
 class Talk(Model):
@@ -175,6 +176,8 @@ class Talk(Model):
     mode: str = "read-only"  # harness Permissions: read-only, auto or full
     # what was allowed with "don't ask again"; the harness stores and checks this set
     remembered: Any = field(default_factory=set, compare=False, repr=False)
+    gate: Any = field(default=None, compare=False, repr=False)  # Gate of the turn that runs
+    turn_mode: str = ""  # the same, to draw it: a turn another chat started is read-only whatever `mode` says
     asks: tuple = ()  # open requests from the agent: ((id, Ask), ...)
     entries: tuple[Entry, ...] = ()
     history: tuple = ()
@@ -241,7 +244,9 @@ class Talk(Model):
 
     @property
     def acting_mode(self) -> str:
-        """The permissions in effect: those chosen for the goals while they go."""
+        """The permissions in effect: those of the turn that runs, or those chosen for the goals while they go."""
+        if self.busy and self.token is not None and self.turn_mode:  # no token: compacting, which has no tools
+            return self.turn_mode
         return self.quest.mode if self.quest is not None and self.quest.going else self.mode
 
     @property

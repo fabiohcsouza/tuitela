@@ -31,6 +31,7 @@ from pydantic_ai_harness.sub_agents import TaskProgressEvent
 
 from .bridge import Bridge, Step
 from .build import build_agent, build_member
+from .mail import from_home
 from .mailbox import Reading, as_read
 from .outbox import Outbox
 from .prices import Apart, counted_tokens
@@ -196,8 +197,8 @@ def agent_of(req: Request, bridge: Bridge, mail: Reading | None) -> Agent:
     """The assistant, or the sub-agent you went on talking with."""
     remembered = req.remembered if req.remembered is not None else set()
     if req.member:
-        return build_member(req.member, bridge, mode=req.mode, remembered=remembered, root=req.root)
-    return build_agent(req.model, bridge, mode=req.mode, root=req.root, session=req.session, inbox=mail,
+        return build_member(req.member, bridge, mode=req.gate or req.mode, remembered=remembered, root=req.root)
+    return build_agent(req.model, bridge, mode=req.gate or req.mode, root=req.root, session=req.session, inbox=mail,
                        remembered=remembered, said=req.said, window=req.window, work=req.work,
                        projects=req.projects, crew=req.crew, off=req.off)
 
@@ -226,7 +227,8 @@ def ask(req: Request):
         await bridge.plan.set_items(list(req.plan))
         pending: set[asyncio.Future] = set()
         mine, used = req.session, RunUsage()
-        mail = Reading(req.inbox) if req.inbox is not None else None
+        only = from_home if req.home else None
+        mail = Reading(req.inbox, only=only) if req.inbox is not None else None
         box, steering = steering_of(req, bridge)
 
         async def failed(shown: str, why: str) -> Failed:

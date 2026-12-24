@@ -55,7 +55,7 @@ from pydantic_ai_harness.permissions import PermissionRule, ask_permissions
 
 from .board import show_tool
 from .bridge import FOR_EVERY_PROJECT, Bridge, Traced
-from .config import COMMANDS, DATA, MEMORY, SEARCH_RESULTS, TERMINAL, WEB
+from .config import ASKS_COMMANDS, COMMANDS, DATA, FILE_WRITES, MEMORY, SEARCH_RESULTS, TERMINAL, WEB, Gate
 from .copied import Lends
 from .counted import Counted
 from .crew import NO_CHOICE, Crew
@@ -63,7 +63,7 @@ from .env import env_text, in_effect, variables
 from .goals import Purse, Work, finish_tool
 from .grants import allowed_commands
 from .guardrails import final_rules, guardrails
-from .home import archive_tool, menu_text, projects_text, start_tool, tasks_tool
+from .home import archive_tool, menu_text, projects_text, rename_tool, start_tool, tasks_tool
 from .hooks import load_hooks
 from .lasting import ABOUT_THE_PAST, past_tool, shortening
 from .library import OWN
@@ -154,18 +154,30 @@ def search_tool() -> Tool:
     return Tool(duckduckgo_search, name=SEARCH_TOOL, description=inner.description)
 
 
-def guards(who: str = "", *, bridge: Bridge, mode: str, remembered: MutableSet, root: Path) -> list:
+def guards(who: str = "", *, bridge: Bridge, mode: str | Gate, remembered: MutableSet, root: Path) -> list:
     """What asks the person before a write or a command. `who`: the sub-agent that asks (empty: the assistant)."""
+
+    gate = mode if isinstance(mode, Gate) else Gate(mode)
+
+    def writes(ctx, tool) -> bool:
+        return gate.mode == "edit" and tool.name in FILE_WRITES
+
+    def notes(ctx, tool) -> bool:  # a note is read by every later conversation of the project
+        return gate.mode in ASKS_COMMANDS and tool.name in MEMORY_WRITES
+
+    def now(ctx):
+        return "read-only" if gate.mode == "edit" else gate.mode  # what the harness knows
 
     def deferred(ctx, requests):
         """Tool calls that need approval: the user answers in a dialog."""
-        return ask_permissions(requests, partial(bridge.approve, mode=mode, root=root, who=who, closed=closed(root)))
+        ask = partial(bridge.approve, mode=gate.mode, root=root, who=who, closed=closed(root))
+        return ask_permissions(requests, ask)
 
     rules = [PermissionRule("ask", tools=[SEARCH_TOOL], reason="web search"),
              PermissionRule("ask", tools=GENERAL_WRITES, reason=FOR_EVERY_PROJECT), *final_rules()]
-    if mode == "read-only":  # a note is read by every later conversation of the project
-        rules.append(PermissionRule("ask", tools=MEMORY_WRITES, reason="notes for later conversations"))
-    return [Permissions(mode=mode, remembered=remembered, rules=rules),
+    rules += [PermissionRule("ask", tools=notes, reason="notes for later conversations"),
+              PermissionRule("allow", tools=writes)]
+    return [Permissions(mode=now, remembered=remembered, rules=rules),
             HandleDeferredToolCalls(handler=deferred, id="permissions")]
 
 
@@ -196,7 +208,7 @@ def staff(ask_first: Callable[[str], list], more: list, bridge: Bridge, root: Pa
                    partial(secret_tools, known, bridge), files, crew, bridge.models, roster(root))
 
 
-def build_member(name: str, bridge: Bridge, *, mode: str, remembered: MutableSet, root: Path) -> Agent:
+def build_member(name: str, bridge: Bridge, *, mode: str | Gate, remembered: MutableSet, root: Path) -> Agent:
     """A sub-agent alone, for you to go on talking with it after the work the assistant gave it."""
     ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered, root=root)
     # the folder comes from the assistant, when it is the one that starts it
@@ -215,8 +227,8 @@ def work_tool(work: Work, bridge: Bridge) -> Tool:
     return finish_tool(bridge) if work.loop is None else loop_tool(bridge, work.loop)
 
 
-def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet, root: Path, session: str = "new",
-                inbox: Any = None, said: tuple[tuple[str, str], ...] = (), window: int = 0,
+def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: MutableSet, root: Path,
+                session: str = "new", inbox: Any = None, said: tuple[tuple[str, str], ...] = (), window: int = 0,
                 work: Work | None = None, projects: tuple[Path, ...] | None = None, crew: Crew = NO_CHOICE,
                 off: tuple[str, ...] = ()) -> Agent:
     """One agent per question: the bridge (queue of requests to the screen) belongs to that run. `session` and
@@ -229,7 +241,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
     hooks = load_hooks(root, partial(hook_said, bridge))  # after `ask_first`: they run once, for what will run
     purse = [Purse(work, bridge)] if work else []
     skills = skills_for(root)
-    office = Office(bridge, session, root)
+    office = Office(bridge, session, root, yours=inbox is None and work is None)
     # not in a turn that another chat started: what is in the terminal is yours
     sees = inbox is None and TERMINAL not in off
     # nor in such a turn: it asks before every command, whatever you allowed
@@ -248,7 +260,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
         hands, helpers = [], []
         asks = inbox is not None or work is not None
         tools = [start_tool(bridge, office, projects, crew.menu, asks=asks), archive_tool(bridge, asks=asks),
-                 tasks_tool(bridge)]
+                 rename_tool(bridge, asks=asks),                 tasks_tool(bridge)]
     return Agent(
         model,
         instructions=[text for text in (*main, TOLD if sees else "", DATA, MEMORY, ABOUT_THE_PAST, *mine,

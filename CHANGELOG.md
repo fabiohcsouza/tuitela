@@ -18,6 +18,13 @@ change in any minor version.
   that leaves the menu open, for picking several.
 - `fx.pick_look()` is the look dialog of the gallery, for any app: the theme, the borders and the look of each widget,
   applied at once. `more=` adds settings of your own.
+- Chat: what Home sends, in a turn you started, to a chat it opened keeps the mode of that chat, up to the one you
+  chose for the chats Home opens.
+- Chat: Home names the chats it opens with a short title and can rename them; a name you give stays.
+- `fx.choose(keys=)` adds keys of your own to a choice, each with its `callback(model, key)`.
+- Chat: an `edit` permission mode, which writes files without asking and asks before commands. A chat that Home opens
+  for a task that changes files starts in it, or in the mode you choose in the settings, and says so.
+- Chat: `shift+tab` changes the mode at any time, also while the agent works or asks for a permission.
 - `fx.focus_next()` and `fx.focus_previous()` move the focus as tab and shift+tab do.
 - With `App(select=True)` a drag selects and copies the output of a `Terminal`, unless its program asked for the mouse.
   `TerminalState.busy` says that a program runs in the shell, and `screen.text()` gives all the output that is kept.

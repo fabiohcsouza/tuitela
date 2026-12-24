@@ -17,6 +17,7 @@ from pydantic_ai.messages import ToolReturn
 from pydantic_ai.toolsets import ToolsetTool, WrapperToolset
 
 from .bridge import Bridge, ServerSeen
+from .config import Gate
 from .env import Variable
 from .guardrails import masked
 from .providers import provider_id
@@ -34,7 +35,7 @@ class Guarded(WrapperToolset[Any]):
 
     server: Server
     bridge: Bridge
-    ask: bool
+    gate: Gate
     remembered: MutableSet[Any]
     secrets: tuple[Variable, ...] = field(default=(), repr=False)
 
@@ -66,7 +67,7 @@ class Guarded(WrapperToolset[Any]):
     async def call_tool(self, name: str, tool_args: dict[str, Any], ctx: RunContext[Any],
                         tool: ToolsetTool[Any]) -> Any:
         known = (self.server.target, name)  # another command under the same name asks again
-        if self.ask and known not in self.remembered:
+        if self.gate.mode != "full" and known not in self.remembered:
             allowed, always = await self.bridge.allow_tool(name, tool_args, self.server.name)
             if not allowed:
                 return DENIED
@@ -94,9 +95,10 @@ def _connect(server: Server, given: Iterable[Variable], root: Path) -> MCPToolse
                                      log_file=Path(os.devnull)), **options)
 
 
-def server_tools(root: Path, known: tuple[Variable, ...], bridge: Bridge, *, mode: str,
+def server_tools(root: Path, known: tuple[Variable, ...], bridge: Bridge, *, mode: str | Gate,
                  remembered: MutableSet[Any], off: tuple[str, ...] = ()) -> list[Guarded]:
     """The tools of the servers that are on for this project, but for those the conversation has `off`."""
+    gate = mode if isinstance(mode, Gate) else Gate(mode)
     found = []
     for server in servers():
         if str(root) not in server.projects or server.name in off:
@@ -106,5 +108,5 @@ def server_tools(root: Path, known: tuple[Variable, ...], bridge: Bridge, *, mod
         if missing:
             raise ValueError(f"the MCP server {server.name} needs {', '.join(sorted(missing))}: alt+v adds it")
         tools = _connect(server, given, root).prefixed(f"mcp_{provider_id(server.name).replace('-', '_')}")
-        found.append(Guarded(tools, server, bridge, mode != "full", remembered, tuple(v for v in given if v.hidden)))
+        found.append(Guarded(tools, server, bridge, gate, remembered, tuple(v for v in given if v.hidden)))
     return found

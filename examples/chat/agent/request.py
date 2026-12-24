@@ -12,7 +12,7 @@ from pydantic_ai import CancellationToken
 from pydantic_ai_harness.planning import PlanItem
 from pydantic_ai_harness.sub_agents import DelegationTasks
 
-from .config import ROOT
+from .config import ROOT, Gate
 from .crew import Crew
 from .goals import Work
 
@@ -43,3 +43,5 @@ class Request:
     steered: bool = True  # this turn reads it
     member: str = ""  # the sub-agent that answers, by its name, instead of the assistant
     tasks: DelegationTasks = field(default_factory=DelegationTasks)  # its sub-agents: `tasks.cancel(id)` stops one
+    gate: Gate | None = None  # what the screen changes; None: `mode` for the whole turn
+    home: bool = False  # a message of Home to a chat it opened started it: it reads those alone

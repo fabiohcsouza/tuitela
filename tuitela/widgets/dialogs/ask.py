@@ -10,10 +10,11 @@ Each one is a modal screen (`dialog`) with real widgets: buttons, an input.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from functools import partial
 from typing import Any
 
-from ...core.effects import FocusOn, Pop, Push, Send, answer, dialog, focus
+from ...core.effects import FocusOn, Pop, Push, Send, answer, dialog, focus, focus_previous
 from ...core.keys import Key
 from ...core.state import Field, Model
 from ...core.update import Update
@@ -126,31 +127,47 @@ def _numbered(c: Choice, key: Key) -> tuple[Choice, Pop] | None:
     return (c, answer("pick", c.options[i])) if i < len(c.options) else None
 
 
-def _previous(c: Choice) -> tuple[Choice, Send]:
-    return c, Send(Key("shift+tab"))  # the arrows move the focus between the buttons, as tab does
+def _previous(c: Choice) -> tuple[Choice, FocusOn]:
+    return c, focus_previous()  # not as a shift+tab: the caller may give that key its own use
 
 
 def _next(c: Choice) -> tuple[Choice, Send]:
     return c, Send(Key("tab"))
 
 
-_CHOICE = Update()
-_CHOICE.key("left", "up")(_previous)
-_CHOICE.key("right", "down")(_next)
-_CHOICE.key(*"123456789")(_numbered)
+def _own_key(c: Choice, key: str) -> tuple[Choice, Pop]:
+    return c, answer("key", key)
+
+
+def _choice_update(keys: tuple[str, ...]) -> Update:
+    update = Update()
+    update.key("left", "up")(_previous)
+    update.key("right", "down")(_next)
+    update.key(*"123456789")(_numbered)
+    for name in keys:
+        update.key(name, keep=True)(partial(_own_key, key=name))  # kept: tab keys would move the focus
+    return update
 
 
 def _nodes(body: Sequence[Any]) -> tuple:
     return tuple(Text(b) if isinstance(b, str) else b for b in body)
 
 
+def _pressed(model: Any, key: str, *, keys: Mapping[str, Callable]) -> Any:
+    return keys[key](model, key)
+
+
 def choose(question: str, options: Sequence[str], *, title: str = "Choose", on_pick: Callable | None = None,
-           on_cancel: Callable | None = None, body: Sequence[Any] = (), default: int = 0) -> Push:
-    """Several options as buttons: calls `on_pick(model, option)` or `on_cancel(model)`."""
+           on_cancel: Callable | None = None, body: Sequence[Any] = (), default: int = 0,
+           keys: Mapping[str, Callable] | None = None) -> Push:
+    """Several options as buttons: calls `on_pick(model, option)` or `on_cancel(model)`. `keys`: other keys that close
+    it, each with its `callback(model, key)`."""
     if not options:
         raise ValueError("choose: pass at least one option")
-    return dialog(Choice(question, tuple(options), title, _nodes(body)), _choice_view, _CHOICE,
-                  focus=("option", default), on_pick=on_pick, on_cancel=on_cancel)
+    keys = dict(keys or {})
+    return dialog(Choice(question, tuple(options), title, _nodes(body)), _choice_view, _choice_update(tuple(keys)),
+                  focus=("option", default), on_pick=on_pick, on_cancel=on_cancel,
+                  on_key=partial(_pressed, keys=keys) if keys else None)
 
 
 class Prompt(Model):

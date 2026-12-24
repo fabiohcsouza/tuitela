@@ -1199,7 +1199,8 @@ goes back and `ctrl+c` stops it.
 
 Agents of different conversations
 write to each other: a message wakes an idle one, up to five times in a row until you write again, and what it does
-then always asks first, whatever the mode of its conversation. A message nobody read before the chat closed is there
+then always asks first, whatever the mode of its conversation. One message is different: what Home sends, in a turn you
+started, to a chat it opened keeps the mode of that chat, never above the one of "Chats that Home opens". A message nobody read before the chat closed is there
 when its conversation opens again.
 
 The app opens in Home, a chat that is always there, first in the list and apart from the projects, as you left it.
@@ -1208,11 +1209,16 @@ for its next step, `alt+g` sends it now, and shift+enter, alt+enter or `\` and e
 opens a chat there, in the background, and the answer comes back to it as a message. It has no files and runs no
 commands, but it reads its terminal (`f3`) as the others do. An MCP server works there once you turn it on for Home. It
 only opens chats in projects you have opened before, or in `~/.config/tuitela-chat/general` for what belongs to no
-project, up to five in one answer, and the chat it opens starts in `read-only`. When a message of another chat or a goal
-started its turn, it asks before each one. "Handed out", in the panel on the right, has the last 20 tasks with the state
+project, up to five in one answer. A task that only reads starts in `read-only`; one that changes files starts in the
+mode you chose in the settings (`f2`, "Chats that Home opens"): `edit` unless you say otherwise, which writes the files
+of the project without asking and still asks before commands. The agent of Home cannot ask for more. That first turn is
+not one of a message from another chat: what you allowed for the project holds in it. `shift+tab` or `/permissions`
+changes the mode of any chat at any time, also while it works (from its next call on) or while it asks you something.
+When a message of another chat or a goal started its turn, Home asks before each chat. "Handed out", in the panel on the right, has the last 20 tasks with the state
 of each, and a click opens the chat. A chat that ends without writing back, fails, or is closed in the middle of the
 task makes the app tell Home, and what it had answered is saved. One with no sign from its agent for three minutes shows
-"Quiet" and for how long. Ask Home how the tasks are going, and it sees each of them, closed ones too. Ask it to archive a chat it opened, and it does once that chat is
+"Quiet" and for how long. Ask Home how the tasks are going, and it sees each of them, closed ones too. Each chat it opens gets a short title, which Home can change; a name you give (`/rename`, or a click on the title)
+stays. Ask it to archive a chat it opened, and it does once that chat is
 done. With two windows of the chat open, Home is in the first.
 
 `f6` opens the files of the project beside the conversation (in its place under 114 columns): the tree and the

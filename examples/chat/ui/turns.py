@@ -7,6 +7,7 @@ import time
 from pydantic_ai import CancellationToken
 
 from ..agent.build import resolve_model
+from ..agent.config import Gate
 from ..agent.crew import crew
 from ..agent.goals import Work
 from ..agent.guardrails import masked
@@ -30,12 +31,14 @@ def yours(entries: tuple[Entry, ...]) -> str:
     return "\n".join(e.text for e in entries if e.role == "user")
 
 
-def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None):
+def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None, home: str = ""):
     """(model, cmd) of the conversation on the screen answering `prompt`. With `guest`, what started it did not come
     from you, so it asks before every write and command, whatever you allowed in this conversation. Only these turns
     read the messages: one that came in the middle of your own turn would act with the permissions you gave it. With
-    `work`, it goes on alone towards a goal, in the mode you chose for that."""
-    mode, remembered = ("read-only", set()) if guest else (m.acting_mode, m.allowed)
+    `work`, it goes on alone towards a goal, in the mode you chose for that. `home`, with `guest`: the mode of a turn
+    that a message of Home starts, which reads no other message."""
+    mode, remembered = (home or "read-only", set()) if guest else (m.acting_mode, m.allowed)
+    gate = Gate(mode)
     m = new_run(m)
     m.outbox.begin()
     models = {**dict(models_of(m.root)), **dict(m.crew)}  # what you picked here goes before the file of the agent
@@ -44,8 +47,9 @@ def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None
                   said(m.entries), m.known.window, work, projects(m) if m.home else None,
                   crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries),
                        rest=role_model(m, AGENTS_MODEL), fast=role_model(m, FAST)), m.off,
-                  outbox=m.outbox, steered=not guest)
-    m = m.set(busy=True, started=time.monotonic(), heard=0.0, token=req.token, team=req.tasks, failed=False,
+                  outbox=m.outbox, steered=not guest, gate=gate, home=bool(home))
+    m = m.set(busy=True, gate=gate, turn_mode=mode, started=time.monotonic(), heard=0.0, token=req.token,
+              team=req.tasks, failed=False,
               wrote=(0, 0.0),
               edits=tuple(e.set(seen=True) for e in m.edits))  # going on means they were seen
     return m, ask(req)

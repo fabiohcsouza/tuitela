@@ -26,6 +26,7 @@ from ..env import manage_variable, new_variable
 from ..fetched import ask_address
 from ..grants import ask_removal, new_grant
 from ..library import manage_one, new_one, switch_one
+from ..mode import set_mode
 from ..notes import EVERY, new_note, open_note, where
 from ..own import THIS, open_own
 from ..roles import ROLES, SAME, pick_role, role_model, role_problem
@@ -81,18 +82,19 @@ def cmd_look(m: Chat):
 def general(m: Chat) -> Iterator[Group]:
     yield Group("This conversation", (
         Line("name", "Name", m.name, cmd_rename, button="Rename"),
-        choice(m, "mode", "Permissions", MODES),
+        choice(m, "mode", "Permissions", MODES, waits=False),
     ))
     shown = tuple(pref(m, key) for key, _, _ in PREFS if key != "upkeep")
     yield Group("On the screen", (Line("theme", "Theme", "the colors", cmd_theme, button="Choose"),
                                   Line("look", "Look", "borders, tabs, fields, spinner…", cmd_look, button="Open"),
                                   *shown))
+    yield Group("Chats that Home opens", (handed_line(m),))
 
 
-def choice(m: Chat, field: str, label: str, options: tuple[tuple[str, str], ...]) -> Line:
-    now = getattr(m, field)
+def choice(m: Chat, field: str, label: str, options: tuple[tuple[str, str], ...], *, waits: bool = True) -> Line:
+    now = m.acting_mode if field == "mode" else getattr(m, field)
     return Line(field, label, dict(options)[now], partial(choose, field=field, label=label, options=options),
-                button=f"{now} ▾", waits=True)
+                button=f"{now} ▾", waits=waits)
 
 
 def choose(m: Chat, *, field: str, label: str, options: tuple[tuple[str, str], ...]):
@@ -100,8 +102,18 @@ def choose(m: Chat, *, field: str, label: str, options: tuple[tuple[str, str], .
     return m, fx.find(rows, title=label, on_pick=partial(chosen, field=field))
 
 
-def chosen(m: Chat, value: str, *, field: str) -> Chat:
-    return m.set(**{field: value})
+def chosen(m: Chat, value: str, *, field: str):
+    if field == "handed_mode":
+        return setting_changed(m, Change(field, value))
+    return set_mode(m, value) if field == "mode" else m.set(**{field: value})
+
+
+def handed_line(m: Chat) -> Line:
+    """The most a chat that Home opens to edit can do: the agent of Home cannot ask for more."""
+    now = m.prefs.handed_mode
+    return Line("handed mode", "Permissions to edit", dict(MODES).get(now, "not a mode: read-only"),
+                partial(choose, field="handed_mode", label="Chats that Home opens to edit", options=MODES),
+                button=f"{now} ▾")
 
 
 # ---------------------------------------------------------------- permissions

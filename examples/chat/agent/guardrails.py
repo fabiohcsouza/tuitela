@@ -12,6 +12,7 @@ from pydantic_ai_harness.guardrails.detectors import for_tool_result_text, redac
 from pydantic_ai_harness.permissions import DEFAULT_ASK_COMMANDS, PermissionRequest, PermissionRule
 
 from .basic import is_basic
+from .config import ASKS_COMMANDS
 
 # Other people see it, or it cannot be brought back. The Shell itself refuses rm, dd and the like.
 # shortcut: this reads the text of the command, so a script can hide one; run the agent in a container to stop that
@@ -59,7 +60,7 @@ def needless(request: PermissionRequest, mode: str, root: Path) -> bool:
         return False
     if is_basic(request.subject, root):
         return True
-    if mode == "read-only":
+    if mode in ASKS_COMMANDS:
         return False
     listed = mode == "auto" and any(re.search(pattern, request.subject) for pattern in DEFAULT_ASK_COMMANDS)
     return not listed and "\\\n" not in request.subject  # a word cut in two lines: the harness only sees the halves

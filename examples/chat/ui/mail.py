@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from ..agent.config import MODES
 from ..agent.home import HOME
 from ..agent.mail import Mailed, MailWaiting, Peer, PeerInfo, Reported, WhoIsOpen, handle, look_at_mail
 from .chats import WAITING, autosave, switch
+from .home import handed_mode
 from .state import NEEDS_INPUT, Chat, Entry, Talk
 from .turns import begin
 
@@ -57,5 +59,16 @@ def mail_waiting(m: Chat, msg: MailWaiting):
     if there.woken >= WAKE_LIMIT:
         said = bool(there.entries) and there.entries[-1].text == WAITING
         return m if said else switch(there.add(Entry("info", WAITING)), m.number)
-    there, answer = begin(there.set(woken=there.woken + 1), WAKE_PROMPT, guest=True)
+    mode = home_turn(m, there) if msg.home else ""
+    there, answer = begin(there.set(woken=there.woken + 1), WAKE_PROMPT, guest=True, home=mode)
     return switch(there, m.number), answer
+
+
+def home_turn(m: Chat, there: Chat) -> str:
+    """The mode of a turn that Home's message starts in a chat it opened: that of the chat, never above the ceiling you
+    chose. "" for a chat it did not open: by what Home keeps, not by what the message says."""
+    home = next((t for t in m.talks if t.home), None)
+    if home is None or all(session != there.session for session, _ in home.handed):
+        return ""
+    names = tuple(dict(MODES))  # from the one that asks most to the one that asks least
+    return min(there.acting_mode, handed_mode(m), key=names.index)

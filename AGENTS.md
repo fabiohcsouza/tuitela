@@ -194,8 +194,11 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   checked against a closed list of components, with limits of size and depth, and is checked again when read from disk;
   its buttons only write in the field, one visible line that is not a / command, and never send. The
   chat that is always there (`agent/home.py`) has no file, shell or sub-agent tools; it reads its own terminal. It opens
-  chats only in folders the person opened and in its general folder, its task reaches them as the message of
-  another agent (so `read-only`, asking), and a turn the person did not start asks before each chat. It archives only
+  chats only in folders the person opened and in its general folder, a chat it opens begins its task in
+  `read-only`, or, for one that edits, in the mode the person chose (`Prefs.handed_mode`); its agent cannot ask for
+  more, and later messages of other agents are `read-only`, asking. But one Home sends, in a turn the person started, to a
+  chat it opened (by the link Home keeps, `handed`, and the sender the app writes, never a name) keeps the lower of the
+  chat's mode and that one, and its turn reads no other message (`from_home` in `agent/mail.py`). Only the person changes a mode (`ui/mode.py`), and a turn the person did not start asks before each chat. It archives only
   chats it opened, never one at work or with a draft, and asks in such a turn too. Agents know a
   chat by the name of its file, never by its number, which another chat has the next time (`agent/mail.py`). An agent
   that goes on alone
