@@ -21,6 +21,7 @@ from pydantic_ai_harness.planning import InMemoryPlanStore
 
 from .guardrails import is_final, masked, needless
 from .notes import GENERAL_WRITES
+from .preview import Preview, preview
 from .prices import Apart
 
 FOR_EVERY_PROJECT = "Every conversation of every project will read it."
@@ -42,6 +43,7 @@ class Ask:
     about: tuple[tuple[str, str], ...] = ()  # (option, description) of the options that have one
     many: bool = False  # the person can choose several options
     who: str = ""  # the sub-agent that asks; empty for the assistant
+    preview: Preview | None = None  # of a write
     future: asyncio.Future = field(default=None, compare=False)  # type: ignore[assignment]
 
 
@@ -132,6 +134,7 @@ class Bridge:
         self.queue: asyncio.Queue[Any] = asyncio.Queue()  # `Ask`, `Step`, and what the mail needs
         self.models: dict[str, Any] = {}  # name -> model, of those a sub-agent can run on
         self.used: dict[str, tuple[int, ...]] = {}  # name -> tokens
+        self.shown: dict[str, Preview] = {}  # call id -> the write the person allowed, until it runs
 
     def count(self, model: Any, tokens: tuple[int, ...]) -> None:
         """What a request used, when the model is not the one of the assistant."""
@@ -157,13 +160,21 @@ class Bridge:
     def note(self, step: Step) -> None:
         self.queue.put_nowait(step)
 
-    async def approve(self, request: PermissionRequest, *, mode: str, root: Path, who: str = "") -> PermissionDecision:
+    async def approve(self, request: PermissionRequest, *, mode: str, root: Path, who: str = "",
+                      closed: tuple[str, ...] = ()) -> PermissionDecision:
         """Approver for the harness `ask_permissions` (writes and commands)."""
         if needless(request, mode, root):
             return PermissionDecision(approved=True)
+        seen = None
+        if request.action == "write":
+            pending = {p.path: p.after for p in self.shown.values() if p.after is not None}
+            seen = await asyncio.to_thread(preview, request.call.tool_name, request.call.args_as_dict(), root, closed,
+                                           pending)
         answer = await self._ask(kind="permission", title=TITLES.get(request.action, "Allow?"),
                                  subject=request.subject, reason=request.reason or "",
-                                 options=(YES, NO) if is_final(request) else (YES, ALWAYS, NO), who=who)
+                                 options=(YES, NO) if is_final(request) else (YES, ALWAYS, NO), who=who, preview=seen)
+        if answer in (YES, ALWAYS) and seen is not None and seen.path:
+            self.shown[request.call.tool_call_id] = seen
         return PermissionDecision(approved=answer in (YES, ALWAYS), remember=answer == ALWAYS)
 
     async def give_secrets(self, command: str, names: tuple[str, ...], *, who: str = "") -> bool:

@@ -4,15 +4,17 @@ from __future__ import annotations
 
 from functools import partial
 
-from tuitela import Box, Text, Viewport, fx
+from tuitela import Box, Col, Text, Viewport, fx
 from tuitela.widget import Buffer, Rect
 
 from ..agent.bridge import Ask
+from ..agent.preview import Preview
+from .changes import COLORS, DIFF_ROWS
 from .question import question
 from .state import Chat
 
 MIN_ROWS, MAX_ROWS = 3, 10  # of what is asked about
-MORE = "more below: wheel, ← then pgdn"  # fits in 40 columns
+MORE = "more: wheel, ← then pgdn"  # fits in 40 columns, after the number of rows
 
 
 class Whole(Viewport):
@@ -22,16 +24,29 @@ class Whole(Viewport):
 
     __slots__ = ()
 
-    def __init__(self, text: str, reason: str) -> None:
+    def __init__(self, text: str, reason: str, change: Preview | None = None) -> None:
         why = (f"{reason}\n", "$muted") if reason else ""  # first: a long command cannot push it out
-        super().__init__(Box(Text(why, text), style="on $bg", padding=(0, 1)), focusable=True, grow=1,
-                         min_height=MIN_ROWS, max_height=MAX_ROWS)
+        rows = [Text(why, text), *(changed(change) if change else ())]
+        super().__init__(Box(Col(*rows), style="on $bg", padding=(0, 1)), focusable=True, grow=1,
+                         min_height=MIN_ROWS, max_height=DIFF_ROWS if change and change.lines else MAX_ROWS)
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
-        if self.child.measure(rect.w - 1)[1] > rect.h:  # 1: the scroll bar
+        total = self.child.measure(rect.w - 1)[1]  # 1: the scroll bar
+        if total > rect.h:
             rect = Rect(rect.x, rect.y, rect.w, max(0, rect.h - 1))
-            Text(MORE, style="$warning", wrap=False).render(buf, Rect(rect.x, rect.y + rect.h, rect.w, 1))
+            more = f"{total - rect.h} {MORE}"
+            Text(more, style="$warning", wrap=False).render(buf, Rect(rect.x, rect.y + rect.h, rect.w, 1))
         super()._render(buf, rect)
+
+
+def changed(change: Preview):
+    """The rows of a diff, wrapped and never cut at the side, as the rest of what is asked about."""
+    if change.summary:
+        yield Text(change.summary, style="bold $fg")
+    if change.note:
+        yield Text(change.note, style="$warning")
+    for sign, line in change.lines:
+        yield Text(line, style=COLORS.get(sign, "$muted"))
 
 
 def request_dialog(aid: int, msg: Ask):
@@ -41,7 +56,7 @@ def request_dialog(aid: int, msg: Ask):
         return question(msg.subject, msg.options, title=msg.title, about=msg.about, many=msg.many, on_close=reply)
     who = msg.who or "The assistant"  # a sub-agent asks by its name
     return fx.choose(f"{who} wants to:", msg.options, title=msg.title, on_pick=reply, on_cancel=reply,
-                     body=[Whole(msg.subject, msg.reason)])
+                     body=[Whole(msg.subject, msg.reason, msg.preview)])
 
 
 def answer(m: Chat, value: str | tuple[str, ...] | None = None, *, aid: int) -> Chat:

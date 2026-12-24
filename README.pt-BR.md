@@ -1129,6 +1129,9 @@ conversa, e os comandos começam nela. No Python 3.15 (`uv run -p 3.15 --group c
 em menos de um segundo: as bibliotecas do agente carregam depois da primeira tela. As versões anteriores carregam tudo
 antes, o que leva alguns segundos.
 
+Antes de uma gravação, o diálogo mostra o que ela muda, com os números das linhas, ou diz por que não dá. Se o arquivo
+mudar enquanto você lê, nada é gravado e o assistente precisa pedir de novo.
+
 `alt+c` adiciona quem responde: OpenRouter, Anthropic, OpenAI, DeepSeek, Groq, Ollama na sua máquina, ou outro
 provedor, em qualquer endereço compatível com a API da OpenAI ou da Anthropic. Um formulário pede a chave e a guarda em
 `~/.local/state/tuitela-chat/auth.json`, que só o seu usuário lê; `OPENROUTER_API_KEY` no ambiente também funciona. O

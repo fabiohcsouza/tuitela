@@ -5,6 +5,10 @@ One entry per work session, newest first. What each release changed for users is
 
 ## 2026-12-24
 
+- Did: the permission dialog of a write shows its diff (`agent/preview.py`); it never had one, only the path. The edits
+  are applied by the harness's own `apply_replacements`, and keys are masked. The file is hashed: if it is another one
+  when the call runs, nothing is written. Checked: `task check`; `test_side_panel_shows_context_cost_and_collapses_sections`
+  fails in a worktree with a long folder name, also without this change. Not tried on a real terminal.
 - Did: the output of the terminal can be selected, a ▶ runs the commands of an answer in it (`ui/terminal.py`), and the
   assistant reads it (`agent/terminal.py`). Why a click and not a tool that types: your shell is outside the permission
   dialog and the sandbox. A long line of a block was cut on the screen, and the cut part would have run → a block with

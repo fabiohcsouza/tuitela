@@ -18,14 +18,16 @@ from pydantic_ai.messages import ModelResponse
 
 from .bridge import Bridge, Changed, Traced
 from .config import ANSWERS, SETUP, TOOLS, YOU
+from .preview import COMPARED_BYTES, digest
 from .prices import counted_tokens
 from .providers import error_text
 
 DETAIL_CHARS = 8_000  # kept of each step: a conversation keeps hundreds of them
 FILE_WRITES = ("write_file", "edit_file")
 KINDS = {"system-prompt": SETUP, "user-prompt": YOU, "text": ANSWERS, "thinking": ANSWERS}  # any other is of a tool
-COMPARED_BYTES = 1_000_000  # a larger file is not compared
 TOO_LARGE = "too large to show what changed"
+MOVED_ON = ("Not written: the file changed after the person saw what this call would change. Read it again and make "
+            "the call again, for them to see the new diff.")
 
 
 def cut(text: str) -> str:
@@ -118,7 +120,7 @@ class Trace(AbstractCapability[Any]):
         since = time.monotonic()
         given = call.args_as_json_str()
         try:
-            result = await (self.write(args, handler) if call.tool_name in FILE_WRITES else handler(args))
+            result = await (self.write(call, args, handler) if call.tool_name in FILE_WRITES else handler(args))
         except (ApprovalRequired, CallDeferred):  # it did not run: it waits for you, and comes here again
             raise
         except ModelRetry as e:
@@ -130,8 +132,11 @@ class Trace(AbstractCapability[Any]):
         self.note("tool", call.tool_name, cut(f"{given}\n\n{getattr(result, 'return_value', result)}"), since=since)
         return result
 
-    async def write(self, args: Any, handler: Any) -> Any:
+    async def write(self, call: Any, args: Any, handler: Any) -> Any:
         """Run a call that writes a file, and tell what it changed. The harness has its own diff, cut at 8 KB."""
+        seen = self.bridge.shown.pop(call.tool_call_id, None)
+        if seen is not None and await asyncio.to_thread(digest, Path(seen.path)) != seen.base:
+            return MOVED_ON
         root = self.root.resolve()
         try:
             path = (root / str(args.get("path", ""))).resolve()
