@@ -31,6 +31,7 @@ from chat.agent.mailbox import Mailbox
 from chat.agent.models import fetch_models
 from chat.agent.project import look
 from chat.agent.providers import load_providers
+from chat.agent.resume import Shelf, load_open
 from chat.agent.sandbox import state_problem
 from chat.agent.store import archive_project, load_model, load_prefs, load_prompts, new_session_id, state_dir
 from chat.agent.warm import load_libraries
@@ -53,11 +54,13 @@ def main() -> None:
     providers, error = load_providers()
     name = os.environ.get(MODEL_ENV) or load_model() or MODEL
     home, session = home_talk(name), new_session_id()
-    model = Chat(model=name, providers=providers, prompts=load_prompts(), session=session, mail=Mailbox(session),
-                 prefs=prefs, servers=known_servers(), intro=True, entries=(Entry("error", error),) if error else (),
-                 others=(home,) if home else (), **look(ROOT))
+    shelf = Shelf()
+    shelf.claim(session)
+    model = Chat(shelf=shelf, model=name, providers=providers, prompts=load_prompts(), session=session,
+                 mail=Mailbox(session), prefs=prefs, servers=known_servers(), intro=True,
+                 entries=(Entry("error", error),) if error else (), others=(home,) if home else (), **look(ROOT))
     init = [archive_project(ROOT, archived=False), load_home if home else None, load_libraries,
-            *map(fetch_models, providers)]
+            load_open(shelf), *map(fetch_models, providers)]
     app = App(at_home(model), update, view, init=init,
               keys=AppKeys(quit=("ctrl+c",)), confirm_quit=exit_question, hover=True, select=True, border="square",
               settings=state_dir() / "look.json")

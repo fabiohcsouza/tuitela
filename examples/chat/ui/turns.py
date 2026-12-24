@@ -5,8 +5,10 @@ from __future__ import annotations
 import time
 
 from pydantic_ai import CancellationToken
+from pydantic_ai.messages import ModelRequest, UserPromptPart
 
 from ..agent.build import resolve_model
+from ..agent.checkpoint import Checkpoint
 from ..agent.crew import crew
 from ..agent.goals import Work
 from ..agent.guardrails import masked
@@ -37,11 +39,18 @@ def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None
     mode, remembered = ("read-only", set()) if guest else (m.acting_mode, m.allowed)
     m = new_run(m)
     models = {**dict(models_of(m.root)), **dict(m.crew)}  # what you picked here goes before the file of the agent
+    checkpoint = None
+    if m.shelf is not None and m.session:
+        checkpoint = Checkpoint(m.session, guest, mode)
+        # before anything runs: the app can die before the first request
+        checkpoint.write((*m.history, ModelRequest(parts=[UserPromptPart(content=masked(prompt))])))
     req = Request(resolve_model(m.model, m.providers), masked(prompt), m.history, m.run, CancellationToken(), m.effort,
                   mode, remembered, m.root, m.session, m.mail.inbox if guest else None, m.plan,
                   said(m.entries), m.known.window, work, projects(m) if m.home else None,
-                  crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries)), m.off)
-    m = m.set(busy=True, started=time.monotonic(), heard=0.0, token=req.token, team=req.tasks, failed=False,
+                  crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries)), m.off,
+                  checkpoint=checkpoint)
+    m = m.set(busy=True, paused="", careful=False, started=time.monotonic(), heard=0.0, token=req.token,
+              team=req.tasks, failed=False,
               wrote=(0, 0.0),
               edits=tuple(e.set(seen=True) for e in m.edits))  # going on means they were seen
     return m, ask(req)

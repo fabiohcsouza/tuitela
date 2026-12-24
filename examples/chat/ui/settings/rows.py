@@ -27,7 +27,7 @@ from ..library import manage_one, new_one, switch_one
 from ..notes import EVERY, new_note, open_note, where
 from ..own import THIS, open_own
 from ..servers import SUGGESTED, manage_server, new_server
-from ..state import Chat
+from ..state import RESUMES, Chat
 from ..tools import switch_tool
 from .page import PROVIDERS, SECTIONS, open_settings
 
@@ -83,6 +83,19 @@ def general(m: Chat) -> Iterator[Group]:
     yield Group("On the screen", (Line("theme", "Theme", "the colors", cmd_theme, button="Choose"),
                                   Line("look", "Look", "borders, tabs, fields, spinner…", cmd_look, button="Open"),
                                   *shown))
+    now = m.prefs.resume
+    yield Group("When the app opens again", (
+        Line("resume", "Agents that were working", dict(RESUMES).get(now, ""), choose_resume, button=f"{now} ▾"),
+    ))
+
+
+def choose_resume(m: Chat):
+    rows = [(name, name, about) for name, about in RESUMES]
+    return m, fx.find(rows, title="Agents that were working", on_pick=chose_resume)
+
+
+def chose_resume(m: Chat, value: str):
+    return setting_changed(m, Change("resume", value))
 
 
 def choice(m: Chat, field: str, label: str, options: tuple[tuple[str, str], ...]) -> Line:

@@ -218,7 +218,8 @@ def ask(req: Request):
                     req.prompt, model=req.model, message_history=list(req.history),
                     model_settings=thinking(req.model, req.effort),
                     cancellation_token=req.token, conversation_id=mine, usage=used,
-                    capabilities=[Reports(req.tasks, conversation_id=mine, priority="asap")]) as events:
+                    capabilities=[Reports(req.tasks, conversation_id=mine, priority="asap"),
+                                  *([req.checkpoint] if req.checkpoint else [])]) as events:
                 with req.tasks.bind():
                     async for msg in merged(events.__aiter__(), bridge, req.run, pending):
                         if isinstance(msg, Done):

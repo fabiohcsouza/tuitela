@@ -14,10 +14,12 @@ from ..agent.background import stop_commands
 from ..agent.voice import drop_all
 from .chats import autosave
 from .report import answer_for, cut
-from .state import Chat
+from .resume import keep
+from .state import Chat, Entry
 
 CLOSED_BY = (signal.SIGTERM,) if os.name == "nt" else (signal.SIGTERM, signal.SIGHUP)  # killed; terminal closed
 SIGNALLED = 128  # what a shell adds to the signal in the exit code
+STOPPED_HERE = "the app closed here"
 
 
 def closed(signum: int, _frame: object) -> None:
@@ -27,8 +29,21 @@ def closed(signum: int, _frame: object) -> None:
     sys.exit(SIGNALLED + signum)
 
 
+def keep_open(m: Chat) -> None:
+    """The chats come back with the app: their records, and what the busy ones showed."""
+    keep(m)
+    for talk in m.talks:
+        save = autosave(talk.add(Entry("info", STOPPED_HERE))) if talk.busy else None
+        if save is not None:
+            save()
+
+
 def keep_cut(m: Chat) -> None:
-    """The answers that were being written are saved as far as they went, and home finds what became of its tasks."""
+    """The answers that were being written are saved as far as they went, and home finds what became of its tasks.
+    With a shelf they are not over: they go on at the next start."""
+    if m.shelf is not None:
+        keep_open(m)
+        return
     for talk in m.talks:
         left, tell = answer_for(m, cut(talk), "The app was closed before it ended the task.")
         save = autosave(left) if talk.busy else None

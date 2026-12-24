@@ -41,3 +41,4 @@ class Request:
     off: tuple[str, ...] = ()  # the tools it goes without: WEB, TERMINAL, or the name of an MCP server
     member: str = ""  # the sub-agent that answers, by its name, instead of the assistant
     tasks: DelegationTasks = field(default_factory=DelegationTasks)  # its sub-agents: `tasks.cancel(id)` stops one
+    checkpoint: Any = None  # the `Checkpoint` that writes the turn at each step, for it to go on after a restart

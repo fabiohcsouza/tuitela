@@ -12,7 +12,7 @@ from ..agent.store import HOME_SESSION, TITLE_CHARS, load_session
 from .chat_list import COLORS
 from .chats import autosave, new_talk, open_chat, restored, switch, with_mail
 from .report import how_it_goes, state_text
-from .state import Chat, Entry, Talk
+from .state import GOING, WAITS, Chat, Entry, Talk
 
 ELSEWHERE = "Home is open in another window, or its folder cannot be written"
 HANDED_KEPT = 20  # chats it gave a task to, the latest
@@ -33,8 +33,10 @@ def home_loaded(m: Chat, msg: HomeLoaded):
     if not any(t.home for t in m.talks):
         return m
     here, m = m.number, switch(m, HOME)
-    new, title = m.entries, m.title
+    new, title, cut_turn = m.entries, m.title, (m.history if m.paused in (GOING, WAITS) else None)
     m = m.set(entries=with_mail((), m.mail)) if msg.saved is None else m.set(**restored(m, msg.saved))
+    if cut_turn is not None:  # the record was read first: its history is newer than the file
+        m = m.set(history=cut_turn)
     came = {e.text for e in new if e.role == "peer"}  # they may be in the file of the messages nobody read too
     before = tuple(e for e in m.entries if e.role != "peer" or e.text not in came)
     m = m.set(entries=before + new, title=title or m.title, loading=False,

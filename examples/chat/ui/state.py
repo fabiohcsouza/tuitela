@@ -139,6 +139,11 @@ class Loop(Model):
     at: str = ""  # the same, on the clock
 
 
+RESUME, ASK, OFF = "resume", "ask", "off"  # Prefs.resume: what becomes of the agents the app cut
+RESUMES = ((RESUME, "they go on by themselves"), (ASK, "you are asked first"), (OFF, "they wait for you"))
+GOING, WAITS, MAIL = "going", "waits", "mail"  # Talk.paused: goes on soon, waits for you, has mail to read
+
+
 class Prefs(Model):
     """What the screen shows; changed in the settings (f2) and saved between conversations."""
 
@@ -151,6 +156,7 @@ class Prefs(Model):
     intro: bool = True  # pixel animation when the chat opens
     upkeep: bool = False  # read the conversations that ended, by itself
     compact: bool = False  # agent steps without a blank line between them
+    resume: str = RESUME
 
 
 class Talk(Model):
@@ -192,6 +198,8 @@ class Talk(Model):
     mail: Mailbox = field(default_factory=Mailbox, compare=False, repr=False)  # what other conversations wrote
     handed: tuple[tuple[str, str], ...] = ()  # (session, task) of the chats this one gave a task to
     owes: bool = False  # home gave it a task and still has no answer
+    paused: str = ""  # the app closed on it: GOING, WAITS or MAIL
+    careful: bool = False  # its turn goes on asking before every write and command
     woken: int = 0  # turns started by messages of other conversations since you last wrote
     draft: Field = Field()
     # run
@@ -321,6 +329,7 @@ class Chat(Talk):
     voice: Any = None  # the `Recording` of what you are saying
     hearing: bool = False  # it is starting, or being written down
     prefs: Prefs = Prefs()
+    shelf: Any = None  # the `Shelf` that keeps the open chats for the next start; None keeps nothing
     tidying: bool = False  # the conversations that ended are being read
     reviewed: Any = None  # the `Reviewed` whose changes to the notes wait for you
     tended: frozenset = frozenset()  # projects whose conversations were read by themselves since the chat opened
@@ -383,6 +392,14 @@ class Chat(Talk):
     @property
     def file_marked(self) -> bool:
         return self.tree_shown and self.bench.files.on_file
+
+    @property
+    def shelved(self) -> bool:
+        return self.shelf is not None
+
+    @property
+    def resuming(self) -> bool:
+        return any(t.paused in (GOING, MAIL) for t in self.talks)
 
     @property
     def commands_running(self) -> bool:

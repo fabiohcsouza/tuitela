@@ -27,6 +27,7 @@ from .warm import load_libraries
 MAX_PROMPTS = 500
 MAX_SESSIONS_LISTED = 50
 ENDING_SHOWN = 200  # characters of the last answer, in a line about a conversation
+CUT = "The chat was closed before this answer ended."
 TITLE_CHARS = 60
 HOME_SESSION = "home"  # the chat that is always there (home.py): never in the lists of the saved ones
 CHARS_PER_TOKEN = 4  # rough size of a token, to estimate the context of old sessions
@@ -92,12 +93,14 @@ def load_prompts() -> tuple[str, ...]:
 
 
 def load_prefs() -> dict:
-    """Saved screen preferences (only keys with True/False values); empty when there is no file."""
+    """Saved preferences (True/False, and the names of choices); empty when there is no file."""
     try:
         data = json.loads((state_dir() / "prefs.json").read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
-    return {k: v for k, v in data.items() if isinstance(v, bool)} if isinstance(data, dict) else {}
+    if not isinstance(data, dict):
+        return {}
+    return {k: v for k, v in data.items() if isinstance(v, str if k == "resume" else bool)}
 
 
 def save_prefs(prefs: dict):
@@ -235,6 +238,8 @@ def session_saved(session_id: str) -> bool:
 def how_it_ended(session_id: str) -> str:
     """One line about a conversation that is not open, from the last thing in its file."""
     archived = not session_path(session_id).exists()
+    if (state_dir() / "open" / f"{session_id}.json").exists():  # resume.py: its record
+        return "interrupted or open in another window: it goes on there, or when the app opens again"
     try:
         path = archived_path(session_id) if archived else session_path(session_id)
         entries = [e for e in json.loads(path.read_text(encoding="utf-8"))["entries"] if e["role"] != "info"]
@@ -244,7 +249,11 @@ def how_it_ended(session_id: str) -> str:
     where = "archived" if archived else "closed"
     if last[0] == "assistant":
         return f"{where}. The last it said: {last[1]}"
-    return f"{where} before it ended" + (f": {last[1]}" if last[0] == "error" else "")
+    if last[0] != "error":
+        return f"{where} by the user before it ended"
+    if last[1] in ("stopped", CUT):
+        return f"{where} by the user before it ended: {last[1]}"
+    return f"{where} after it failed: {last[1]}"
 
 
 def _saved() -> list[tuple[str, dict]]:

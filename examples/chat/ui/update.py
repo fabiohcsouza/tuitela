@@ -9,7 +9,7 @@ from pathlib import Path
 from explorer.update import DISK_LOOK
 from explorer.update import update as explorer_update
 
-from tuitela import Change, Click, Key, Scroll, SetLook, Update, fx, set_at
+from tuitela import Change, Click, Key, Scroll, SetLook, fx, set_at
 
 from ..agent.background import CommandSeen
 from ..agent.bridge import Ask, Changed, Drawn, GoalMet, LoopSaid, ServerSeen, Shortened, Traced
@@ -21,6 +21,7 @@ from ..agent.mail import Mailed, MailWaiting, Reported, WhoIsOpen, look_at_mail
 from ..agent.models import ModelsFailed, ModelsLoaded
 from ..agent.prices import turn_cost
 from ..agent.project import look
+from ..agent.resume import OpenLoaded
 from ..agent.skills import called
 from ..agent.store import Archived, SessionFailed, SessionLoaded, save_prompt
 from ..agent.stream import STOPPED, Compacted, Delta, Done, Failed, Planned, Thought, ToolCall, ToolResult
@@ -89,6 +90,7 @@ from .palette import Chosen, open_palette, run_option
 from .plan import current_step
 from .report import answer_for
 from .requests import request_dialog, settle
+from .resume import KEEP_EVERY, RESUME_EVERY, Keeping, keep_now, open_loaded, resume_next
 from .settings.page import (
     PROVIDERS,
     RULES,
@@ -124,7 +126,7 @@ MAX_PROMPTS = 500
 KEY_HIDDEN = "Your message had a key: the agent got it masked. alt+v keeps one for its commands."
 COMMAND_POLL = 2.0  # seconds between two looks at the background commands
 
-update = Update()
+update = Keeping()
 
 
 @update.on((Key, Click), when="playing_intro")
@@ -236,8 +238,9 @@ def on_planned(m: Chat, msg: Planned) -> Chat:
 
 
 @update.on((Delta, Thought, ToolCall))
-def on_said(m: Chat, msg) -> Chat:
-    return m.set(entries=joined(m.entries, msg))
+def on_said(m: Chat, msg):
+    m = m.set(entries=joined(m.entries, msg))
+    return (m, autosave(m)) if m.shelved and isinstance(msg, ToolCall) else m  # the app can die in the call
 
 
 @update.on(ToolResult)
@@ -245,7 +248,8 @@ def on_tool_result(m: Chat, msg: ToolResult) -> Chat:
     i = call_of(m.entries, msg)
     if i is not None:
         m = follow_command(m, m.entries[i], msg.content)
-    return m.set(entries=joined(m.entries, msg))
+    m = m.set(entries=joined(m.entries, msg))
+    return (m, autosave(m)) if m.shelved else m
 
 
 def spent(m: Chat, msg: Done | Failed) -> float:
@@ -365,6 +369,9 @@ update.on(ModelsLoaded)(models_loaded)
 update.on(ModelsFailed)(models_failed)
 update.on(Unsaved)(unsaved)
 update.on(HomeLoaded)(home_loaded)
+update.on(OpenLoaded)(open_loaded)
+update.every(RESUME_EVERY, when="resuming")(resume_next)
+update.every(KEEP_EVERY, when="shelved")(keep_now)
 update.on(Machine)(looked)
 update.on(ServerStopped)(server_stopped)
 update.every(LOOK_EVERY, when="machine_shown")(look_again)
@@ -378,6 +385,8 @@ def session_loaded(m: Chat, msg: SessionLoaded):
     there = next((t for t in m.talks if t.session == msg.id), None)
     if there is not None:
         return open_chat(m, there.number)
+    if m.shelf is not None and not m.shelf.claim(msg.id):
+        return m.add(Entry("error", "this conversation is open in another window"))
     root = Path(msg.root) if msg.root and Path(msg.root).is_dir() else m.project
     m = moved_to(m, root) if blank(m) else new_talk(m, root)
     note = Entry("info", f"conversation `{msg.id}` resumed ({len(msg.entries)} messages)")
