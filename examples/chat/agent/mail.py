@@ -8,19 +8,21 @@ import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import NamedTuple
 from uuid import NAMESPACE_OID, uuid5
 
-from pydantic_ai_harness.peers import LocalPeerInbox, PeerDelivery, PeerInfo, PeerMessage, PeerSender
+from pydantic_ai_harness.peers import PeerDelivery, PeerInfo, PeerMessage, PeerSender
 
 from .bridge import Bridge
+from .mailbox import Mailbox
 
 
-@dataclass(frozen=True)
-class Peer:
+class Peer(NamedTuple):  # a dataclass would load the harness here, to look at the types
     """An open conversation, as the others see it."""
 
     info: PeerInfo
-    inbox: LocalPeerInbox
+    mail: Mailbox
+    number: int
 
 
 @dataclass(frozen=True)
@@ -47,17 +49,18 @@ class MailWaiting:
     number: int
 
 
-def handle(number: int) -> str:
-    """The name of a conversation among agents: two can have the same title."""
-    return f"chat-{number}"
+def handle(session: str) -> str:
+    """The name of a conversation among agents. It is that of its file, and not its number, which another conversation
+    has after the app opens again: agents remember who they wrote to."""
+    return f"chat-{session}"
 
 
 class Office:
     """The connection of one conversation to the others (a harness `PeerConnection`)."""
 
-    def __init__(self, bridge: Bridge, number: int, root: Path) -> None:
+    def __init__(self, bridge: Bridge, session: str, root: Path) -> None:
         self.bridge = bridge
-        self.me = PeerSender(id=str(number), handle=handle(number), workspace=str(root))
+        self.me = PeerSender(id=session, handle=handle(session), workspace=str(root))
 
     async def _open(self) -> tuple[Peer, ...]:
         future = asyncio.get_running_loop().create_future()
@@ -73,16 +76,21 @@ class Office:
             raise LookupError(recipient)
         message = PeerMessage(id=uuid5(NAMESPACE_OID, key).hex, sender=self.me, recipient=recipient, text=text,
                               sent_at=datetime.now(timezone.utc), reply_to=reply_to)
-        delivery = await there.inbox.receive(message)
+        try:
+            delivery = await there.mail.inbox.receive(message)
+        except OSError as e:  # the disk is full, or the folder cannot be written
+            return PeerDelivery(message_id=message.id, status="refused", reason=f"it could not be kept: {e}")
         if delivery.status != "refused":
-            await self.bridge.queue.put(Mailed(self.bridge.run, int(recipient), text))
+            await self.bridge.queue.put(Mailed(self.bridge.run, there.number, text))
         return delivery
 
 
-def look_at_mail(number: int, inbox: LocalPeerInbox):
+def look_at_mail(number: int, mail: Mailbox):
     """Cmd: say so when conversation `number` has messages nobody read."""
+    if not mail.used:
+        return None
 
     async def look() -> MailWaiting | None:
-        return MailWaiting(number) if await inbox.pending() else None
+        return MailWaiting(number) if await mail.inbox.pending() else None
 
     return look

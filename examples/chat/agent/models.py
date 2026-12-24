@@ -8,12 +8,12 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any
 
+from .prices import PER_MILLION, Limits, anthropic_limits
 from .providers import ANTHROPIC_API, OPENROUTER, Provider, join_model, url_error, without_key
 
 MODELS_TIMEOUT = 15
 ANTHROPIC_VERSION = "2026-10-21"  # the one the client sends with the messages
 ANTHROPIC_PAGE = 1000  # models in one answer: the most it takes, 20 when nobody asks
-PER_MILLION = 1_000_000
 REFUSED = (401, 403)
 
 
@@ -21,8 +21,7 @@ REFUSED = (401, 403)
 class ModelsLoaded:
     provider: str
     models: tuple[tuple[str, str], ...]
-    # id -> (context window in tokens, price per input token, price per output token)
-    limits: dict[str, tuple[int, float, float]] = field(default_factory=dict)
+    limits: dict[str, Limits] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -53,17 +52,18 @@ def _model_entry(item: object) -> tuple[str, str] | None:
     return item["id"], " · ".join(parts)
 
 
-def _model_limits(item: dict) -> tuple[int, float, float]:
-    """(context window, price per input token, per output token); zero for what the API did not give."""
+def _model_limits(item: dict) -> Limits:
+    """The window and the prices; zero for what the API did not give."""
     ctx = item.get("context_length")
     pricing = item.get("pricing") if isinstance(item.get("pricing"), dict) else {}
     try:
-        prices = float(pricing.get("prompt", "")), float(pricing.get("completion", ""))
-    except (TypeError, ValueError):
-        prices = 0.0, 0.0
-    if min(prices) < 0:  # -1: it depends on the model that a router picks
-        prices = 0.0, 0.0
-    return (ctx if isinstance(ctx, int) and ctx > 0 else 0, *prices)
+        prices = [float(pricing["prompt"]), float(pricing["completion"]),
+                  *(float(pricing.get(f"input_cache_{use}") or 0) for use in ("read", "write"))]
+    except (KeyError, TypeError, ValueError):
+        prices = []
+    if min(prices, default=0) < 0:  # -1: it depends on the model that a router picks
+        prices = []
+    return Limits(ctx if isinstance(ctx, int) and ctx > 0 else 0, *prices)
 
 
 def _get(url: str, key: str, query: str = "", **headers: str) -> Any:
@@ -87,9 +87,9 @@ def _answer(provider: Provider) -> Any:
 
 
 def _list(provider: Provider) -> ModelsLoaded:
-    """OpenRouter tells what each model can do and costs, so those without tools stay out; Anthropic tells the window,
-    and the others give only names. OpenRouter lists its models without looking at the key, so the key is asked about
-    first."""
+    """OpenRouter tells what each model can do and costs, so those without tools stay out; Anthropic tells the window
+    (its prices are in prices.py), and the others give only names. OpenRouter lists its models without looking at the
+    key, so the key is asked about first."""
     if provider.id == OPENROUTER:
         _get(f"{provider.url}/key", provider.key)
     data = _answer(provider)
@@ -98,10 +98,11 @@ def _list(provider: Provider) -> ModelsLoaded:
     if provider.id == OPENROUTER:
         kept = {e: item for item in items if (e := _model_entry(item))}
         return ModelsLoaded(provider.id, tuple(sorted(kept)), {e[0]: _model_limits(item) for e, item in kept.items()})
-    windows = {join_model(provider.id, i["id"]): i.get("max_input_tokens")
+    windows = {i["id"]: i.get("max_input_tokens")
                for i in items if isinstance(i, dict) and isinstance(i.get("id"), str)}
-    return ModelsLoaded(provider.id, tuple((name, provider.name) for name in sorted(windows)),
-                        {name: (w, 0.0, 0.0) for name, w in windows.items() if isinstance(w, int) and w > 0})
+    return ModelsLoaded(provider.id, tuple((join_model(provider.id, name), provider.name) for name in sorted(windows)),
+                        {join_model(provider.id, name): anthropic_limits(provider, name, w)
+                         for name, w in windows.items() if isinstance(w, int) and w > 0})
 
 
 def fetch_models(provider: Provider):

@@ -1,0 +1,39 @@
+"""What the agent needs to answer. Apart from stream.py, whose messages the screen knows from the start: this one waits
+for the libraries of the agent."""
+
+from __future__ import annotations
+
+from collections.abc import MutableSet
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from pydantic_ai import CancellationToken
+from pydantic_ai_harness.planning import PlanItem
+from pydantic_ai_harness.sub_agents import DelegationTasks
+
+from .config import ROOT
+from .goals import Work
+
+
+@dataclass(frozen=True)
+class Request:
+    """What a question needs to run."""
+
+    model: Any
+    prompt: str
+    history: tuple
+    run: int
+    token: CancellationToken
+    effort: str = "off"
+    mode: str = "read-only"
+    remembered: MutableSet | None = None
+    root: Path = ROOT
+    session: str = "new"  # the conversation
+    inbox: Any = None  # what other conversations wrote to this one, when this answer is to read it
+    plan: tuple[PlanItem, ...] = ()  # as the last answer left it
+    said: tuple[tuple[str, str], ...] = ()  # (who, text) of all the conversation, for the agent to search
+    window: int = 0  # tokens the model takes, when the provider says
+    work: Work | None = None  # the goal, when the agent goes on alone
+    projects: tuple[Path, ...] | None = None  # those the chat that is always there can hand a task to
+    tasks: DelegationTasks = field(default_factory=DelegationTasks)  # its sub-agents: `tasks.cancel(id)` stops one

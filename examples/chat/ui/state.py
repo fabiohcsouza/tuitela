@@ -12,9 +12,10 @@ from pydantic_ai_harness.planning import PlanItem
 from tuitela import Field, ListState, Model
 
 from ..agent.config import MODEL, MODELS, ROOT
-from ..agent.home import HOME
-from ..agent.mail import LocalPeerInbox
+from ..agent.home import HOME, general_dir
+from ..agent.mailbox import Mailbox
 from ..agent.notes import Note
+from ..agent.prices import Limits
 from ..agent.providers import Provider, provider_of
 
 WORKING = "Working"
@@ -129,11 +130,13 @@ class Talk(Model):
     quest: Quest | None = None  # the goals of /goals
     trace: ListState = ListState()  # every step of the agents, for the debug pane
     tasks: tuple[Task, ...] = ()  # sub-agents and background commands
-    inbox: Any = field(default_factory=LocalPeerInbox, compare=False, repr=False)  # what other conversations wrote
+    mail: Mailbox = field(default_factory=Mailbox, compare=False, repr=False)  # what other conversations wrote
+    handed: tuple[tuple[str, str], ...] = ()  # (session, task) of the chats this one gave a task to
     woken: int = 0  # turns started by messages of other conversations since you last wrote
     draft: Field = Field()
     # run
     busy: bool = False
+    loading: bool = False  # what was said is still being read: until then nothing is written to its file
     run: int = 0  # no two conversations share a run: it says whose each message of an agent is
     term: Any = None  # TerminalState of the shell pane, in this folder; None until it is first opened
     term_open: bool = False  # the pane is showing
@@ -155,8 +158,8 @@ class Talk(Model):
 
     @property
     def project(self) -> Path:
-        """Where what you open from here starts; from home, the folder the app was opened in."""
-        return ROOT if self.home else self.root
+        """Where what you open from here starts; from home, the folder for what belongs to no project."""
+        return general_dir() if self.home else self.root
 
     @property
     def acting_mode(self) -> str:
@@ -170,8 +173,8 @@ class Talk(Model):
 
     @property
     def idle(self) -> bool:
-        """Not answering: the commands that change the conversation are on."""
-        return not self.busy
+        """Not answering, and all of it here: the commands that change the conversation are on."""
+        return not (self.busy or self.loading)
 
     @property
     def running_tasks(self) -> tuple[Task, ...]:
@@ -214,7 +217,7 @@ class Chat(Talk):
     providers: tuple[Provider, ...] = ()  # those added with alt+c, and OpenRouter with the key of the environment
     connecting: str = ""  # the provider just added, until its list of models comes
     models: tuple[tuple[str, str], ...] = MODELS  # replaced by the lists of the providers when they arrive
-    limits: Any = field(default_factory=dict)  # model -> (window, input price, output price), from the API
+    limits: Any = field(default_factory=dict)  # model -> Limits
     prefs: Prefs = Prefs()
     tidying: bool = False  # the conversations that ended are being read
     reviewed: Any = None  # the `Reviewed` whose changes to the notes wait for you
@@ -230,6 +233,11 @@ class Chat(Talk):
     debugging: bool = False  # the debug pane is showing
     focused: bool = False  # focus mode: only the conversation, without what surrounds it
     intro: bool = False  # the opening animation is playing (True at startup)
+
+    @property
+    def known(self) -> Limits:
+        """The window and the prices of the model of this conversation."""
+        return self.limits.get(self.model_name, Limits())
 
     @property
     def talks(self) -> tuple[Talk, ...]:

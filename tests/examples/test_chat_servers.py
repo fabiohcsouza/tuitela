@@ -12,16 +12,17 @@ pytest.importorskip("fastmcp")
 
 from chat.agent.bridge import ALWAYS, NO, YES, Bridge
 from chat.agent.env import Variable, save_variable
+from chat.agent.mcp import DENIED
+from chat.agent.request import Request
+from chat.agent.sandbox import without_state
 from chat.agent.servers import (
-    DENIED,
     Server,
     save_server,
     servers,
     target_error,
 )
 from chat.agent.store import state_dir
-from chat.agent.stream import Failed, Request, ask
-from chat.agent.workspace import without_state
+from chat.agent.stream import Failed, ask
 from chat.ui.state import Chat
 from chat.ui.update import update
 from chat.ui.view import view

@@ -13,13 +13,13 @@ from tuitela import Change, Click, Key, Scroll, SetLook, Update, fx, set_at
 from ..agent.background import CommandSeen
 from ..agent.bridge import Ask, Changed, GoalMet, Shortened, Traced
 from ..agent.guardrails import masked
-from ..agent.home import NewChat
+from ..agent.home import HomeLoaded, NewChat
 from ..agent.mail import Mailed, MailWaiting, WhoIsOpen, look_at_mail
 from ..agent.models import ModelsFailed, ModelsLoaded
 from ..agent.project import look
 from ..agent.store import SessionFailed, SessionLoaded, save_prompt
 from ..agent.stream import STOPPED, Compacted, Delta, Done, Failed, Planned, Thought, ToolCall, ToolResult
-from ..agent.team import TaskAssigned, TaskDetached, TaskEnded, TaskStep
+from ..agent.tasks import TaskAssigned, TaskDetached, TaskEnded, TaskStep
 from ..agent.upkeep import Reviewed
 from ..agent.vault import Unsaved
 from .bench.update import (
@@ -69,7 +69,7 @@ from .debug import cmd_debug, traced
 from .env import cmd_env
 from .goals import after_turn, goal_met
 from .goals import ended as goals_ended
-from .home import chat_wanted, cmd_home
+from .home import chat_wanted, cmd_home, home_loaded
 from .intro import end_intro
 from .mail import mail_waiting, mailed, who_is_open
 from .mentions import attach_files
@@ -105,10 +105,12 @@ def send_prompt(m: Chat):
         return m
     if prompt.startswith("/"):
         return run_command(m)
-    if m.busy:
-        return m
+    if m.loading:
+        return m, fx.toast("this chat is still opening: enter again in a moment")
+    if not m.idle:
+        return m  # the message stays in the field
     if not m.ready:
-        return need_model(m)  # the message stays in the field
+        return need_model(m)  # and here
     typed, prompt = prompt, masked(prompt)  # the screen, the saved conversation and the model never get a key
     full, read = attach_files(m.root, prompt)
     m, answer = begin(m, full)
@@ -191,10 +193,9 @@ def on_tool_result(m: Chat, msg: ToolResult) -> Chat:
 
 @update.on(Done)
 def on_done(m: Chat, msg: Done):
-    i, o = msg.tokens
-    _, price_in, price_out = m.limits.get(m.model_name, (0, 0.0, 0.0))
+    i, o = msg.tokens[:2]
     m = m.set(busy=False, history=msg.history, tokens=(m.tokens[0] + i, m.tokens[1] + o), token=None,
-              context=msg.context or m.context, cost=m.cost + i * price_in + o * price_out,
+              context=msg.context or m.context, cost=m.cost + m.known.cost(msg.tokens),
               **look(m.root))
     m = settle_agents(m)
     follows = after_turn(m)
@@ -202,7 +203,7 @@ def on_done(m: Chat, msg: Done):
         m, answer = follows
         return m, [answer, autosave(m)]
     m, upkeep = tend(follows or m)
-    return m, [autosave(m), look_at_mail(m.number, m.inbox), upkeep]
+    return m, [autosave(m), look_at_mail(m.number, m.mail), upkeep]
 
 
 @update.on(Shortened)
@@ -214,24 +215,22 @@ def on_shortened(m: Chat, msg: Shortened) -> Chat:
 @update.on(Compacted)
 def on_compacted(m: Chat, msg: Compacted):
     """The summary replaces the history sent to the model; the messages on screen stay."""
-    i, o = msg.tokens
-    _, price_in, price_out = m.limits.get(m.model_name, (0, 0.0, 0.0))
+    i, o = msg.tokens[:2]
     before = m.context or i  # the request that wrote the summary carried the whole history
     m = m.set(busy=False, history=msg.history, context=o, tokens=(m.tokens[0] + i, m.tokens[1] + o),
-              cost=m.cost + i * price_in + o * price_out)
+              cost=m.cost + m.known.cost(msg.tokens))
     note = f"conversation compacted: {before:,} → about {o:,} tokens of context\n\n{msg.summary}"
     m = m.add(Entry("info", note))
-    return m, [autosave(m), look_at_mail(m.number, m.inbox)]
+    return m, [autosave(m), look_at_mail(m.number, m.mail)]
 
 
 @update.on(Failed)
 def on_failed(m: Chat, msg: Failed):
     """The failed turn stays in the history, so "what went wrong?" has an answer."""
-    i, o = msg.tokens
-    _, price_in, price_out = m.limits.get(m.model_name, (0, 0.0, 0.0))
+    i, o = msg.tokens[:2]
     m = m.add(Entry("error", msg.error)).set(busy=False, token=None, history=msg.history or m.history,
                                              failed=msg.error != STOPPED, tokens=(m.tokens[0] + i, m.tokens[1] + o),
-                                             cost=m.cost + i * price_in + o * price_out, **look(m.root))
+                                             cost=m.cost + m.known.cost(msg.tokens), **look(m.root))
     m = settle_agents(m)
     m = traced(m, Traced(msg.run, "error", "the turn ended", msg.error))
     m = goals_ended(m, "the turn failed")
@@ -270,6 +269,7 @@ def on_ask(m: Chat, msg: Ask):
 update.on(ModelsLoaded)(models_loaded)
 update.on(ModelsFailed)(models_failed)
 update.on(Unsaved)(unsaved)
+update.on(HomeLoaded)(home_loaded)
 
 
 @update.on(SessionLoaded)

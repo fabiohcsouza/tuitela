@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
 from chat.agent import build, models, store
 from chat.agent.bridge import ALWAYS, NO, YES, Ask, Bridge
+from chat.agent.prices import Limits
 from chat.agent.stream import Compacted, Delta, Done, Failed, Thought, ToolCall, ToolResult, compact, failed_turn
 from chat.ui import commands, intro, mentions, tool_text
 from chat.ui import view as chat_view
@@ -380,10 +381,10 @@ def test_compact_glues_agent_steps_but_keeps_turns_apart():
 
 
 def test_side_panel_shows_context_cost_and_collapses_sections():
-    limits = {"x/y": (200_000, 1e-6, 5e-6)}
+    limits = {"x/y": Limits(200_000, 1e-6, 5e-6)}
     assert models._model_limits({"context_length": 200_000, "pricing": {"prompt": "0.000001", "completion": "5e-6"}}) \
         == limits["x/y"]
-    assert models._model_limits({"pricing": "junk"}) == (0, 0.0, 0.0)
+    assert models._model_limits({"pricing": "junk"}) == Limits()
     m = update(Chat(model="x/y"), models.ModelsLoaded("openrouter", (("x/y", "200k"),), limits))
     m = update(m.set(entries=(Entry("user", "first question"), Entry("read", "README.md", "9 lines")), run=1),
                Done(1, (), (10_000, 2_000), 50_000))[0]

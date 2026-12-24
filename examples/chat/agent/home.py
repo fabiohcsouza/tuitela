@@ -41,7 +41,7 @@ REPORT = ("When it is done, or you cannot go on, write to {me} with send_message
 
 @dataclass(frozen=True)
 class NewChat:
-    """The agent of `run` wants a chat in the project `root`: `future` receives its number, or None."""
+    """The agent of `run` wants a chat in the project `root`: `future` receives the name of its session, or None."""
 
     run: int
     root: Path
@@ -54,6 +54,13 @@ def home_dir() -> Path:
     return state_dir() / HOME_SESSION
 
 
+def general_dir() -> Path:
+    """The project for what belongs to none: Home can always hand a task there, and what you open from Home starts in
+    it. It is apart from the state of the chat, which no agent sees, and it is not your home folder: the file tools of
+    an agent reach all that is in its project, and there they would find your keys."""
+    return (Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "tuitela-chat" / "general").resolve()
+
+
 _claimed: list[Any] = []  # the open lock file: the system lets it go when the process ends, however it ends
 
 
@@ -61,7 +68,8 @@ def claim_home() -> bool:
     """Whether this window has the chat; False while another one does, or when nothing can be written there."""
     file = None
     try:
-        home_dir().mkdir(parents=True, exist_ok=True)
+        for folder in (home_dir(), general_dir()):
+            folder.mkdir(parents=True, exist_ok=True)
         file = (state_dir() / f"{HOME_SESSION}.lock").open("a+b")
         if os.name == "nt":
             file.seek(0)
@@ -76,27 +84,33 @@ def claim_home() -> bool:
     return True
 
 
-def load_home() -> tuple[SessionLoaded | None, str]:
-    """(what was said, problem). A file that cannot be read is put aside, never written over.
+@dataclass(frozen=True)
+class HomeLoaded:
+    saved: SessionLoaded | None
+    problem: str = ""
+
+
+def load_home() -> HomeLoaded:
+    """Cmd: what was said. A file that cannot be read is put aside, never written over.
 
     shortcut: one file, read at the start and written whole after each answer; split it by month when that takes long.
     """
     if not session_saved(HOME_SESSION):
-        return None, ""
+        return HomeLoaded(None)
     loaded = load_session(HOME_SESSION)()
     if isinstance(loaded, SessionLoaded):
-        return loaded, ""
+        return HomeLoaded(loaded)
     aside = session_path(f"{HOME_SESSION}-{new_session_id()}").with_suffix(".bad")  # no longer a conversation to list
     os.replace(session_path(HOME_SESSION), aside)
-    return None, f"could not read this chat, so it starts again ({loaded.error}). What was said is in {aside}"
+    return HomeLoaded(None, f"could not read this chat, so it starts again ({loaded.error}). "
+                            f"What was said is in {aside}")
 
 
 def projects_text(projects: tuple[Path, ...]) -> str:
-    """The projects it can hand a task to: those you opened. Another one is yours to open first."""
-    if not projects:
-        return "The user has opened no project yet: alt+p opens one."
-    return "\n".join(["Projects for start_chat (for another one, the user opens it once with alt+p):",
-                      *(f"- {p}" for p in projects)])
+    """The projects it can hand a task to: those you opened and the general one. Another is yours to open first."""
+    head = (f"Projects for start_chat ({general_dir()} is for what belongs to no project; for another one, the user "
+            "opens it once with alt+p):")
+    return "\n".join([head, *(f"- {p}" for p in projects)])
 
 
 def start_tool(bridge: Bridge, office: Office, projects: tuple[Path, ...], *, asks: bool) -> Tool:
@@ -121,13 +135,13 @@ def start_tool(bridge: Bridge, office: Office, projects: tuple[Path, ...], *, as
         started.append(1)  # before the wait: calls can run side by side
         future = asyncio.get_running_loop().create_future()
         await bridge.queue.put(NewChat(bridge.run, found[0], task.strip().split("\n")[0], future))
-        number = await future
-        if number is None:
+        session = await future
+        if session is None:
             return "the chat was not opened"
         text = f"{task.strip()}\n\n{REPORT.format(me=office.me.handle)}"
-        sent = await office.send(str(number), text, key=f"start-{bridge.run}-{number}")
+        sent = await office.send(session, text, key=f"start-{bridge.run}-{session}")
         if sent.status == "refused":
-            return f"{handle(number)} was opened, but did not take the task"
-        return f"{handle(number)} has the task, in {found[0]}. Its answer comes later, as a message"
+            return f"{handle(session)} was opened, but did not take the task"
+        return f"{handle(session)} has the task, in {found[0]}. Its answer comes later, as a message"
 
     return Tool(start_chat, requires_approval=asks)

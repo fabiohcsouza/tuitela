@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import MutableSet
-from dataclasses import dataclass, field
-from pathlib import Path
+from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Any
 
-from pydantic_ai import Agent, AgentRunResultEvent, CancellationToken, RunCancelled
+from pydantic_ai import Agent, AgentRunResultEvent, RunCancelled
 from pydantic_ai.messages import (
     FunctionToolCallEvent,
     FunctionToolResultEvent,
@@ -26,14 +25,15 @@ from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
 from pydantic_ai.models.openrouter import OpenRouterModel, OpenRouterModelSettings
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.usage import RunUsage
+from pydantic_ai_harness.peers import PeerMessage
 from pydantic_ai_harness.planning import PlanItem
-from pydantic_ai_harness.sub_agents import DelegationTasks
 
 from .bridge import Bridge, Step
 from .build import build_agent
-from .config import ROOT
-from .goals import Work
+from .mailbox import Reading, as_read
+from .prices import counted_tokens
 from .providers import error_text
+from .request import Request
 from .team import Reports, task_news
 
 STOPPED = "stopped"  # the error of a turn the user ended
@@ -79,7 +79,7 @@ class Planned:
 class Done:
     run: int
     history: tuple
-    tokens: tuple[int, int]
+    tokens: tuple[int, ...]
     context: int = 0  # tokens the conversation takes now (the last request to the model and its answer)
 
 
@@ -88,14 +88,15 @@ class Failed:
     run: int
     error: str
     history: tuple = ()  # the turn that failed (prompt + what went wrong), so the model knows about it next time
-    tokens: tuple[int, int] = (0, 0)
+    tokens: tuple[int, ...] = (0, 0)
 
 
-def failed_turn(history: tuple, prompt: str, error: str) -> tuple:
-    """The history plus the prompt that failed and a note of the error, as two messages."""
+def failed_turn(history: tuple, prompt: str, error: str, read: Iterable[PeerMessage] = ()) -> tuple:
+    """The history plus the prompt that failed, with the messages of other chats it had read, and a note of the error,
+    as two messages."""
     note = f"[this turn stopped before an answer: {error}]"
-    asked, told = ModelRequest(parts=[UserPromptPart(content=prompt)]), ModelResponse(parts=[TextPart(content=note)])
-    return (*history, asked, told)
+    asked = ModelRequest(parts=[UserPromptPart(content=prompt), *map(as_read, read)])
+    return (*history, asked, ModelResponse(parts=[TextPart(content=note)]))
 
 
 def translate(ev: Any, run: int):
@@ -117,31 +118,8 @@ def translate(ev: Any, run: int):
             u = result.usage
             last = getattr(result.all_messages()[-1], "usage", None)  # usage of the last model response only
             context = (getattr(last, "input_tokens", 0) or 0) + (getattr(last, "output_tokens", 0) or 0)
-            return Done(run, tuple(result.all_messages()), (u.input_tokens, u.output_tokens), context)
+            return Done(run, tuple(result.all_messages()), counted_tokens(u), context)
     return task_news(ev, run)
-
-
-@dataclass(frozen=True)
-class Request:
-    """What a question needs to run."""
-
-    model: Any
-    prompt: str
-    history: tuple
-    run: int
-    token: CancellationToken
-    effort: str = "off"
-    mode: str = "read-only"
-    remembered: MutableSet | None = None
-    root: Path = ROOT
-    number: int = 1  # of the conversation
-    inbox: Any = None  # what other conversations wrote to this one, when this answer is to read it
-    plan: tuple[PlanItem, ...] = ()  # as the last answer left it
-    said: tuple[tuple[str, str], ...] = ()  # (who, text) of all the conversation, for the agent to search
-    window: int = 0  # tokens the model takes, when the provider says
-    work: Work | None = None  # the goal, when the agent goes on alone
-    projects: tuple[Path, ...] | None = None  # those the chat that is always there can hand a task to
-    tasks: DelegationTasks = field(default_factory=DelegationTasks)  # its sub-agents: `tasks.cancel(id)` stops one
 
 
 async def last_steps(bridge: Bridge, waiting: asyncio.Future) -> list[Step]:
@@ -205,9 +183,17 @@ def ask(req: Request):
         bridge = Bridge(req.run)
         await bridge.plan.set_items(list(req.plan))
         pending: set[asyncio.Future] = set()
-        mine, used = str(req.number), RunUsage()
+        mine, used = req.session, RunUsage()
+        mail = Reading(req.inbox) if req.inbox is not None else None
+
+        async def failed(shown: str, why: str) -> Failed:
+            if mail:
+                await mail.settle()
+            history = failed_turn(req.history, req.prompt, why, mail.read if mail else ())
+            return Failed(req.run, shown, history, counted_tokens(used))
+
         try:
-            agent = build_agent(req.model, bridge, mode=req.mode, root=req.root, number=req.number, inbox=req.inbox,
+            agent = build_agent(req.model, bridge, mode=req.mode, root=req.root, session=mine, inbox=mail,
                                 remembered=req.remembered if req.remembered is not None else set(), said=req.said,
                                 window=req.window, work=req.work, projects=req.projects)
             async with req.tasks.opened(), agent.run_stream_events(
@@ -216,14 +202,14 @@ def ask(req: Request):
                     capabilities=[Reports(req.tasks, conversation_id=mine, priority="asap")]) as events:
                 with req.tasks.bind():
                     async for msg in merged(events.__aiter__(), bridge, req.run, pending):
+                        if mail and isinstance(msg, Done):
+                            await mail.settle()
                         yield msg
         except RunCancelled:
-            yield Failed(req.run, STOPPED, failed_turn(req.history, req.prompt, "the user stopped it"),
-                         (used.input_tokens, used.output_tokens))
+            yield await failed(STOPPED, "the user stopped it")
         except Exception as e:  # noqa: BLE001 - any failure of a turn is shown in the conversation
             error = error_text(e, req.model)
-            yield Failed(req.run, error, failed_turn(req.history, req.prompt, error),
-                         (used.input_tokens, used.output_tokens))
+            yield await failed(error, error)
         finally:
             for f in pending:
                 f.cancel()
@@ -248,7 +234,7 @@ class Compacted:
     run: int
     summary: str
     history: tuple
-    tokens: tuple[int, int]
+    tokens: tuple[int, ...]
 
 
 def compact(model: Any, history: tuple, run: int):
@@ -264,6 +250,6 @@ def compact(model: Any, history: tuple, run: int):
         short = (ModelRequest(parts=[UserPromptPart(content=f"{SUMMARY_HEADER}\n{summary}")]),
                  ModelResponse(parts=[TextPart(content=SUMMARY_ACK)]))
         usage = result.usage
-        return Compacted(run, summary, short, (usage.input_tokens, usage.output_tokens))
+        return Compacted(run, summary, short, counted_tokens(usage))
 
     return summarize

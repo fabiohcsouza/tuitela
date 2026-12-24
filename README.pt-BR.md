@@ -1122,7 +1122,9 @@ frames.
 **Chat** (`uv run --group chat python -m examples.chat`): um chat com IA que transmite as respostas, menciona arquivos
 com `@`, roda `/comandos` sobre a conversa e o agente, e pergunta antes de gravar arquivos ou rodar comandos. `ctrl+p`
 lista todas as opções por assunto, cada uma com a sua tecla. As ferramentas de arquivo ficam dentro da pasta da
-conversa, e os comandos começam nela.
+conversa, e os comandos começam nela. No Python 3.15 (`uv run -p 3.15 --group chat python -m examples.chat`) ele abre
+em menos de um segundo: as bibliotecas do agente carregam depois da primeira tela. As versões anteriores carregam tudo
+antes, o que leva alguns segundos.
 
 `alt+c` adiciona quem responde: OpenRouter, Anthropic, OpenAI, DeepSeek, Groq, Ollama na sua máquina, ou outro
 provedor, em qualquer endereço compatível com a API da OpenAI ou da Anthropic. Um formulário pede a chave e a guarda em
@@ -1139,14 +1141,17 @@ O assistente passa trabalho a três subagentes (um explorer e um reviewer que s�
 comandos rodando, como um servidor de desenvolvimento. A seção Tasks, à direita, e `/tasks` mostram o que cada um está
 fazendo, com um botão para parar; os comandos param quando o chat fecha. Agentes de conversas diferentes escrevem um
 para o outro: uma mensagem acorda um que está parado, até cinco vezes seguidas enquanto você não escreve, e o que ele
-faz nessa hora sempre pergunta antes, seja qual for o modo da conversa.
+faz nessa hora sempre pergunta antes, seja qual for o modo da conversa. Uma mensagem que ninguém leu antes de o chat
+fechar está lá quando a conversa dela abre de novo.
 
 `alt+a` vai para o Home, um chat que está sempre lá, o primeiro da lista e separado dos projetos. Ele abre com o app do
 jeito que você deixou, e é o `/clear` que o esvazia. Converse com ele sobre qualquer coisa, ou peça para passar uma
 tarefa a um projeto: ele abre um chat lá, em segundo plano, e a resposta volta para ele como mensagem. Ele não tem
-arquivos nem comandos; um servidor MCP funciona lá depois que você o liga para o Home. Só abre chats em projetos que você já abriu, até cinco por resposta, e o chat que ele
-abre começa em `read-only`. Quando a mensagem de outro chat ou uma meta começou o turno dele, ele pergunta antes de
-abrir cada um. Com duas janelas do chat abertas, o Home fica na primeira.
+arquivos nem comandos; um servidor MCP funciona lá depois que você o liga para o Home. Só abre chats em projetos que
+você já abriu, ou em `~/.config/tuitela-chat/general` para o que não é de nenhum projeto, até cinco por resposta, e o
+chat que ele abre começa em `read-only`. Quando a mensagem de outro chat ou uma meta começou o turno dele, ele pergunta
+antes de abrir cada um. "Handed out", no painel da direita, tem as últimas 20 tarefas com o estado de cada uma, e um
+clique abre o chat. Com duas janelas do chat abertas, o Home fica na primeira.
 
 `f6` abre os arquivos do projeto ao lado da conversa (no lugar dela com menos de 114 colunas): a árvore e as prévias
 do exemplo explorer, e `enter` ou `alt+e` abre um arquivo no editor modal, que só abre e grava dentro do projeto. Um

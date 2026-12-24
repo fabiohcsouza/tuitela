@@ -227,7 +227,7 @@ def prompt_field(m: Chat):
 
 
 def terminal_pane(m: Chat):
-    """Your shell under the conversation while it is open (f3 hides it and gives the keys back). Only you see
+    """Your shell under the field while it is open (f3 hides it and gives the keys back). Only you see
     and type in it: the assistant has no access to the pane."""
     back = f"{TERMINAL_KEY} back to the chat"
     with Panel(title=m.term.title or "terminal", subtitle=back, padding=0, height=TERMINAL_ROWS):
@@ -277,11 +277,13 @@ def focus(m: Chat, talk: Node, room: bool = False):
     """Focus mode: the conversation and the field, in a column that is easy to read. The permissions stay in sight."""
     note = f"{m.acting_mode} · {FOCUS_KEY} ends focus"
     if m.bench_shown or not room:
-        yield Col(*middle(m, talk, beside=room, summed=False, note=note), gap=1, grow=1)
+        with Col(gap=1, grow=1):
+            yield from middle(m, talk, beside=room, summed=False, note=note)
         return
     with Row(grow=1):
         yield Spacer()
-        yield Col(*middle(m, talk, summed=False, note=note), gap=1, width=FOCUS_WIDTH)
+        with Col(gap=1, width=FOCUS_WIDTH):
+            yield from middle(m, talk, summed=False, note=note)
         yield Spacer()
 
 
@@ -301,7 +303,7 @@ def screen(m: Chat, talk: Node, *, wide: bool = False, beside: bool = False, cha
 
 
 def middle(m: Chat, talk: Node, *, beside: bool = False, summed: bool = True, note: str = ""):
-    """What is said, the files when they are open, and the field."""
+    """What is said, the files when they are open, the field, and under it the terminal or the debug pane."""
     if m.others and summed:
         yield Clickable(Text(summary(m), style="$secondary", wrap=False), on_click=cmd_chats, key="chats",
                         tip="go to another chat (ctrl+g, alt+↑/↓)")
@@ -314,9 +316,9 @@ def middle(m: Chat, talk: Node, *, beside: bool = False, summed: bool = True, no
     if m.busy:
         yield from status(m)
     with Box(padding=(0, 0 if m.bench_shown else SCROLL_BAR, 0, 0)), Col(gap=1):
+        yield Panel(Row(Text("> ", style="$muted"), prompt_field(m)), subtitle=note, border_style="$border",
+                    padding=(0, 1))
         if m.term_open and m.term is not None:
             yield from terminal_pane(m)
         elif m.debugging:
             yield from debug_pane(m)
-        yield Panel(Row(Text("> ", style="$muted"), prompt_field(m)), subtitle=note, border_style="$border",
-                    padding=(0, 1))

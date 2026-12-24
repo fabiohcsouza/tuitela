@@ -2,27 +2,46 @@
 
 from __future__ import annotations
 
-from tuitela import fx
+from tuitela import Clickable, Row, Text, fx
 
-from ..agent.home import HOME, NewChat, claim_home, home_dir, load_home
+from ..agent.home import HOME, HomeLoaded, NewChat, claim_home, home_dir
+from ..agent.mail import look_at_mail
+from ..agent.mailbox import Mailbox
 from ..agent.project import look
-from ..agent.store import HOME_SESSION, TITLE_CHARS
-from .chats import new_talk, open_chat, restored, switch
+from ..agent.store import HOME_SESSION, TITLE_CHARS, load_session
+from .chat_list import COLORS
+from .chats import new_talk, open_chat, restored, switch, with_mail
+from .commands import autosave
 from .state import Chat, Entry, Talk
 
 ELSEWHERE = "Home is open in another window, or its folder cannot be written"
+HANDED_KEPT = 20  # chats it gave a task to, the latest
+CLOSED = "Closed"
 
 
 def home_talk(model: str) -> Talk | None:
-    """The conversation as it was left, or None when another window has it."""
+    """The conversation before what was said in it is read (`load_home`), or None when another window has it."""
     if not claim_home():
         return None
-    saved, problem = load_home()
     root = home_dir()
-    talk = Talk(number=HOME, root=root, model=model, session=HOME_SESSION, **look(root))
-    if saved is not None:
-        talk = talk.set(**restored(saved))
-    return talk.add(Entry("error", problem)) if problem else talk
+    return Talk(number=HOME, root=root, model=model, session=HOME_SESSION, mail=Mailbox(HOME_SESSION), loading=True,
+                **look(root))
+
+
+def home_loaded(m: Chat, msg: HomeLoaded):
+    """What was said, now that it is read: it comes before what arrived meanwhile."""
+    if not any(t.home for t in m.talks):
+        return m
+    here, m = m.number, switch(m, HOME)
+    new, title = m.entries, m.title
+    m = m.set(entries=with_mail((), m.mail)) if msg.saved is None else m.set(**restored(msg.saved))
+    came = {e.text for e in new if e.role == "peer"}  # they may be in the file of the messages nobody read too
+    before = tuple(e for e in m.entries if e.role != "peer" or e.text not in came)
+    m = m.set(entries=before + new, title=title or m.title, loading=False,
+              unseen=here != HOME and bool(m.mail.left()))
+    if msg.problem:
+        m = m.add(Entry("error", msg.problem))
+    return switch(m, here), [autosave(m) if new or title else None, look_at_mail(HOME, m.mail) if came else None]
 
 
 def cmd_home(m: Chat):
@@ -30,11 +49,33 @@ def cmd_home(m: Chat):
     return open_chat(m, HOME) if any(t.home for t in m.talks) else (m, fx.toast(ELSEWHERE, "warning"))
 
 
+# ---------------------------------------------------------------- the tasks it handed out
+
+
 def chat_wanted(m: Chat, msg: NewChat) -> Chat:
     """A chat in a project, for a task. It waits in the list: what is on the screen stays. Side effect on purpose: tells
-    the agent its number."""
+    the agent its name."""
     if msg.future.done():
         return m
-    there = new_talk(m, msg.root).set(title=msg.title[:TITLE_CHARS])
-    msg.future.set_result(there.number)
-    return switch(there, m.number).set(menu=m.menu, hist_pos=m.hist_pos)
+    title = msg.title[:TITLE_CHARS]
+    there = new_talk(m, msg.root).set(title=title)
+    msg.future.set_result(there.session)
+    back = switch(there, m.number)
+    return back.set(menu=m.menu, hist_pos=m.hist_pos, handed=(*m.handed, (there.session, title))[-HANDED_KEPT:])
+
+
+def open_handed(m: Chat, session: str):
+    """The chat with the task; one that was closed comes back from its file."""
+    there = next((t for t in m.talks if t.session == session), None)
+    return open_chat(m, there.number) if there is not None else (m, load_session(session))
+
+
+def handed_rows(m: Chat) -> list:
+    """The latest first, each with the state of its chat."""
+    states = {t.session: t.status for t in m.talks}
+    rows = []
+    for session, title in reversed(m.handed):
+        status = states.get(session, CLOSED)
+        row = Row(Text(title, wrap=False, grow=1), Text(f" {status}", style=COLORS.get(status, "$muted"), wrap=False))
+        rows.append(Clickable(row, on_click=open_handed, value=session, key=("handed", session), tip="open the chat"))
+    return rows

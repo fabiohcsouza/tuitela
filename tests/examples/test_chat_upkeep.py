@@ -15,7 +15,8 @@ pytest.importorskip("pydantic_ai_harness")
 sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
 from chat.agent.guardrails import masked
-from chat.agent.notes import FIRST, Note, add_note, idle_days, memories, memory_dir, note_path, notes_of, read_note
+from chat.agent.notebook import memories
+from chat.agent.notes import FIRST, Note, add_note, idle_days, memory_dir, note_path, notes_of, read_note
 from chat.agent.store import save_session
 from chat.agent.stream import Done
 from chat.agent.upkeep import OLD_DAYS, READ, NoteChange, Reviewed, review, settle

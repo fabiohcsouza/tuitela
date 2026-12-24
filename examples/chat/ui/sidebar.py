@@ -3,6 +3,8 @@ about the project."""
 
 from __future__ import annotations
 
+from collections import Counter
+
 from tuitela import Box, Clickable, Col, Collapsible, Progress, Row, Text, Viewport
 
 from ..agent.notes import Note
@@ -11,6 +13,7 @@ from .changes import change_row
 from .commands import cmd_rename, toggle_section
 from .config import PENCIL
 from .goals import goal_rows
+from .home import handed_rows
 from .notes import open_note
 from .plan import progress, step_row
 from .state import Chat, Entry, counted
@@ -36,7 +39,7 @@ def side_section(m: Chat, name: str, summary: str, *lines):
 
 def context_section(m: Chat):
     """How much of the model's window the conversation takes, the tokens spent and the cost."""
-    window = m.limits.get(m.model_name, (0, 0.0, 0.0))[0]
+    window = m.known.window
     used = f"{m.context:,} tokens"
     lines = [Text(used, style="$muted")]
     if window:
@@ -79,15 +82,14 @@ def file_read(e: Entry) -> str:
 def sections(m: Chat):
     """Those with nothing to say stay out, except the ones that tell what the agent knows about the project."""
     files = list(dict.fromkeys(filter(None, map(file_read, m.entries))))
-    tools: dict[str, int] = {}
-    for e in m.entries:
-        if e.role == "tool":
-            tools[e.text] = tools.get(e.text, 0) + 1
+    tools = Counter(e.text for e in m.entries if e.role == "tool")
     yield context_section(m)
     if m.quest:
         yield side_section(m, "Goals", f"{m.quest.met}/{len(m.quest.goals)}", *goal_rows(m))
     if m.plan:
         yield side_section(m, "Plan", progress(m), *map(step_row, m.plan))
+    if m.handed:
+        yield side_section(m, "Handed out", counted(len(m.handed), "task"), *handed_rows(m))
     if m.tasks:
         yield side_section(m, "Tasks", running_summary(m), *(task_row(t) for t in reversed(m.tasks)))
     if m.edits:
@@ -95,7 +97,7 @@ def sections(m: Chat):
     if files:
         yield side_section(m, "Files", str(len(files)), *map(file_row, files))
     if tools:
-        yield side_section(m, "Tools", counted(sum(tools.values()), "call"),
+        yield side_section(m, "Tools", counted(tools.total(), "call"),
                            *(fact(f"{n}×", name) for name, n in tools.items()))
     if not m.home:
         yield side_section(m, "Instructions", m.instructions or "none",

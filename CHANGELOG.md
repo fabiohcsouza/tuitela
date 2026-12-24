@@ -30,9 +30,16 @@ change in any minor version.
 - Chat: `/goals` lets the assistant go on by itself through a list of goals, up to a number of turns and of dollars, in
   the permission mode you choose for it.
 - Chat: `alt+a` goes to Home, a chat that is always there, apart from the projects. It keeps what was said between uses,
-  and hands tasks to chats it opens in your projects, whose answers come back to it.
+  and hands tasks to chats it opens in your projects, or in a general folder (`~/.config/tuitela-chat/general`), whose
+  answers come back to it. Its side panel has the state of each task.
+- Chat: a message from another chat that nobody read is kept when the app closes.
+- Chat: the prices of the Claude models of Anthropic, so the cost and the dollar limit of `/goals` work with them. What
+  comes from the cache of a provider counts at its own price.
 
 ### Changed
+- Chat: the terminal (`f3`) and the debug pane (`f8`) open under the field, also in focus mode, where they were out of
+  place.
+- Chat: on Python 3.15 it opens in under a second, and loads the libraries of the agent after the first screen.
 - Chat: the panels, the messages and the field line up, the side panel leaves out the sections with nothing to show,
   and the welcome card goes away with the first message. Without the header, the permission mode shows on the field.
 

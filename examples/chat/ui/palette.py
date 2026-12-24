@@ -106,7 +106,7 @@ def run_option(m: Chat, name: str):
     if name in KEYS:
         return m, fx.send(Chosen(KEYS[name]))
     command = BY_NAME[name]
-    if m.busy and not command.anytime:  # an answer began with the list open
+    if not m.idle and not command.anytime:  # an answer began with the list open
         return m, fx.toast(f"{name} waits for the answer to end (esc stops it)", "warning")
     if command.options is not None:
         return m, pick_option(m, command)

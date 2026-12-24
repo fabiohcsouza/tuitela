@@ -5,6 +5,29 @@ One entry per work session, newest first. What each release changed for users is
 
 ## 2026-12-23
 
+- Did: the chat opens in about 0.4 s on Python 3.15, from about 6 s. Its own modules import lazily (PEP 810,
+  `examples/chat/__main__.py`), and a cmd loads the libraries after the first screen (`agent/warm.py`). What the screen
+  needs left the modules whose classes need a library: `sandbox`, `request`, `notebook`, `tasks`, `mailbox` and `mcp` in
+  `agent/`. Why: the MCP servers and the Anthropic provider had doubled the time of the opening. Before 3.15 nothing
+  changes. Checked: the time to the first frame, typing while the libraries load (the longest pause was 0.25 s), and
+  `test_the_screen_opens_without_the_libraries_of_the_agent`, which runs on 3.15 only.
+- Did: Home shows the tasks it handed out and has a general folder in `~/.config/tuitela-chat`; messages nobody read are
+  kept in a file per conversation. Why: the state of a task was only in the list of chats, and closing the app lost what
+  an agent had been told. The general folder is not the home folder of the user, where the file tools of a chat would
+  reach keys. Checked: `tests/examples/test_chat_mail.py` and `test_chat_home.py`.
+- Did: what a review of this work found. Two saves of one conversation at once could spoil its file or keep the older
+  one; a message another chat sent was lost to the agent when the turn that read it failed; after the app opened again,
+  an agent could write to a chat that had the number of an old one; a second window could put the file of Home aside.
+  Bug: a save shared one temporary file and had no order → what several threads write needs a lock and an order →
+  `test_an_older_save_never_replaces_a_later_one`. Bug: chats were named by their number → a name that is remembered is
+  never given again → `test_a_chat_keeps_its_address_when_the_app_opens_again`.
+- Did: the terminal and the debug pane of the chat open under the field, as in an editor. Bug: in focus mode they were
+  beside or above the conversation, because `Col(*middle(...))` ran a generator with `with` blocks outside a view →
+  fill the container with `with` and `yield from` →
+  `test_the_terminal_and_the_debug_pane_are_under_the_field`.
+- Did: prices of the Claude models, by hand from the page of Anthropic (`agent/prices.py`), because its API does not
+  give them, and tokens of the cache counted apart. Why: without a price there is no cost and no dollar limit in
+  `/goals`. Checked: `tests/examples/test_chat_connect.py`.
 - Did: Home, a chat that is always there, apart from the projects (`agent/home.py`, `ui/home.py`): one file, read when
   the app opens, and a tool that opens a chat in a project with a task. Why: the lasting conversation belonged to a
   project, and there was no place to ask for work in several. The task goes through the messages between chats, so it

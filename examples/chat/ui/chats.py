@@ -13,6 +13,8 @@ from tuitela import fx
 
 from ..agent.background import command_tool
 from ..agent.bridge import Ask
+from ..agent.home import general_dir
+from ..agent.mailbox import Mailbox
 from ..agent.project import look
 from ..agent.shell import STOP
 from ..agent.store import SessionLoaded, new_session_id, saved_projects, session_saved
@@ -23,6 +25,7 @@ from .state import FAILED, NEEDS_INPUT, WORKING, Chat, Entry, Talk, counted
 TALK_FIELDS = tuple(f.name for f in fields(Talk))
 TOAST_KINDS = {NEEDS_INPUT: "warning", FAILED: "error"}
 SAVED_FIELDS = ("role", "text", "detail", "open", "received")  # what a resumed message brings back
+WAITING = "messages from other chats wait here: the agent reads them after it answers your next message"
 OTHER_FOLDER = ""  # the row of the project picker that opens a field for a path
 
 
@@ -96,15 +99,29 @@ def new_talk(m: Chat, root: Path) -> Chat:
     it writes, whatever the current one does."""
     here = Talk(**{name: getattr(m, name) for name in TALK_FIELDS})
     number = 1 + max(t.number for t in (m, *m.others))
-    talk = Talk(number=number, root=root, model=m.model, effort=m.effort, session=fresh_session(m), **look(root))
+    session = fresh_session(m)
+    talk = Talk(number=number, root=root, model=m.model, effort=m.effort, session=session, mail=Mailbox(session),
+                **look(root))
     return m.set(**{name: getattr(talk, name) for name in TALK_FIELDS}, others=(*m.others, here), menu=0, hist_pos=-1)
+
+
+def with_mail(entries: tuple[Entry, ...], mail: Mailbox) -> tuple[Entry, ...]:
+    """What was said, and the messages that no agent read before the chat closed. They wait for you: opening a
+    conversation spends nothing."""
+    left = mail.left()
+    shown = {e.text for e in entries if e.role == "peer"}
+    missed = tuple(Entry("peer", text, who) for who, text in left if text not in shown)
+    waits = left and (missed or entries[-1].text != WAITING)
+    return (*entries, *missed, *((Entry("info", WAITING),) if waits else ()))
 
 
 def restored(saved: SessionLoaded) -> dict[str, Any]:
     """The fields of a conversation that come from its file."""
     tokens = saved.usage.get("tokens") or (0, 0)
     entries = tuple(Entry(**{k: e[k] for k in SAVED_FIELDS if k in e}) for e in saved.entries)
-    return {"entries": entries, "history": saved.history, "session": saved.id, "title": saved.title, "scroll": 0,
+    mail = Mailbox(saved.id)
+    return {"entries": with_mail(entries, mail), "history": saved.history, "session": saved.id, "title": saved.title,
+            "scroll": 0, "mail": mail, "handed": saved.handed,
             "tokens": (int(tokens[0]), int(tokens[1])), "context": int(saved.usage.get("context") or 0),
             "cost": float(saved.usage.get("cost") or 0.0), "plan": saved.plan}
 
@@ -164,8 +181,8 @@ def close(m: Chat):
 
 
 def projects(m: Chat) -> tuple[Path, ...]:
-    """The folders of the open conversations, then those of the saved ones."""
-    return tuple(dict.fromkeys((*(t.root for t in m.talks if not t.home), *saved_projects())))
+    """The folders of the open conversations, then those of the saved ones, and the one for what belongs to none."""
+    return tuple(dict.fromkeys((*(t.root for t in m.talks if not t.home), *saved_projects(), general_dir())))
 
 
 def moved_to(m: Chat, root: Path) -> Chat:

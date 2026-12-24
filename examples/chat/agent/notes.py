@@ -9,30 +9,19 @@ from __future__ import annotations
 
 import json
 import time
-from contextlib import suppress
 from dataclasses import dataclass, replace
-from functools import cache
 from pathlib import Path
 from typing import Any
-
-from pydantic_ai import RunContext
-from pydantic_ai.capabilities import AbstractCapability
-from pydantic_ai.workspaces import LocalWorkspaceBackend
-from pydantic_ai_harness import Memory
-from pydantic_ai_harness.memory import FileMemoryStore
 
 from .store import project_key, state_dir
 
 NOTEBOOK, ARCHIVE = "main", "archive"  # folders: the first is where the harness keeps the notes of an agent
 GENERAL = "general"  # the folder of the general notebook, and how its tools begin
 USED = "used.json"  # beside the notes: when the agent last read each one
-READS = ("read_memory", f"{GENERAL}_read_memory")
 DAY = 86_400  # seconds
 FIRST = "MEMORY.md"  # the note the agent reads without asking for it
 MEMORY_WRITES = ("write_memory", "delete_memory")
 GENERAL_WRITES = tuple(f"{GENERAL}_{tool}" for tool in MEMORY_WRITES)
-GUIDANCE = (f"The tools that begin with {GENERAL}_ keep notes that every project reads. Write there only what holds "
-            "everywhere, such as how the user likes to work; what is about this project goes to its own notes.")
 
 
 @dataclass(frozen=True)
@@ -52,12 +41,6 @@ def memory_dir(root: Path, *, general: bool = False) -> Path:
 
 def note_path(root: Path, note: Note) -> Path:
     return memory_dir(root, general=note.general) / (ARCHIVE if note.archived else NOTEBOOK) / note.name
-
-
-@cache
-def _store(folder: Path) -> FileMemoryStore:
-    """One per folder: two conversations of a project take turns to write."""
-    return FileMemoryStore(".", workspace=LocalWorkspaceBackend(folder))
 
 
 def kept(path: Path) -> dict[str, Any]:
@@ -82,36 +65,6 @@ def idle_days(root: Path, note: Note) -> float:
     """Days since the note was written or the agent read it."""
     used = kept(memory_dir(root, general=note.general) / USED).get(note.name, 0)
     return (time.time() - max(used, note_path(root, note).stat().st_mtime)) / DAY
-
-
-@dataclass
-class Used(AbstractCapability[Any]):
-    """Records which notes the agent opens, so those nobody needs can be found.
-
-    shortcut: a note that only shows up in a search does not count; count it if useful ones get proposed for the
-    archive."""
-
-    root: Path
-
-    async def after_tool_execute(self, ctx: RunContext[Any], *, call: Any, tool_def: Any, args: Any,
-                                 result: Any) -> Any:
-        if call.tool_name in READS:
-            note = Note(str(args.get("file", "")), call.tool_name != READS[0])
-            with suppress(OSError):  # without the record the note only looks older
-                if note in notes_of(self.root):
-                    mark_used(self.root, note)
-        return result
-
-
-def memories(root: Path) -> list:
-    """The notebooks as the agent has them: the one of the project, and the general one with tools of its own."""
-    own, general = memory_dir(root), memory_dir(root, general=True)
-    for folder in (own, general):
-        folder.mkdir(parents=True, exist_ok=True)
-    return [Memory(_store(own), agent_name=NOTEBOOK, heading="Notes about this project"),
-            Memory(_store(general), agent_name=NOTEBOOK, heading="Notes for every project", guidance=GUIDANCE,
-                   id=GENERAL).prefix_tools(GENERAL),
-            Used(root)]
 
 
 def notes_of(root: Path, *, archived: bool = False) -> tuple[Note, ...]:

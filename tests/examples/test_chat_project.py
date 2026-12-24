@@ -391,6 +391,18 @@ def test_the_terminal_and_the_debug_pane_take_turns(root):
     assert m.debugging and not m.term_open
 
 
+@pytest.mark.parametrize("width", [80, 100, 130])
+@pytest.mark.parametrize("focused", [False, True])
+@pytest.mark.parametrize(("pane", "title"), [("term_open", "terminal"), ("debugging", "debug")])
+def test_the_terminal_and_the_debug_pane_are_under_the_field(root, width, focused, pane, title):
+    t = opened(root, size=(width, 40), term=TerminalState(id="x"), focused=focused, **{pane: True})
+    rows = t.screen().split("\n")
+    welcome, field, below = (next(i for i, row in enumerate(rows) if text in row)
+                             for text in ("Welcome to", "ask something", f"┌─ {title} ─"))
+    assert welcome < field < below
+    assert rows[field - 1].index("┌") == rows[below].index("┌")  # one column, not side by side
+
+
 def test_a_model_that_fails_leaves_its_error_in_the_trace(root):
     async def broken(_messages, _info):
         raise RuntimeError("no such model")

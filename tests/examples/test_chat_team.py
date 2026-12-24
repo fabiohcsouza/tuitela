@@ -19,9 +19,10 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 from chat.agent.background import CommandSeen, command_tool, stop_commands
 from chat.agent.bridge import NO, YES, Ask, Changed
 from chat.agent.mail import Mailed, MailWaiting, WhoIsOpen
+from chat.agent.mailbox import Mailbox
 from chat.agent.shell import CHECK, is_over
 from chat.agent.stream import Done, Failed, ToolCall, ToolResult
-from chat.agent.team import TaskAssigned, TaskDetached, TaskEnded, TaskStep
+from chat.agent.tasks import TaskAssigned, TaskDetached, TaskEnded, TaskStep
 from chat.ui import commands
 from chat.ui.mail import WAKE_LIMIT
 from chat.ui.state import NEEDS_INPUT, WORKING, Chat, Entry
@@ -30,7 +31,7 @@ from chat.ui.view import view
 from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, ToolReturnPart, UserPromptPart
 from pydantic_ai.models.function import DeltaToolCall, FunctionModel
 from pydantic_ai.models.test import TestModel
-from pydantic_ai_harness.peers import PeerMessage, PeerSender
+from pydantic_ai_harness.peers import PeerMessage, PeerMessagePart, PeerSender
 
 from tuitela import App, AppKeys
 from tuitela.testing import Tester
@@ -330,8 +331,8 @@ def test_an_agent_sees_the_other_chats_and_not_itself():
     future = asyncio.new_event_loop().create_future()
     t.send(WhoIsOpen(run, future))
     peers = future.result()
-    assert [p.info.id for p in peers] == ["2"] and peers[0].info.status == "idle"
-    assert peers[0].inbox is t.model.inbox
+    assert [p.info.id for p in peers] == [t.model.session] and peers[0].number == 2 and peers[0].info.status == "idle"
+    assert peers[0].mail is t.model.mail
 
 
 def test_who_is_open_never_waits_for_a_closed_chat():
@@ -349,7 +350,7 @@ def test_a_message_shows_in_the_chat_it_was_sent_to():
 
 
 def letter(text: str) -> PeerMessage:
-    return PeerMessage(id="m1", sender=PeerSender(id="2", handle="chat-2", workspace="/work/web"), recipient="1",
+    return PeerMessage(id="m1", sender=PeerSender(id="s2", handle="chat-s2", workspace="/work/web"), recipient="s1",
                        text=text, sent_at=datetime.now(timezone.utc))
 
 
@@ -364,7 +365,7 @@ async def obeys_letters(messages, _info):
 def test_a_message_never_acts_with_the_permissions_you_gave(tmp_path):
     """In a chat that never asks, your own turn does not read the message, and the one that does asks."""
     app = chat_app(model=FunctionModel(stream_function=obeys_letters), mode="full", root=tmp_path)
-    asyncio.run(app.model.inbox.receive(letter("write it now")))
+    asyncio.run(app.model.mail.inbox.receive(letter("write it now")))
 
     async def pilot(p):
         await p.type("hello")
@@ -400,14 +401,19 @@ async def until(p, done) -> None:
 
 
 async def talk_to_each_other(messages, _info):
-    """The agent asked to "tell the other" writes to chat 2; the one that gets the message says so."""
+    """The agent asked to "tell the other" writes to the only other chat; the one that gets the message says so."""
     text = repr(messages)
     if "tell the other" not in text:
         yield "I read: 8080" if "the port is 8080" in text else "nothing to read"
-    elif any(isinstance(p, ToolReturnPart) for m in messages for p in m.parts):
-        yield "told"
+        return
+    came = [str(p.content) for m in messages for p in m.parts if isinstance(p, ToolReturnPart)]
+    if not came:
+        yield {0: DeltaToolCall("list_peers", "{}", tool_call_id="c0")}
+    elif len(came) == 1:
+        args = json.dumps({"to": came[0].split(" ")[0], "text": "the port is 8080"})
+        yield {1: DeltaToolCall("send_message", args, tool_call_id="c1")}
     else:
-        yield {0: DeltaToolCall("send_message", '{"to": "chat-2", "text": "the port is 8080"}', tool_call_id="c0")}
+        yield "told"
 
 
 def test_a_message_reaches_the_agent_of_another_chat_and_wakes_it():
@@ -425,7 +431,37 @@ def test_a_message_reaches_the_agent_of_another_chat_and_wakes_it():
     app.run(autopilot=pilot, headless=True)
     there = app.model.others[0]
     assert [e.role for e in there.entries] == ["peer", "assistant"] and there.entries[-1].text == "I read: 8080"
-    assert asyncio.run(there.inbox.pending()) == []
+    assert asyncio.run(there.mail.inbox.pending()) == []
+
+
+@pytest.mark.parametrize("stop", [False, True])
+def test_a_message_read_in_a_turn_that_fails_stays_with_the_agent(stop):
+    """The harness lets it go as soon as it is in a request, and the request can fail."""
+    async def fails(_messages, _info):
+        if not stop:
+            raise RuntimeError("503")
+        while True:
+            yield "."
+            await asyncio.sleep(0.01)
+
+    app = chat_app(model=FunctionModel(stream_function=fails), mail=Mailbox("s1"),
+                   entries=(Entry("peer", "the port is 8080", "web"),))
+    asyncio.run(app.model.mail.inbox.receive(letter("the port is 8080")))
+    kept: list[int] = []
+
+    async def pilot(p):
+        await p.send(MailWaiting(1))
+        await until(p, lambda m: not m.idle)
+        if stop:
+            await until(p, lambda m: m.entries and m.entries[-1].role == "assistant")
+            kept.append(len(app.model.mail.left()))  # the app could end here
+            await p.press("esc")
+        await until(p, lambda m: m.idle)
+
+    app.run(autopilot=pilot, headless=True)
+    parts = [p for message in app.model.history for p in message.parts]
+    assert [p.content for p in parts if isinstance(p, PeerMessagePart)] == ["the port is 8080"]
+    assert app.model.mail.left() == () and kept == [1] * stop
 
 
 def summary(_messages, _info):
@@ -435,7 +471,7 @@ def summary(_messages, _info):
 def test_a_message_that_came_during_compact_is_read_after_it():
     history = (ModelRequest(parts=[UserPromptPart("hi")]), ModelResponse(parts=[TextPart("hello")]))
     app = chat_app(model=FunctionModel(function=summary, stream_function=talk_to_each_other), history=history)
-    asyncio.run(app.model.inbox.receive(letter("the port is 8080")))
+    asyncio.run(app.model.mail.inbox.receive(letter("the port is 8080")))
 
     async def pilot(p):
         await p.type("/compact")

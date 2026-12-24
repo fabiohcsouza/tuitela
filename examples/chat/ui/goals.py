@@ -28,10 +28,6 @@ class GoalsForm(Model):
     priced: bool  # the price of the model is known
 
 
-def prices(m: Chat) -> tuple[float, float]:
-    return m.limits.get(m.model_name, (0, 0.0, 0.0))[1:]
-
-
 def turns_error(text: str) -> str | None:
     return None if text.isdecimal() and 1 <= int(text) <= MAX_TURNS else f"a number from 1 to {MAX_TURNS}"
 
@@ -49,7 +45,7 @@ def items(m: Chat) -> tuple[FormItem, ...]:
         FormItem("goals", "Goals, one per line", "textarea", required=True, value="\n".join(left), max_length=MAX_TEXT,
                  placeholder="the tests of tests/api pass", hint="the assistant takes them in this order"),
         FormItem("turns", "Turns at most", required=True, value=str(TURNS), allowed=r"\d", validate=turns_error),
-        FormItem("dollars", "Dollars at most", value=DOLLARS if any(prices(m)) else "", allowed=r"[\d.]",
+        FormItem("dollars", "Dollars at most", value=DOLLARS if m.known.priced else "", allowed=r"[\d.]",
                  validate=dollars_error, hint="empty: no limit but the turns"),
         FormItem("mode", "Permissions", "choice", options=tuple(dict(MODES)), value=m.mode,
                  hint="read-only asks before each write and command, and waits for you"),
@@ -71,12 +67,12 @@ def cmd_goals(m: Chat, _arg: str = ""):
     """/goals: what to do, and how far it may go alone."""
     if not m.ready:
         return m.add(Entry("error", "choose a provider first: alt+c"))
-    form = GoalsForm(FormState(items(m), submit="Start"), any(prices(m)))
+    form = GoalsForm(FormState(items(m), submit="Start"), m.known.priced)
     return m, [fx.push(form, form_view, on_close=start, modal=True), fx.focus("form")]
 
 
 def start(m: Chat, values: dict | None = None):
-    if not values or m.busy:
+    if not values or not m.idle:
         return m
     goals = tuple(line.strip() for line in masked(values["goals"]).splitlines() if line.strip())
     dollars = values["dollars"].strip()
@@ -90,7 +86,7 @@ def next_turn(m: Chat):
     q = m.quest.set(used=m.quest.used + 1)
     goal = q.left[0]
     left = None if q.dollars is None else q.dollars - q.spent(m.cost)
-    m, answer = begin(m.set(quest=q), GO_ON.format(goal=goal), work=Work(goal, left, prices(m)))
+    m, answer = begin(m.set(quest=q), GO_ON.format(goal=goal), work=Work(goal, left, m.known))
     return m.add(Entry("info", f"turn {q.used} of {q.turns} · goal {q.met + 1} of {len(q.goals)}: {goal}")), answer
 
 

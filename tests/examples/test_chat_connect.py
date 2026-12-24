@@ -18,9 +18,11 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
 from chat.agent import build, models, providers, store, vault
 from chat.agent.bridge import Bridge
+from chat.agent.prices import Limits, anthropic_limits
 from chat.agent.providers import PRESETS, Provider, load_providers, save_provider, split_model, url_error
-from chat.agent.stream import Failed, Request, ask
-from chat.agent.team import TaskEnded
+from chat.agent.request import Request
+from chat.agent.stream import Failed, ask
+from chat.agent.tasks import TaskEnded
 from chat.ui import commands, mentions
 from chat.ui.state import Chat
 from chat.ui.update import update
@@ -185,8 +187,8 @@ def test_the_agent_and_the_mentions_do_not_open_the_keys(tmp_path, name):
         results.extend(str(p.content) for p in messages[-1].parts if p.part_kind in ("tool-return", "retry-prompt"))
         yield "done" if results else {0: DeltaToolCall("read_file", json.dumps({"path": name}))}
 
-    agent = build.build_agent(FunctionModel(stream_function=read_it), Bridge(1), mode="full", root=tmp_path, number=1,
-                              inbox=None, remembered=set())
+    agent = build.build_agent(FunctionModel(stream_function=read_it), Bridge(1), mode="full", root=tmp_path,
+                              session="s1", inbox=None, remembered=set())
     asyncio.run(agent.run("read the keys"))
     assert results and KEY not in results[0]
 
@@ -348,10 +350,20 @@ def test_the_models_of_an_anthropic_service_come_with_their_window(service):
     Service.asked.clear()
     loaded = models.fetch_models(Provider("mine", "Mine", f"{service}/claude/v1", KEY, api=providers.ANTHROPIC_API))()
     assert loaded == models.ModelsLoaded("mine", (("mine:claude-opus-5-6", "Mine"), ("mine:old", "Mine")),
-                                         {"mine:claude-opus-5-6": (1_000_000, 0.0, 0.0)})
-    path, headers = Service.asked[-1]
+                                         {"mine:claude-opus-5-6": Limits(1_000_000)})
+    path, headers = Service.asked[-1]  # its prices are its own: not those of Anthropic
     assert path == "/claude/v1/models?limit=1000"
     assert headers["Authorization"] == f"Bearer {KEY}" and headers["anthropic-version"]
+
+
+def test_the_models_of_anthropic_have_prices_and_the_cache_costs_less():
+    own = replace(providers.PRESETS["anthropic"], key=KEY)
+    known = anthropic_limits(own, "claude-opus-5-6", 1_000_000)
+    assert known.cost((1_000_000, 100_000)) == pytest.approx(4 + 2)
+    assert known.cost((1_000_000, 0, 900_000, 100_000)) == pytest.approx(0.9 * 0.20 + 0.1 * 5)
+    assert anthropic_limits(own, "claude-haiku-4-5-20251001", 200_000).priced
+    assert not anthropic_limits(own, "claude-of-tomorrow", 1).priced
+    assert not anthropic_limits(replace(own, url="https://proxy.example.com"), "claude-opus-5-6", 1).priced
 
 
 @pytest.mark.parametrize(("name", "effort", "thinking", "sent"), [

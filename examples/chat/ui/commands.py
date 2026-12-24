@@ -38,7 +38,7 @@ from .goals import cmd_goals
 from .mentions import match_files, mention_at_cursor
 from .notes import cmd_memory
 from .plan import cmd_plan
-from .state import Chat, Entry, counted
+from .state import Chat, Entry, Talk, counted
 from .tasks import cmd_tasks
 from .tidy import cmd_tidy
 
@@ -130,7 +130,7 @@ def cmd_clear(m: Chat, _arg: str):
 def do_clear(m: Chat):
     # a background command goes on, so it stays in sight
     m = m.set(entries=(), history=(), tokens=(0, 0), context=0, cost=0.0, scroll=0, title="", edits=(),
-              failed=False, unseen=False, tasks=m.commands, plan=(), trace=ListState(), woken=0, quest=None)
+              failed=False, unseen=False, tasks=m.commands, plan=(), trace=ListState(), woken=0, quest=None, handed=())
     return (m, autosave(m)) if m.home else m  # home opens again with what its file has
 
 
@@ -150,12 +150,12 @@ def renamed(m: Chat, name: str):
     return m, autosave(m)
 
 
-def autosave(m: Chat):
-    if not m.session:
+def autosave(m: Talk):
+    if not m.session or m.loading:
         return None
     usage = {"tokens": list(m.tokens), "context": m.context, "cost": m.cost}
     return save_session(m.session, m.model_name, [asdict(e) for e in m.entries], m.history, m.title, usage,
-                        str(m.root), m.plan)
+                        str(m.root), m.plan, m.handed)
 
 
 def cmd_compact(m: Chat, _arg: str = ""):
@@ -394,7 +394,7 @@ def run_command(m: Chat):
     cmd = BY_NAME.get(name)
     if cmd is None:
         return cleared.add(Entry("error", f"unknown command: /{name} (ctrl+p has every option)"))
-    if m.busy and not cmd.anytime:
+    if not m.idle and not cmd.anytime:
         return m, fx.toast(f"/{name} waits for the answer to end (esc stops it)", "warning")
     return cmd.run(cleared, arg.strip())
 

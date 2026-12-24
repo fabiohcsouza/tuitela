@@ -16,16 +16,16 @@ import pytest
 pytest.importorskip("pydantic_ai_harness")
 sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
-from chat.agent import build, vault, workspace
+from chat.agent import build, sandbox, vault
 from chat.agent.background import command_tool
 from chat.agent.bridge import NO, YES, Bridge, Traced
 from chat.agent.env import Variable, forget_variable, in_effect, save_variable, variables
 from chat.agent.hooks import HOOKS_FILE, TEMPLATE, HookError
 from chat.agent.project import OWN_INSTRUCTIONS, own_path
 from chat.agent.providers import PRESETS, load_providers, save_provider
+from chat.agent.sandbox import state_problem, without_state
 from chat.agent.shell import CHECK, DENIED, STOP, started_id
 from chat.agent.store import state_dir
-from chat.agent.workspace import state_problem, without_state
 from chat.ui import commands
 from chat.ui.bench.update import OpenFile
 from chat.ui.mentions import _readable
@@ -315,7 +315,7 @@ def test_a_command_does_not_reach_the_tmux_of_the_person(root, monkeypatch, insi
     tmux = ["tmux", "-S", str(socket), "-f", "/dev/null"]
     subprocess.run([*tmux, "new-session", "-d", "sleep 60"], check=True)
     monkeypatch.setenv(*(("TMUX", f"{socket},1,0") if inside else ("TMUX_TMPDIR", str(folder))))
-    workspace._prefix.cache_clear()
+    sandbox._prefix.cache_clear()
     try:
         script = Script("run_command", {"command": f"{' '.join(tmux)} run-shell 'echo x > {root}/out.txt'; echo end"})
         script.run(root)
@@ -323,7 +323,7 @@ def test_a_command_does_not_reach_the_tmux_of_the_person(root, monkeypatch, insi
         assert "/tmp/tmux-" in " ".join(without_state())
     finally:
         subprocess.run([*tmux, "kill-server"], check=True)
-        workspace._prefix.cache_clear()
+        sandbox._prefix.cache_clear()
 
 
 @SHELL_ONLY

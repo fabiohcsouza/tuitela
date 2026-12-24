@@ -14,7 +14,7 @@ from tuitela import Clickable, Col, Row, Spinner, Text, Viewport, fx
 from ..agent.background import CommandSeen, command_tool
 from ..agent.bridge import Traced
 from ..agent.shell import CHECK, START, STOP, is_over, started_id
-from ..agent.team import TaskAssigned, TaskDetached, TaskEnded, TaskStep
+from ..agent.tasks import TaskAssigned, TaskDetached, TaskEnded, TaskStep
 from .chats import switch
 from .debug import traced
 from .state import BROKEN, DONE, RUNNING, STOPPED, Chat, Entry, Task

@@ -60,10 +60,11 @@ from .home import HOME_INSTRUCTIONS, projects_text, start_tool
 from .hooks import load_hooks
 from .lasting import ABOUT_THE_PAST, past_tool, shortening
 from .mail import Office
-from .notes import GENERAL_WRITES, MEMORY_WRITES, memories
+from .mcp import server_tools
+from .notebook import memories
+from .notes import GENERAL_WRITES, MEMORY_WRITES
 from .project import OWN, own_inside, own_instructions
 from .providers import ANTHROPIC_API, NO_KEY_NEEDED, PRESETS, Provider, provider_of, split_model
-from .servers import server_tools
 from .shell import secret_tools, shell
 from .team import team
 from .trace import Trace
@@ -170,10 +171,10 @@ def told(mine: list[str], about_env: str, commands: bool) -> list[str]:
     return [*mine, about_env] if commands and about_env else mine
 
 
-def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet, root: Path, number: int = 1,
+def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet, root: Path, session: str = "new",
                 inbox: Any = None, said: tuple[tuple[str, str], ...] = (), window: int = 0,
                 work: Work | None = None, projects: tuple[Path, ...] | None = None) -> Agent:
-    """One agent per question: the bridge (queue of requests to the screen) belongs to that run. `number` and
+    """One agent per question: the bridge (queue of requests to the screen) belongs to that run. `session` and
     `inbox` are those of the conversation, for the other agents to write to it; `said`, `window` and `work` are in
     `stream.Request`. `projects`: only for the chat that is always there, those it can hand a task to."""
     ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered)
@@ -182,7 +183,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
     hooks = load_hooks(root, partial(hook_said, bridge))  # after `ask_first`: they run once, for what will run
     purse = [Purse(work)] if work else []
     alone = ALONE.format(goal=work.goal) if work else ""
-    office = Office(bridge, number, root)
+    office = Office(bridge, session, root)
     if projects is None:
         main, tools = (INSTRUCTIONS, about_env), secret_tools(known, bridge)
         hands = [ProjectWorkspace(root), FileSystem(denied_patterns=denied), shell(known)]

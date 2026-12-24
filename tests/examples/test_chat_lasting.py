@@ -16,8 +16,10 @@ from chat.agent.bridge import GoalMet, Shortened
 from chat.agent.goals import SPENT, Work
 from chat.agent.lasting import AROUND, FOUND, search
 from chat.agent.models import _model_limits
+from chat.agent.prices import Limits
 from chat.agent.providers import Provider
-from chat.agent.stream import STOPPED, Done, Failed, Request, ask
+from chat.agent.request import Request
+from chat.agent.stream import STOPPED, Done, Failed, ask
 from chat.ui import commands, turns
 from chat.ui.state import Chat, Entry
 from chat.ui.turns import said
@@ -33,7 +35,7 @@ from tuitela import App, AppKeys
 from tuitela.testing import Tester
 
 WINDOW = 8_000  # tokens
-PRICED = {"TestModel": (WINDOW, 0.001, 0.002)}
+PRICED = {"TestModel": Limits(WINDOW, 0.001, 0.002)}
 OLD = tuple(m for i in range(12) for m in (
     ModelRequest(parts=[UserPromptPart(content=f"question {i} " + "word " * 500)]),
     ModelResponse(parts=[TextPart(content=f"answer {i}")])))
@@ -189,7 +191,7 @@ def test_the_goals_stop_when_the_money_is_spent():
 def test_dollars_need_a_model_with_a_price():
     t = started(dollars="1")
     assert "no price" in " ".join(t.toasts) and t.model.quest is None and not t.model.busy
-    assert _model_limits({"pricing": {"prompt": "-1", "completion": "-1"}}) == (0, 0.0, 0.0)
+    assert _model_limits({"pricing": {"prompt": "-1", "completion": "-1"}}) == Limits()
 
 
 def test_a_turn_that_fails_stops_the_goals_and_its_money_counts():
@@ -307,6 +309,6 @@ def test_a_turn_stops_in_the_middle_when_its_money_is_spent(tmp_path, by):
         else:
             yield {0: DeltaToolCall("list_directory", "{}")}
 
-    msgs = turn(FunctionModel(stream_function=model), tmp_path, work=Work("x", 0.5, (0.002, 0.0)))
+    msgs = turn(FunctionModel(stream_function=model), tmp_path, work=Work("x", 0.5, Limits(given=0.002)))
     assert isinstance(msgs[-1], Failed) and SPENT in msgs[-1].error and len(calls) < 12
     assert msgs[-1].tokens[0] * 0.002 >= 0.5  # what it cost is told

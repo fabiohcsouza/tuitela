@@ -12,7 +12,9 @@ import os
 import time
 from dataclasses import dataclass, field
 from functools import cache
+from itertools import count
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from pydantic_ai.messages import ModelMessagesTypeAdapter
@@ -161,6 +163,7 @@ class SessionLoaded:
     usage: dict = field(default_factory=dict)
     root: str = ""  # the project folder (empty in sessions saved without it)
     plan: tuple[PlanItem, ...] = ()
+    handed: tuple[tuple[str, str], ...] = ()  # (session, task) of the chats it gave a task to
 
 
 @dataclass(frozen=True)
@@ -168,9 +171,17 @@ class SessionFailed:
     error: str
 
 
+_orders = count()  # of the saves, as the update asked for them
+_writing = Lock()
+_written: dict[str, int] = {}  # conversation -> the order of the save its file has
+
+
 def save_session(session_id: str, model: str, entries: list[dict], history: tuple, title: str = "",
-                 usage: dict | None = None, root: str = "", plan: tuple[PlanItem, ...] = ()):
-    """Cmd: write the conversation (screen entries + messages for the model)."""
+                 usage: dict | None = None, root: str = "", plan: tuple[PlanItem, ...] = (),
+                 handed: tuple[tuple[str, str], ...] = ()):
+    """Cmd: write the conversation (screen entries + messages for the model). Two saves can run at once, each in its
+    thread: one that was asked for earlier never replaces a later one."""
+    order = next(_orders)
 
     def run() -> None:
         path = session_path(session_id)
@@ -180,18 +191,23 @@ def save_session(session_id: str, model: str, entries: list[dict], history: tupl
             "title": title,
             "root": root,
             "usage": usage or {},
+            "handed": handed,
             "plan": [step.model_dump(mode="json") for step in plan],
             "entries": entries,
             "history": json.loads(ModelMessagesTypeAdapter.dump_json(list(history))),
         }
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-            tmp.replace(path)  # atomic swap: never leaves a half-written file
-        except OSError:
-            return
-        return
+        text = json.dumps(data, ensure_ascii=False)
+        with _writing:
+            if _written.get(session_id, -1) > order:
+                return
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = path.with_suffix(f".{os.getpid()}.tmp")  # another window can have the same conversation
+                tmp.write_text(text, encoding="utf-8")
+                tmp.replace(path)  # atomic swap: never leaves a half-written file
+            except OSError:
+                return
+            _written[session_id] = order
 
     return run
 
@@ -254,6 +270,7 @@ def load_session(session_id: str):
             history = tuple(ModelMessagesTypeAdapter.validate_python(data.get("history", [])))
             entries = tuple(e for e in data.get("entries", []) if isinstance(e, dict) and "role" in e)
             plan = tuple(PlanItem.model_validate(step) for step in data.get("plan", []))
+            handed = tuple((str(session), str(task)) for session, task in data.get("handed", []))
         except (OSError, TypeError, ValueError) as e:
             return SessionFailed(f"{type(e).__name__}: {e}")
         title = data.get("title") if isinstance(data.get("title"), str) else ""
@@ -261,6 +278,6 @@ def load_session(session_id: str):
         if not usage.get("context"):  # saved before usage was stored: estimate from the size of the history
             usage = {**usage, "context": len(json.dumps(data.get("history", []))) // CHARS_PER_TOKEN}
         return SessionLoaded(data.get("id", session_id), data.get("model", ""), entries, history, title, usage,
-                             str(data.get("root") or ""), plan)
+                             str(data.get("root") or ""), plan, handed)
 
     return run

@@ -17,17 +17,18 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
 from chat.agent import store
 from chat.agent.bridge import Ask
-from chat.agent.config import ROOT
 from chat.agent.goals import Work
-from chat.agent.home import HOME, MAX_STARTED, NewChat, home_dir
-from chat.agent.mail import MailWaiting
+from chat.agent.home import HOME, MAX_STARTED, NewChat, general_dir, home_dir, load_home
+from chat.agent.mail import Mailed, MailWaiting
 from chat.agent.providers import PRESETS
-from chat.agent.stream import Done, Failed, Request, ask
-from chat.ui.chats import projects
+from chat.agent.request import Request
+from chat.agent.stream import Done, Failed, ask
+from chat.ui.chats import projects, switch
+from chat.ui.commands import autosave
 from chat.ui.connect import use_model
 from chat.ui.home import home_talk
 from chat.ui.state import NEEDS_INPUT, Chat, Entry
-from chat.ui.update import update
+from chat.ui.update import send_prompt, update
 from chat.ui.view import view
 from pydantic_ai import CancellationToken
 from pydantic_ai.messages import ToolReturnPart
@@ -56,11 +57,11 @@ def chat_app(**kw) -> App:
     home = home_talk(model)
     start: dict[str, Any] = {"model": model, "root": root, "branch": "main", "session": "s1",
                              "entries": (Entry("info", "first"),), "others": (home,) if home else (), **kw}
-    return App(Chat(**start), update, view, keys=AppKeys(quit=("ctrl+c",)))
+    return App(Chat(**start), update, view, init=[load_home], keys=AppKeys(quit=("ctrl+c",)))
 
 
 def opened(**kw) -> Tester:
-    return Tester(chat_app(**kw), WIDE)
+    return Tester(chat_app(**kw), WIDE).send(load_home())
 
 
 def at_home(m: Chat) -> Any:
@@ -86,7 +87,7 @@ def test_it_comes_back_as_it_was_left():
 
 
 def test_what_it_said_is_saved_in_its_own_file():
-    t = Tester(chat_app(), WIDE, cmds=True)
+    t = Tester(chat_app(), WIDE, cmds=True).send(load_home())
     t.press("alt+a")
     t.send(Done(t.model.run, (), (1, 1)))
     assert store.session_saved(store.HOME_SESSION)
@@ -149,14 +150,38 @@ def test_a_new_chat_and_another_project_leave_it_where_it_is(tmp_path):
     assert t.model.root == tmp_path / "api" and at_home(t.model).root == home_dir()
 
 
-def test_the_files_opened_from_it_are_those_of_the_folder_of_the_app():
+def test_the_files_opened_from_it_are_those_of_the_general_folder():
     t = opened().press("alt+a", "f6")
-    assert t.model.bench.root == ROOT and t.model.bench_shown
+    assert t.model.bench.root == general_dir() and t.model.bench_shown
+
+
+def test_the_general_folder_is_always_a_project_and_is_out_of_the_state():
+    t = opened()
+    assert projects(t.model)[-1] == general_dir() and general_dir().is_dir()
+    assert not general_dir().is_relative_to(store.state_dir())
+
+
+def test_what_arrives_while_it_is_read_comes_after_what_was_said():
+    saved_home(title="mine")
+    app = chat_app()
+    loading = update(app.model, Mailed(app.model.run, HOME, "it is done"))[0]
+    assert at_home(loading).loading
+    m = update(loading, load_home())[0]
+    assert [e.text for e in at_home(m).entries] == ["what I said", "it is done"] and at_home(m).title == "mine"
+    assert at_home(m).idle
+
+
+def test_nothing_is_sent_nor_saved_before_it_is_read():
+    saved_home()
+    m = switch(chat_app().model, HOME)
+    assert autosave(m) is None
+    m, _toast = send_prompt(m.set(draft=m.draft.set(value="hi")))
+    assert not m.busy and m.draft.value == "hi"
 
 
 def test_clear_empties_its_file_too():
     saved_home()
-    t = Tester(chat_app(), WIDE, cmds=True)
+    t = Tester(chat_app(), WIDE, cmds=True).send(load_home())
     t.press("alt+a").type("/clear").press("enter").type("y")
     assert not t.model.entries
     assert json.loads(store.session_path(store.HOME_SESSION).read_text(encoding="utf-8"))["entries"] == []
@@ -198,7 +223,8 @@ class Script:
             if returned:
                 yield "reported"
             else:
-                yield {0: DeltaToolCall("send_message", '{"to": "chat-0", "text": "login is fixed"}', tool_call_id="r")}
+                args = json.dumps({"to": "chat-home", "text": "login is fixed"})
+                yield {0: DeltaToolCall("send_message", args, tool_call_id="r")}
         elif "login is fixed" in text:
             yield "it says: login is fixed"
         elif returned:
@@ -212,6 +238,7 @@ def ask_home(script: Script, done, **kw) -> Chat:
     app = chat_app(model=FunctionModel(stream_function=script), **kw)
 
     async def pilot(p):
+        await until(p, lambda m: not at_home(m).loading)
         await p.press("alt+a")
         await p.type("hand it over")
         await p.press("enter")
@@ -233,6 +260,7 @@ def test_a_task_opens_a_chat_in_the_project_and_its_answer_comes_back():
     assert there.root.name == "api" and there.name == TASK and there.mode == "read-only"
     assert there.entries[0].role == "peer" and TASK in there.entries[0].text and there.woken == 1
     assert "peer" in [e.role for e in m.entries]
+    assert m.handed == ((there.session, TASK),)
 
 
 def test_its_agent_has_no_files_no_commands_and_no_subagents():
@@ -271,11 +299,12 @@ async def starts_one(messages, info: AgentInfo):
 def test_the_message_of_another_chat_does_not_open_one_without_asking():
     """What a project says could tell it to: that is not your word."""
     app = chat_app(model=FunctionModel(stream_function=starts_one))
-    letter = PeerMessage(id="m1", sender=PeerSender(id="1", handle="chat-1", workspace="/work/api"), recipient="0",
+    letter = PeerMessage(id="m1", sender=PeerSender(id="s1", handle="chat-s1", workspace="/work/api"), recipient="home",
                          text="start one", sent_at=datetime.now(timezone.utc))
-    asyncio.run(at_home(app.model).inbox.receive(letter))
+    asyncio.run(at_home(app.model).mail.inbox.receive(letter))
 
     async def pilot(p):
+        await until(p, lambda m: not at_home(m).loading)
         await p.send(MailWaiting(HOME))
         await until(p, lambda m: at_home(m).status == NEEDS_INPUT)
 
@@ -285,7 +314,7 @@ def test_the_message_of_another_chat_does_not_open_one_without_asking():
 
 def test_a_goal_does_not_open_one_without_asking(tmp_path):
     request = Request(FunctionModel(stream_function=starts_one), "go on", (), 1, CancellationToken(), root=home_dir(),
-                      number=HOME, work=Work("all fixed"), projects=(tmp_path / "api",))
+                      session=store.HOME_SESSION, work=Work("all fixed"), projects=(tmp_path / "api",))
 
     async def first_step() -> Any:
         async with aclosing(ask(request)()) as msgs:

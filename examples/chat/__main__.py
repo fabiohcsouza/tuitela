@@ -15,12 +15,25 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # makes `chat` importable from any folder
 
+
+def ours(importer: str, _name: str, _names: object) -> bool:
+    """Only what the chat imports waits for its first use; the libraries import as they always do."""
+    return importer.split(".", maxsplit=1)[0] in ("chat", "__main__")
+
+
+if sys.version_info >= (3, 15):  # the libraries of the agent take seconds to load: the screen opens without them
+    sys.set_lazy_imports_filter(ours)
+    sys.set_lazy_imports("all")
+
 from chat.agent.config import MODEL, MODEL_ENV, ROOT
+from chat.agent.home import load_home
+from chat.agent.mailbox import Mailbox
 from chat.agent.models import fetch_models
 from chat.agent.project import look
 from chat.agent.providers import load_providers
+from chat.agent.sandbox import state_problem
 from chat.agent.store import load_model, load_prefs, load_prompts, new_session_id
-from chat.agent.workspace import state_problem
+from chat.agent.warm import load_libraries
 from chat.ui import closing
 from chat.ui.commands import exit_question
 from chat.ui.home import home_talk
@@ -38,12 +51,12 @@ def main() -> None:
     prefs = Prefs(**{k: v for k, v in load_prefs().items() if k in known})
     providers, error = load_providers()
     name = os.environ.get(MODEL_ENV) or load_model() or MODEL
-    home = home_talk(name)
-    model = Chat(model=name, providers=providers, prompts=load_prompts(), session=new_session_id(), prefs=prefs,
-                 intro=True, entries=(Entry("error", error),) if error else (),
+    home, session = home_talk(name), new_session_id()
+    model = Chat(model=name, providers=providers, prompts=load_prompts(), session=session, mail=Mailbox(session),
+                 prefs=prefs, intro=True, entries=(Entry("error", error),) if error else (),
                  others=(home,) if home else (), **look(ROOT))
-    app = App(model, update, view, init=[fetch_models(p) for p in providers], keys=AppKeys(quit=("ctrl+c",)),
-              confirm_quit=exit_question, hover=True, select=True, border="square")
+    app = App(model, update, view, init=[load_home if home else None, load_libraries, *map(fetch_models, providers)],
+              keys=AppKeys(quit=("ctrl+c",)), confirm_quit=exit_question, hover=True, select=True, border="square")
     closing.run(app)
 
 

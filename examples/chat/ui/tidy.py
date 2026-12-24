@@ -86,8 +86,7 @@ def show(m: Chat):
 
 
 def reviewed(m: Chat, msg: Reviewed):
-    _, price_in, price_out = m.limits.get(m.model_name, (0, 0.0, 0.0))
-    m = m.set(tidying=False, cost=m.cost + msg.tokens[0] * price_in + msg.tokens[1] * price_out)
+    m = m.set(tidying=False, cost=m.cost + m.known.cost(msg.tokens))
     if msg.error:
         return m.add(Entry("error", f"could not look after the memory: {msg.error}"))
     if msg.proposals:

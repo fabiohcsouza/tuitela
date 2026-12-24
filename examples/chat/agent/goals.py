@@ -12,6 +12,7 @@ from pydantic_ai.exceptions import UsageLimitExceeded
 from pydantic_ai.models import ModelRequestContext
 
 from .bridge import Bridge, GoalMet
+from .prices import Limits, counted_tokens
 
 SPENT = "the money for these goals is spent"
 ALONE = """You work alone through a list of goals of the user, one at a time, turn after turn. The goal now:
@@ -28,7 +29,7 @@ class Work:
 
     goal: str
     dollars: float | None = None  # left to spend; None: no limit
-    prices: tuple[float, float] = (0.0, 0.0)  # of an input and an output token
+    limits: Limits = Limits()  # of the model, with its prices
 
 
 def finish_tool(bridge: Bridge) -> Tool:
@@ -55,8 +56,6 @@ class Purse(AbstractCapability[Any]):
 
     async def before_model_request(self, ctx: RunContext[Any], request_context: ModelRequestContext,
                                    ) -> ModelRequestContext:
-        price_in, price_out = self.work.prices
-        spent = ctx.usage.input_tokens * price_in + ctx.usage.output_tokens * price_out
-        if self.work.dollars is not None and spent >= self.work.dollars:
+        if self.work.dollars is not None and self.work.limits.cost(counted_tokens(ctx.usage)) >= self.work.dollars:
             raise UsageLimitExceeded(SPENT)
         return request_context

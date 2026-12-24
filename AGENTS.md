@@ -165,7 +165,7 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   masks it in the output. No other command gets it, nor one left running: the logs in `.pydantic-ai-harness` are not
   masked, and are closed to the file tools and to mentions. Where bubblewrap runs, commands do not see the state
   folder nor the sockets of the session and of tmux, and the chat does not start with a link on the way to that folder
-  or in it: a command could change what is behind one (`agent/workspace.py`). An MCP server (`agent/servers.py`) is on
+  or in it: a command could change what is behind one (`agent/sandbox.py`). An MCP server (`agent/servers.py`) is on
   only for the projects where the person turned it on, never from a file of the project, and gets only the variables
   named in its form. What holds in every mode is in `agent/guardrails.py`: keys masked before the model reads them, no
   masked key written back, what cannot be undone asks (`IRREVERSIBLE`, rules of the harness, never with "don't ask
@@ -175,11 +175,12 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   after following links. Writes and commands go through the permission dialog, `read-only` by default. The agent's
   notes about a project stay in the chat's state folder, never in the project; in `read-only` they ask too. One for
   every project asks in every mode (`GENERAL_WRITES` in `agent/notes.py`). What `/tidy` proposes is written only after
-  the person accepts it, seeing the whole text, and never from the result of a tool (`agent/upkeep.py`). The chat that is always there
-  (`agent/home.py`) has no file, shell or sub-agent tools. It opens chats only in folders the person opened, its task
-  reaches them as the message of another agent (so `read-only`, asking), and a turn the person did not start asks before
-  each chat. An agent that
-  goes on alone (`/goals`) has a limit of turns, one of money when the price is known, and the questions of any turn.
+  the person accepts it, seeing the whole text, and never from the result of a tool (`agent/upkeep.py`). The
+  chat that is always there (`agent/home.py`) has no file, shell or sub-agent tools. It opens chats only in folders the
+  person opened and in its general folder, its task reaches them as the message of another agent (so `read-only`,
+  asking), and a turn the person did not start asks before each chat. Agents know a chat by the name of its
+  file, never by its number, which another chat has the next time (`agent/mail.py`). An agent that goes on alone
+  (`/goals`) has a limit of turns, one of money when the price is known, and the questions of any turn.
 - Subprocesses take argv lists, never a shell string. No secrets in code, tests or snapshots.
 
 ## Commits and docs

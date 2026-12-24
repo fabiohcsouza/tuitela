@@ -27,6 +27,7 @@ from .notes import (
     notes_of,
     read_note,
 )
+from .prices import counted_tokens
 from .providers import error_text
 from .store import ended_sessions
 from .trace import hunks
@@ -138,7 +139,7 @@ def review(model: Any, root: Path, open_ones: frozenset[str], *, least: int = 0)
             agent = Agent(model, output_type=list[NoteChange], instructions=INSTRUCTIONS, retries=2)
             prompt = "\n\n".join((*(note_text(*note) for note in notes.items()), *texts))
             result = await agent.run(masked(prompt), usage_limits=UsageLimits(request_limit=REQUESTS))
-            tokens = result.usage.input_tokens, result.usage.output_tokens
+            tokens = counted_tokens(result.usage)
             return Reviewed(root, useful(root, notes, result.output), read, tokens, asked=asked)
         except Exception as e:  # noqa: BLE001 - any failure is shown in the conversation
             return Reviewed(root, error=error_text(e, model), asked=asked)
