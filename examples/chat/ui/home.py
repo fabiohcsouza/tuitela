@@ -5,8 +5,8 @@ from __future__ import annotations
 from tuitela import Clickable, Row, Text, fx
 
 from ..agent.config import MODES
-from ..agent.home import BRIEF, HOME, HomeLoaded, LookAtTasks, NewChat, claim_home, home_dir
-from ..agent.mail import look_at_mail
+from ..agent.home import BRIEF, HOME, HomeLoaded, LookAtTasks, NewChat, RenameChat, claim_home, home_dir
+from ..agent.mail import handle, look_at_mail
 from ..agent.mailbox import Mailbox
 from ..agent.project import look
 from ..agent.store import HOME_SESSION, TITLE_CHARS, load_session
@@ -97,8 +97,30 @@ def look_at_tasks(m: Chat, msg: LookAtTasks) -> Chat:
     if not msg.future.done():
         chats = {t.session: t for t in m.talks}
         msg.future.set_result(tuple(
-            (session, title, how_it_goes(chats[session]) if session in chats else "") for session, title in m.handed))
+            (session, chats[session].name, how_it_goes(chats[session])) if session in chats else (session, title, "")
+            for session, title in m.handed))
     return m
+
+
+def rename_wanted(m: Chat, msg: RenameChat):
+    """A chat it opened takes a new name, unless you gave it one. Side effect on purpose: the agent learns why not."""
+    if msg.future.done():
+        return m
+    session, given = next(((s, t) for s, t in m.handed if msg.chat in (handle(s), s)), ("", ""))
+    there = next((t for t in m.talks if t.session == session), None)
+    problem = "it is not a chat you opened" if not session else "it is closed" if there is None else ""
+    if not problem and there.title not in ("", given):
+        problem = f"the user named it {there.title!r}"
+    if not msg.title:
+        problem = "the title is empty"
+    msg.future.set_result(problem)
+    if problem:
+        return m
+    named = switch(m, there.number).set(title=msg.title)
+    save = autosave(named)
+    back = switch(named, m.number)
+    handed = tuple((s, msg.title if s == session else t) for s, t in m.handed)
+    return back.set(menu=m.menu, hist_pos=m.hist_pos, handed=handed), save
 
 
 def open_handed(m: Chat, session: str):
@@ -114,6 +136,6 @@ def handed_rows(m: Chat) -> list:
     for session, title in reversed(m.handed):
         there = chats.get(session)
         status, color = (state_text(there), COLORS[there.status]) if there else (CLOSED, "$muted")
-        row = Row(Text(title, wrap=False, grow=1), Text(f" {status}", style=color, wrap=False))
+        row = Row(Text(there.name if there else title, wrap=False, grow=1), Text(f" {status}", style=color, wrap=False))
         rows.append(Clickable(row, on_click=open_handed, value=session, key=("handed", session), tip="open the chat"))
     return rows

@@ -61,7 +61,7 @@ from .crew import NO_CHOICE, Crew
 from .env import env_text, in_effect, variables
 from .goals import Purse, Work, finish_tool
 from .guardrails import final_rules, guardrails
-from .home import archive_tool, menu_text, projects_text, start_tool, tasks_tool
+from .home import archive_tool, menu_text, projects_text, rename_tool, start_tool, tasks_tool
 from .hooks import load_hooks
 from .lasting import ABOUT_THE_PAST, past_tool, shortening
 from .library import OWN
@@ -250,7 +250,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
         hands, helpers = [], []
         asks = inbox is not None or work is not None
         tools = [start_tool(bridge, office, projects, crew.menu, asks=asks), archive_tool(bridge, asks=asks),
-                 tasks_tool(bridge)]
+                 rename_tool(bridge, asks=asks),                 tasks_tool(bridge)]
     return Agent(
         model,
         instructions=[text for text in (*main, TOLD if sees else "", DATA, MEMORY, ABOUT_THE_PAST, *mine,

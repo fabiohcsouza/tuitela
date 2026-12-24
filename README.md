@@ -1200,7 +1200,8 @@ changes the mode of any chat at any time, also while it works (from its next cal
 When a message of another chat or a goal started its turn, Home asks before each chat. "Handed out", in the panel on the right, has the last 20 tasks with the state
 of each, and a click opens the chat. A chat that ends without writing back, fails, or is closed in the middle of the
 task makes the app tell Home, and what it had answered is saved. One with no sign from its agent for three minutes shows
-"Quiet" and for how long. Ask Home how the tasks are going, and it sees each of them, closed ones too. Ask it to archive a chat it opened, and it does once that chat is
+"Quiet" and for how long. Ask Home how the tasks are going, and it sees each of them, closed ones too. Each chat it opens gets a short title, which Home can change; a name you give (`/rename`, or a click on the title)
+stays. Ask it to archive a chat it opened, and it does once that chat is
 done. With two windows of the chat open, Home is in the first.
 
 `f6` opens the files of the project beside the conversation (in its place under 114 columns): the tree and the

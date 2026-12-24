@@ -1214,7 +1214,8 @@ pergunta antes de abrir cada chat. "Handed out", no painel da direita, tem as
 últimas 20 tarefas com o estado de cada uma, e um clique abre o chat. Quando um chat termina sem
 escrever de volta, falha ou é fechado no meio da tarefa, o app avisa o Home, e o que ele já tinha respondido fica salvo.
 Um que está há três minutos sem sinal do agente mostra "Quiet" e há quanto tempo. Pergunte ao Home como vão as tarefas:
-ele vê cada uma, inclusive as fechadas. Peça para ele arquivar um chat que ele abriu,
+ele vê cada uma, inclusive as fechadas. Cada chat que ele abre ganha um título curto, que o Home pode mudar; um nome que você der (`/rename`, ou um clique no
+título) fica. Peça para ele arquivar um chat que ele abriu,
 e ele arquiva quando esse chat tiver terminado. Com duas janelas do chat abertas, o Home fica na primeira.
 
 `f6` abre os arquivos do projeto ao lado da conversa (no lugar dela com menos de 114 colunas): a árvore e as prévias

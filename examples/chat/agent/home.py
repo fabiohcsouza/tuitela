@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ from .crew import Menu
 from .mail import Office, handle
 from .store import (
     HOME_SESSION,
+    TITLE_CHARS,
     SessionLoaded,
     how_it_ended,
     load_session,
@@ -60,6 +62,16 @@ class ArchiveChat:
 
     run: int
     chat: str
+    future: asyncio.Future = field(compare=False)
+
+
+@dataclass(frozen=True)
+class RenameChat:
+    """The agent of `run` renames a chat it opened: `future` receives why it could not, "" when it did, or None."""
+
+    run: int
+    chat: str
+    title: str
     future: asyncio.Future = field(compare=False)
 
 
@@ -149,11 +161,19 @@ def unfit(task: str, model: str, menu: Menu) -> str:
     return "" if task.strip() else "the task is empty"
 
 
-async def hand_over(bridge: Bridge, office: Office, root: Path, task: str, model: str, edits: bool) -> str:
+def title_of(title: str, task: str) -> str:
+    """The one given or, without it, what the task says it is: tasks often open with how to work, not what to do."""
+    named = re.search(r"^(?:task|tarefa)\b[^:\n]*:\s*(.+)", task, re.IGNORECASE | re.MULTILINE)
+    text = title.strip() or (named[1] if named else task.strip().partition("\n")[0])
+    return " ".join(text.split())[:TITLE_CHARS]
+
+
+async def hand_over(bridge: Bridge, office: Office, root: Path, task: str, title: str, model: str,
+                    edits: bool) -> str:
     """Opens the chat and gives it the task: what the agent of Home hears."""
     future = asyncio.get_running_loop().create_future()
     brief = f"{task.strip()}\n\n{REPORT.format(me=office.me.handle)}" + (f" {OWN_TREE}" if edits else "")
-    title = task.strip().split("\n")[0]
+    title = title_of(title, task)
     await bridge.queue.put(NewChat(bridge.run, root, title, future, model, brief, edits))
     opened = await future
     if opened is None:
@@ -171,12 +191,13 @@ def start_tool(bridge: Bridge, office: Office, projects: tuple[Path, ...], menu:
     before each chat. `menu`: the models a chat can have."""
     started: list[int] = []
 
-    async def start_chat(project: str, task: str, model: str = "", edits: bool = False) -> str:
+    async def start_chat(project: str, task: str, title: str = "", model: str = "", edits: bool = False) -> str:
         """Open a chat in a project and give its agent a task. It works on its own and writes back when it ends.
 
         Args:
             project: the folder, or its name when only one project has it.
             task: all it needs to know, since it sees nothing of this conversation.
+            title: two to five words that tell this chat from the others, in the language of the user.
             model: one of the listed models, when the user names one or the task asks for another than yours.
             edits: true when the task changes files, false when it only reads. It does not say how much the chat may
                 do: the user chose that.
@@ -189,7 +210,7 @@ def start_tool(bridge: Bridge, office: Office, projects: tuple[Path, ...], menu:
         if len(started) >= MAX_STARTED:
             return f"{MAX_STARTED} chats were started in this answer: ask the user before more"
         started.append(1)  # before the wait: calls can run side by side
-        return await hand_over(bridge, office, found[0], task, model, edits)
+        return await hand_over(bridge, office, found[0], task, title, model, edits)
 
     return Tool(start_chat, requires_approval=asks)
 
@@ -212,6 +233,26 @@ def archive_tool(bridge: Bridge, *, asks: bool) -> Tool:
         return f"not archived: {problem}" if problem else f"{chat} is archived"
 
     return Tool(archive_chat, requires_approval=asks)
+
+
+def rename_tool(bridge: Bridge, *, asks: bool) -> Tool:
+    """`asks`: as in `start_tool`."""
+
+    async def rename_chat(chat: str, title: str) -> str:
+        """Change the name of a chat that you opened. A name the user gave stays.
+
+        Args:
+            chat: its name, as start_chat gave it.
+            title: two to five words.
+        """
+        future = asyncio.get_running_loop().create_future()
+        await bridge.queue.put(RenameChat(bridge.run, chat, title_of(title, title), future))
+        problem = await future
+        if problem is None:
+            return "nothing was renamed"
+        return f"not renamed: {problem}" if problem else f"{chat} is renamed"
+
+    return Tool(rename_chat, requires_approval=asks)
 
 
 def tasks_tool(bridge: Bridge) -> Tool:
