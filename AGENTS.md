@@ -176,7 +176,10 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   inside the project folder; `@` mentions refuse secrets (`.env`, keys, SSH files) and paths outside the project, also
   after following links. Writes and commands go through the permission dialog, `read-only` by default. The only commands that skip it
   there are those of `agent/basic.py`: a closed list that only reads, with paths inside the project and no secret, no
-  expansion, no link and no redirection to a file; what is not wholly understood asks. The agent's
+  expansion, no link and no redirection to a file; what is not wholly understood asks. So do the ones the person
+  allowed in the settings (`agent/grants.py`): a closed list of tests, builds, `git status` and `git log`, never what
+  asks in every mode or in `auto`, nor a line that names a secret or the state folder, and not in a turn another chat
+  started. Tests and builds run the project's code, which the screen says. The agent's
   notes about a project stay in the chat's state folder, never in the project; in `read-only` they ask too. One for
   every project asks in every mode (`GENERAL_WRITES` in `agent/notes.py`). What `/tidy` proposes is written only after
   the person accepts it, seeing the whole text, and never from the result of a tool (`agent/upkeep.py`). The

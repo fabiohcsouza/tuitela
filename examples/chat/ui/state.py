@@ -142,7 +142,8 @@ class Loop(Model):
 
 
 class Prefs(Model):
-    """What the screen shows; changed in the settings (f2) and saved between conversations."""
+    """What the screen shows and the models of the kinds of work; changed in the settings (f2) and saved between
+    conversations."""
 
     markdown: bool = True  # format the answers (off: plain text)
     thinking: bool = True  # show the model's thinking
@@ -153,6 +154,9 @@ class Prefs(Model):
     intro: bool = True  # pixel animation when the chat opens
     upkeep: bool = False  # read the conversations that ended, by itself
     compact: bool = False  # agent steps without a blank line between them
+    fast_model: str = ""  # of the summaries and /tidy (roles.py); empty: that of the conversation
+    agents_model: str = ""  # of the sub-agents without one of their own
+    handed_model: str = ""  # of the chats Home opens
 
 
 class Talk(Model):

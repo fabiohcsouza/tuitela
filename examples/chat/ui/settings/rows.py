@@ -10,6 +10,7 @@ from typing import Any
 from tuitela import Change, fx
 
 from ...agent.config import EFFORTS, MODES, TERMINAL, WEB
+from ...agent.grants import COMMAND, Grant, command_error, runs_code
 from ...agent.hooks import HOOKS_FILE
 from ...agent.library import AGENTS, RULES, SKILLS, Switch, path_of
 from ...agent.notes import Note
@@ -23,11 +24,14 @@ from ..connect import OTHER, note, pick_model, pick_provider, usable
 from ..crew import model_of, short_model
 from ..env import manage_variable, new_variable
 from ..fetched import ask_address
+from ..grants import ask_removal, new_grant
 from ..library import manage_one, new_one, switch_one
 from ..notes import EVERY, new_note, open_note, where
 from ..own import THIS, open_own
+from ..roles import ROLES, SAME, pick_role, role_model, role_problem
 from ..servers import SUGGESTED, manage_server, new_server
 from ..state import Chat
+from ..tasks import unpicked_model
 from ..tools import switch_tool
 from .page import PROVIDERS, SECTIONS, open_settings
 
@@ -100,6 +104,26 @@ def chosen(m: Chat, value: str, *, field: str) -> Chat:
     return m.set(**{field: value})
 
 
+# ---------------------------------------------------------------- permissions
+
+
+def grant_line(grant: Grant) -> Line:
+    where = THIS if grant.project else EVERY
+    about = " · runs the project's code, which can read and change files" if runs_code(grant.pattern) else ""
+    if command_error(grant.pattern):
+        about = " · not in effect: it keeps asking"
+    return Line(f"grant {grant.project}:{grant.pattern}", grant.pattern, where.lower() + about,
+                partial(ask_removal, grant=grant), button="Remove")
+
+
+def permissions(m: Chat) -> Iterator[Group]:
+    mine = (g for g in m.config.grants if g.kind == COMMAND and g.project in ("", str(m.root)))
+    yield Group("Tests, builds, git status and git log that run without asking", (
+        Line("new command", "Allow a command", "such as uv run pytest; anything else keeps asking", new_grant,
+             button="Add"),
+        *map(grant_line, mine)))
+
+
 # ---------------------------------------------------------------- model
 
 
@@ -113,6 +137,14 @@ def model(m: Chat) -> Iterator[Group]:
         Line("model", "Model", m.model_name, change_model, button=f"{short_model(m.model_name)} ▾", waits=True),
         choice(m, "effort", "Thinking", EFFORTS),
     ))
+    yield Group("For each kind of work, in every conversation", tuple(
+        role_line(m, role, label, about) for role, label, about in ROLES))
+
+
+def role_line(m: Chat, role: str, label: str, about: str) -> Line:
+    name = role_model(m, role)
+    return Line(role, label, role_problem(m, role) or about, partial(pick_role, role=role),
+                button=f"{short_model(name) if name else SAME} ▾")
 
 
 def providers(m: Chat) -> Iterator[Group]:
@@ -155,7 +187,7 @@ def agents(m: Chat) -> Iterator[Group]:
 def agent_about(m: Chat, agent: Any) -> str:
     if agent.member is None:
         return f"does not load: {agent.error}"
-    model = short_model(model_of(m, agent.name) or agent.member.model)
+    model = short_model(model_of(m, agent.name) or unpicked_model(m, agent.name))
     return " · ".join(part for part in (agent.member.about, model, "with your text" if agent.yours else "") if part)
 
 
@@ -253,7 +285,7 @@ def memory(m: Chat) -> Iterator[Group]:
 # ---------------------------------------------------------------- all of them
 
 BUILD: dict[str, Callable[[Chat], Iterator[Group]]] = dict(zip(SECTIONS, (
-    general, model, providers, agents, skills, rules, tools, env, memory), strict=True))
+    general, permissions, model, providers, agents, skills, rules, tools, env, memory), strict=True))
 
 
 def shown(m: Chat) -> tuple[Group, ...]:

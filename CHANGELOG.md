@@ -18,6 +18,9 @@ change in any minor version.
 - A warning, a log or the error of a thread no longer lands over the screen: what Python writes to stderr while an app
   runs is shown when it closes.
 - `update.mount(sub, when=, takes_keys=True)`: a page that covers the others takes every key while it applies.
+- Chat: the settings have **Permissions**, where you list tests, builds, `git status` and `git log` that run without
+  asking, for this project or every project; and, in **Model**, a fast model (summaries and `/tidy`), one for the
+  sub-agents and one for the chats Home opens.
 - Chat: each conversation has its own model, thinking and tools, picked in a row under the field, and each sub-agent its
   own model, picked by you (`/agents`) or by the assistant when you ask.
 - Chat: a tab for each conversation, with `×` and `+`. The list on the left has the sub-agents under their conversation

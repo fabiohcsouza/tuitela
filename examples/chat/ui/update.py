@@ -18,7 +18,7 @@ from ..agent.home import ArchiveChat, HomeLoaded, LookAtTasks, NewChat
 from ..agent.machine import Machine, ServerStopped
 from ..agent.mail import Mailed, MailWaiting, Reported, WhoIsOpen, look_at_mail
 from ..agent.models import ModelsFailed, ModelsLoaded
-from ..agent.prices import turn_cost
+from ..agent.prices import Limits, turn_cost
 from ..agent.project import look
 from ..agent.skills import called
 from ..agent.store import Archived, SessionFailed, SessionLoaded, save_prompt
@@ -302,7 +302,7 @@ def on_compacted(m: Chat, msg: Compacted):
     i, o = msg.tokens[:2]
     before = m.context or i  # the request that wrote the summary carried the whole history
     m = m.set(busy=False, history=msg.history, context=o, tokens=(m.tokens[0] + i, m.tokens[1] + o),
-              cost=m.cost + m.known.cost(msg.tokens))
+              cost=m.cost + (m.limits.get(msg.by, Limits()) if msg.by else m.known).cost(msg.tokens))
     note = f"conversation compacted: {before:,} → about {o:,} tokens of context\n\n{msg.summary}"
     m, answer = wake(m.add(Entry("info", note)))
     return m, [answer, autosave(m), None if m.busy else look_at_mail(m.number, m.mail)]

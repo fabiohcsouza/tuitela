@@ -81,6 +81,7 @@ class Reviewed:
     tokens: tuple[int, int] = (0, 0)
     error: str = ""
     asked: bool = True  # by you, not by itself
+    by: str = ""  # the model that reviewed, when it is not that of the conversation
 
 
 def unread(root: Path, open_ones: frozenset[str]) -> tuple[list[str], dict[str, int]]:
@@ -124,7 +125,7 @@ def useful(root: Path, texts: dict[Note, str], changes: Sequence[NoteChange]) ->
     return tuple(found.values())
 
 
-def review(model: Any, root: Path, open_ones: frozenset[str], *, least: int = 0):
+def review(model: Any, root: Path, open_ones: frozenset[str], *, least: int = 0, by: str = ""):
     """Cmd: what to change in the notes of `root`. With `least`, only when that many conversations wait to be read."""
 
     async def run() -> Reviewed:
@@ -140,7 +141,7 @@ def review(model: Any, root: Path, open_ones: frozenset[str], *, least: int = 0)
             prompt = "\n\n".join((*(note_text(*note) for note in notes.items()), *texts))
             result = await agent.run(masked(prompt), usage_limits=UsageLimits(request_limit=REQUESTS))
             tokens = counted_tokens(result.usage)
-            return Reviewed(root, useful(root, notes, result.output), read, tokens, asked=asked)
+            return Reviewed(root, useful(root, notes, result.output), read, tokens, asked=asked, by=by)
         except Exception as e:  # noqa: BLE001 - any failure is shown in the conversation
             return Reviewed(root, error=error_text(e, model), asked=asked)
 

@@ -47,7 +47,7 @@ def members(guards: Callable[[str], list], watch: Callable[[str], list], told: C
     `shell` makes its shell, `secrets(name)` its tool to give secrets to a command. `denied`:
     patterns of files no sub-agent opens. `models`: those of the menu of the `crew`, ready. `staff`: who they are."""
     own = {who: models[name] for who, name in crew.own if name in models}
-    return [Agent(own.get(who.name), name=who.name, description=who.about,
+    return [Agent(own.get(who.name, models.get(crew.rest)), name=who.name, description=who.about,
                   instructions=[who.instructions, *told(who.writes)], tools=secrets(who.name) if who.writes else [],
                   capabilities=[RepoContext(), *tools(who, guards, denied, shell), *watch(who.name), Borrows()])
             for who in staff]

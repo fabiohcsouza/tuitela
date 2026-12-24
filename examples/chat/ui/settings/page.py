@@ -9,6 +9,7 @@ from typing import Any
 from tuitela import Field, Model, fx
 
 from ...agent.env import Variable, variables
+from ...agent.grants import Grant, load_grants
 from ...agent.library import Rule, every_rule
 from ...agent.notes import Note, notes_of
 from ...agent.project import look
@@ -19,11 +20,13 @@ from ...agent.skills import Listed as Skill
 from ...agent.skills import every_skill
 from ..state import Chat, Entry
 
-GENERAL, MODEL, PROVIDERS, AGENTS, SKILLS, RULES, TOOLS, VARIABLES, MEMORY = (
-    "General", "Model", "Providers", "Agents", "Skills", "Rules", "Tools", "Variables", "Memory")
+GENERAL, PERMISSIONS, MODEL, PROVIDERS, AGENTS, SKILLS, RULES, TOOLS, VARIABLES, MEMORY = (
+    "General", "Permissions", "Model", "Providers", "Agents", "Skills", "Rules", "Tools", "Variables",
+    "Memory")
 # the row that gets the keys when a section opens
-FIRST = {GENERAL: "name", MODEL: "model", PROVIDERS: "openrouter", AGENTS: "new agent", SKILLS: "new skill",
-         RULES: "instructions this", TOOLS: "web", VARIABLES: "new variable", MEMORY: "new note"}
+FIRST = {GENERAL: "name", PERMISSIONS: "new command", MODEL: "model", PROVIDERS: "openrouter",
+         AGENTS: "new agent", SKILLS: "new skill", RULES: "instructions this", TOOLS: "web",
+         VARIABLES: "new variable", MEMORY: "new note"}
 SECTIONS = tuple(FIRST)
 ROW = "setting"  # the keys of the controls: (ROW, name of the row)
 BAR, QUERY = "settings sections", "config.query"  # where the keys go: the list of sections, the search
@@ -44,6 +47,7 @@ class Config(Model):
     agents: tuple[Agent, ...] = ()
     skills: tuple[Skill, ...] = ()
     rules: tuple[Rule, ...] = ()
+    grants: tuple[Grant, ...] = ()  # the permissions kept between conversations
     errors: tuple[tuple[str, str], ...] = ()  # (section, what could not be read)
 
 
@@ -71,7 +75,8 @@ def read_again(m: Chat) -> Chat:
                              "archived": read(MEMORY, "archived notes", in_the_archive),
                              "agents": read(AGENTS, "agents", every_member),
                              "skills": read(SKILLS, "skills", every_skill),
-                             "rules": read(RULES, "rules", every_rule)}
+                             "rules": read(RULES, "rules", every_rule),
+                             "grants": read(PERMISSIONS, "permissions", load_grants)}
     return m.set(config=m.config.set(**found, errors=tuple(errors)), **look(m.root))
 
 

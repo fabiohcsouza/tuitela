@@ -13,12 +13,14 @@ from tuitela import Clickable, Col, Row, Spinner, Text, Viewport, fx
 
 from ..agent.background import CommandSeen, command_tool
 from ..agent.bridge import Traced
+from ..agent.roster import models_of
 from ..agent.shell import CHECK, START, STOP, is_over, started_id
 from ..agent.tasks import DELEGATE, TaskAssigned, TaskDetached, TaskEnded, TaskSaid
 from .chats import switch
 from .crew import model_of, short_model
 from .debug import traced
 from .entries import joined, latest
+from .roles import AGENTS_MODEL, role_model
 from .state import BROKEN, DONE, RUNNING, STOPPED, Aside, Chat, Entry, Task, lasted
 from .tool_text import arguments, plain_args, short_result
 
@@ -58,7 +60,15 @@ def picked_model(m: Chat, msg: TaskAssigned) -> str:
     calls = (arguments(e.detail) or {} for e in reversed(m.entries) if e.role == "tool" and e.text == DELEGATE)
     call = next((args for args in calls if args.get("task") == msg.prompt), {})
     asked = call.get("model", "None")  # the text of a null
-    return asked if asked not in ("", "None") else model_of(m, msg.agent) or m.model_name
+    if asked not in ("", "None"):
+        return asked
+    return model_of(m, msg.agent) or unpicked_model(m, msg.agent) or m.model_name
+
+
+def unpicked_model(m: Chat, who: str) -> str:
+    """That of the file of the agent, else that of the settings; one no provider answers for does not count."""
+    filed = dict(models_of(m.root)).get(who, "")
+    return filed if filed and m.can_use(filed) else role_model(m, AGENTS_MODEL)
 
 
 def agent_said(m: Chat, msg: TaskSaid) -> Chat:

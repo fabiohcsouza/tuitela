@@ -48,27 +48,34 @@ def is_secret(parts: tuple[str, ...]) -> bool:
 
 def is_basic(command: str, root: Path) -> bool:
     """Whether the command only reads, and only inside `root`, where it starts."""
-    steps = _steps(command)
+    steps = read_steps(command)
     if steps is None:
         return False
-    try:
-        given = {v.name: v.value for v in in_effect(variables(root)) if not v.hidden}
-    except (OSError, ValueError):
+    given = given_variables(root)
+    if given is None:
         return False
     path = given.get("PATH", os.environ.get("PATH", os.defpath)).split(os.pathsep)
     root = here = root.resolve()
     for piped in steps:
         if len(piped) == 1 and piped[0][:1] == [CHANGE_FOLDER]:
-            here = _inside(piped[0][1:], here, root)
+            here = folder_in(piped[0][1:], here, root)
             # after a `;` the rest runs though a `cd` failed, and in another folder than the one looked at here
             if here is None or ";" in command or "CDPATH" in given:
                 return False
-        elif not all(_reads(words, here, root) and _is_of_the_system(words[0], path, root) for words in piped):
+        elif not all(_reads(words, here, root) and is_of_the_system(words[0], path, root) for words in piped):
             return False
     return True
 
 
-def _steps(command: str) -> list[list[list[str]]] | None:
+def given_variables(root: Path) -> dict[str, str] | None:
+    """Those of yours that a command gets without asking; None when they cannot be read."""
+    try:
+        return {v.name: v.value for v in in_effect(variables(root)) if not v.hidden}
+    except (OSError, ValueError):
+        return None
+
+
+def read_steps(command: str) -> list[list[list[str]]] | None:
     """The words of each command: those joined by a pipe, in each step. None when the shell would do more with them."""
     if os.name == "nt" or not command.isprintable():
         return None
@@ -82,17 +89,17 @@ def _steps(command: str) -> list[list[list[str]]] | None:
         return None
 
 
-def _inside(words: list[str], here: Path, root: Path) -> Path | None:
+def folder_in(words: list[str], here: Path, root: Path) -> Path | None:
     """The folder `cd` goes to; None when it is not one of the project."""
     if len(words) != 1 or words[0].startswith("-"):
         return None
-    if not _allowed(words[0], here, root, content=False):
+    if not plain_path(words[0], here, root, content=False):
         return None
     there = (here / words[0]).resolve()
     return there if there.is_dir() else None
 
 
-def _is_of_the_system(name: str, path: list[str], root: Path) -> bool:
+def is_of_the_system(name: str, path: list[str], root: Path) -> bool:
     """Whether the shell would run the program of the computer, and not one of the project with the same name."""
     return all(os.path.isabs(folder) and not (Path(folder).resolve().is_relative_to(root)
                                               and os.path.lexists(Path(folder, name))) for folder in path)
@@ -134,10 +141,10 @@ def _reads(words: list[str], here: Path, root: Path) -> bool:
     listed = (paths or ["."]) if words[0] in DEEP or "R" in "".join(flags) else []
     if any(state_dir().resolve().is_relative_to((here / path).resolve()) for path in listed):
         return False
-    return all(_allowed(path, here, root, content=known.words == CONTENT) for path in paths[known.skipped:])
+    return all(plain_path(path, here, root, content=known.words == CONTENT) for path in paths[known.skipped:])
 
 
-def _allowed(name: str, here: Path, root: Path, *, content: bool) -> bool:
+def plain_path(name: str, here: Path, root: Path, *, content: bool) -> bool:
     """Whether the path is in the project, out of the state of the chat, and no secret. Never through a link: the
     shell goes back from one by the path as written, and those of /proc lead elsewhere for each program."""
     try:

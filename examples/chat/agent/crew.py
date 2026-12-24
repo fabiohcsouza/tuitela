@@ -24,6 +24,8 @@ class Crew:
     menu: Menu = ()  # the models the assistant can pick
     own: tuple[tuple[str, str], ...] = ()  # (sub-agent, name): what you picked for it
     providers: tuple[Provider, ...] = ()
+    rest: str = ""  # of the sub-agents without one of their own (settings); empty: that of the assistant
+    fast: str = ""  # of the summaries (settings); empty: that of the conversation
 
     def models(self, make: Any) -> dict[str, Any]:
         """name -> a ready model, made by `make(name, providers)`."""
@@ -69,7 +71,7 @@ def price(limits: Limits) -> str:
 
 
 def crew(models: Iterable[tuple[str, str]], providers: tuple[Provider, ...], limits: Mapping[str, Limits],
-         own: tuple[tuple[str, str], ...], said: str) -> Crew:
+         own: tuple[tuple[str, str], ...], said: str, *, rest: str = "", fast: str = "") -> Crew:
     """Those you picked, those the conversation names, the ones the chat knows and the newest of your providers.
     `said`: all you wrote in the conversation, so the menu grows but does not change at each message, which would
     throw away what the service keeps in its cache."""
@@ -77,7 +79,9 @@ def crew(models: Iterable[tuple[str, str]], providers: tuple[Provider, ...], lim
     own = tuple((who, name) for who, name in own if provider_of(name, providers))
     # shortcut: OpenRouter has hundreds and no order among them, so only the known ones; add favorites if asked
     listed = [name for name in about if split_model(name)[0] != "openrouter"]
-    picked = dict.fromkeys((*(name for _, name in own), *named(about, said),
+    if rest:
+        about.setdefault(rest, "")
+    picked = dict.fromkeys((*(name for _, name in own), *filter(None, [rest]), *named(about, said),
                             *(name for name, _ in MODELS if name in about), *newest(listed)))
     menu = [(name, price(limits.get(name, Limits())) or about.get(name, "")) for name in list(picked)[:MENU_SIZE]]
-    return Crew(tuple(sorted(menu)), own, providers)
+    return Crew(tuple(sorted(menu)), own, providers, rest, fast)

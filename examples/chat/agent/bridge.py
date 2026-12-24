@@ -19,6 +19,7 @@ from pydantic_ai_harness.ask_user import Question as AskUserQuestion
 from pydantic_ai_harness.permissions import PermissionDecision, PermissionRequest
 from pydantic_ai_harness.planning import InMemoryPlanStore
 
+from .grants import is_allowed
 from .guardrails import is_final, masked, needless
 from .notes import GENERAL_WRITES
 from .prices import Apart
@@ -132,12 +133,16 @@ class Bridge:
         self.queue: asyncio.Queue[Any] = asyncio.Queue()  # `Ask`, `Step`, and what the mail needs
         self.models: dict[str, Any] = {}  # name -> model, of those a sub-agent can run on
         self.used: dict[str, tuple[int, ...]] = {}  # name -> tokens
+        self.allowed: tuple[str, ...] = ()  # commands you allowed in the settings (grants.py)
 
     def count(self, model: Any, tokens: tuple[int, ...]) -> None:
         """What a request used, when the model is not the one of the assistant."""
         name = next((name for name, known in self.models.items() if known is model), None)
         if name is not None:
-            self.used[name] = tuple(map(sum, zip(self.used.get(name, (0, 0, 0, 0)), tokens, strict=True)))
+            self.count_as(name, tokens)
+
+    def count_as(self, name: str, tokens: tuple[int, ...]) -> None:
+        self.used[name] = tuple(map(sum, zip(self.used.get(name, (0, 0, 0, 0)), tokens, strict=True)))
 
     @property
     def apart(self) -> Apart:
@@ -159,7 +164,9 @@ class Bridge:
 
     async def approve(self, request: PermissionRequest, *, mode: str, root: Path, who: str = "") -> PermissionDecision:
         """Approver for the harness `ask_permissions` (writes and commands)."""
-        if needless(request, mode, root):
+        if needless(request, mode, root) or (
+                request.action == "command" and not is_final(request)
+                and is_allowed(request.subject, root, self.allowed)):
             return PermissionDecision(approved=True)
         answer = await self._ask(kind="permission", title=TITLES.get(request.action, "Allow?"),
                                  subject=request.subject, reason=request.reason or "",

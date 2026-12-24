@@ -57,9 +57,11 @@ from .board import show_tool
 from .bridge import FOR_EVERY_PROJECT, Bridge, Traced
 from .config import COMMANDS, DATA, MEMORY, SEARCH_RESULTS, TERMINAL, WEB
 from .copied import Lends
+from .counted import Counted
 from .crew import NO_CHOICE, Crew
 from .env import env_text, in_effect, variables
 from .goals import Purse, Work, finish_tool
+from .grants import allowed_commands
 from .guardrails import final_rules, guardrails
 from .home import archive_tool, menu_text, projects_text, start_tool, tasks_tool
 from .hooks import load_hooks
@@ -199,6 +201,7 @@ def build_member(name: str, bridge: Bridge, *, mode: str, remembered: MutableSet
     skills = skills_for(root)
     more = [ProjectWorkspace(root, shown=skills.folders), *load_hooks(root, partial(hook_said, bridge))]
     crowd = staff(ask_first, more, bridge, root, NO_CHOICE, skills)
+    bridge.allowed = allowed_commands(root)  # you are the one who talks with it
     found = next((agent for agent in crowd if agent.name == name), None)
     if found is None:
         raise ValueError(f"the agent {name} is off in this project, or was removed (/agents)")
@@ -227,6 +230,9 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
     office = Office(bridge, session, root)
     # not in a turn that another chat started: what is in the terminal is yours
     sees = inbox is None and TERMINAL not in off
+    # nor in such a turn: it asks before every command, whatever you allowed
+    bridge.allowed = allowed_commands(root) if inbox is None else ()
+    fast = Counted(resolve_model(crew.fast, crew.providers), bridge, crew.fast) if crew.fast else None
     if projects is None:
         main = (main_text(ASSISTANT), COMMANDS, about_env, skills.for_commands)
         tools = secret_tools(known, bridge)
@@ -258,7 +264,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
             HandleDeferredToolCalls(handler=bridge.approve_other, id="other_approvals"),
             *helpers,
             *skills.ability,
-            shortening(bridge, model, window),  # before what it must not take for a message: the notes
+            shortening(bridge, model, window, fast),  # before what it must not take for a message: the notes
             *purse,
             WrapUpAtLimits(),  # an answer, not an error, when a turn makes too many requests
             *memories(root),

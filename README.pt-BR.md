@@ -1151,6 +1151,14 @@ as ferramentas, o modelo e o thinking, cada um com um menu. Cada conversa tem os
 e os servidores MCP do projeto, e você liga e desliga várias sem fechar o menu. Cada subagente também pode ter um
 modelo: você escolhe em `/agents`, ou pede ao assistente ("abre um subagente com haiku").
 
+Nas configurações (`f2`), **Model** também aceita um modelo para cada tipo de trabalho, em todas as conversas: um rápido
+para os resumos e o `/tidy`, um para os subagentes e um para os chats que o Home abre. Sem escolha, nada muda.
+**Permissions** lista comandos que rodam sem perguntar, neste projeto ou em todos. Só entram testes, builds,
+`git status` e `git log` (`uv run pytest`, `make test`); `grep`, `find`, `git diff` ou um interpretador continuam
+perguntando. Um comando de teste aceita ainda arquivos do projeto e `-q`, `-v`, `-x`; nada mais é acrescentado ao que
+você escreveu. Uma linha que cita um segredo ou um lugar fora do projeto pergunta. Mas testes e builds rodam o código do
+projeto, que pode ler e alterar arquivos.
+
 A linha em cima do campo tem o modo de permissão, o custo, o tempo de trabalho e botões para as mudanças, o plano, as
 tarefas e os painéis. Enquanto o assistente trabalha, o plano fica ali como uma lista, com o tempo do passo atual.
 Embaixo de cada resposta está quem escreveu, em quanto tempo e em que velocidade.

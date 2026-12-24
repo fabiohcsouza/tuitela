@@ -12,6 +12,7 @@ from ..agent.store import HOME_SESSION, TITLE_CHARS, load_session
 from .chat_list import COLORS
 from .chats import autosave, new_talk, open_chat, restored, switch, with_mail
 from .report import how_it_goes, state_text
+from .roles import HANDED_MODEL, role_model
 from .state import Chat, Entry, Talk
 
 ELSEWHERE = "Home is open in another window, or its folder cannot be written"
@@ -64,7 +65,8 @@ def chat_wanted(m: Chat, msg: NewChat) -> Chat:
         return m
     title = msg.title[:TITLE_CHARS]
     there = new_talk(m, msg.root).set(title=title)
-    there = there.set(model=msg.model) if msg.model else there
+    model = msg.model or role_model(m, HANDED_MODEL)  # what the call names goes before the setting
+    there = there.set(model=model) if model else there
     msg.future.set_result(there.session)
     back = switch(there, m.number)
     return back.set(menu=m.menu, hist_pos=m.hist_pos, handed=(*m.handed, (there.session, title))[-HANDED_KEPT:])

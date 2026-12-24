@@ -256,9 +256,10 @@ class Compacted:
     summary: str
     history: tuple
     tokens: tuple[int, ...]
+    by: str = ""  # the model that wrote it, when it is not that of the conversation
 
 
-def compact(model: Any, history: tuple, run: int):
+def compact(model: Any, history: tuple, run: int, by: str = ""):
     """Cmd: ask the model for a summary of `history` and return the short history that replaces it."""
 
     async def summarize() -> Any:
@@ -271,6 +272,6 @@ def compact(model: Any, history: tuple, run: int):
         short = (ModelRequest(parts=[UserPromptPart(content=f"{SUMMARY_HEADER}\n{summary}")]),
                  ModelResponse(parts=[TextPart(content=SUMMARY_ACK)]))
         usage = result.usage
-        return Compacted(run, summary, short, counted_tokens(usage))
+        return Compacted(run, summary, short, counted_tokens(usage), by)
 
     return summarize

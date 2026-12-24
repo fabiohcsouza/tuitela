@@ -36,6 +36,7 @@ from .loop import cmd_loop
 from .mentions import match_files, mention_at_cursor
 from .plan import cmd_plan
 from .report import answer_for
+from .roles import FAST, role_model
 from .settings.page import cmd_agents, cmd_memory, cmd_skills
 from .state import Chat, Entry, counted
 from .tasks import change_task, cmd_tasks
@@ -169,7 +170,8 @@ def cmd_compact(m: Chat, _arg: str = ""):
         return m.add(Entry("error", NO_PROVIDER))
     m = new_run(m).set(busy=True, failed=False, started=time.monotonic(), token=None, scroll=0,
                        edits=tuple(e.set(seen=True) for e in m.edits))
-    return m, compact(resolve_model(m.model, m.providers), m.history, m.run)
+    by = role_model(m, FAST)
+    return m, compact(resolve_model(by or m.model, m.providers), m.history, m.run, by)
 
 
 def cmd_focus(m: Chat) -> Chat:

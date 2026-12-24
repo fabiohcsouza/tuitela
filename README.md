@@ -1139,6 +1139,14 @@ answers: the tools, the model and the thinking, each with a menu. Every conversa
 search and the MCP servers of the project, and you switch several without closing the menu. Each sub-agent can have a
 model too: you pick it in `/agents`, or ask the assistant for one ("open a sub-agent with haiku").
 
+In the settings (`f2`), **Model** also takes a model for each kind of work, in every conversation: a fast one for the
+summaries and `/tidy`, one for the sub-agents and one for the chats Home opens. Without one, nothing changes.
+**Permissions** lists commands that run without asking, for this project or every project. Only tests, builds,
+`git status` and `git log` can be on it (`uv run pytest`, `make test`); `grep`, `find`, `git diff` or an interpreter
+keep asking. A test command also takes files of the project and `-q`, `-v`, `-x`; nothing else is added to what you
+wrote. A line that names a secret or a place out of the project asks. Tests and builds run the project's code, though,
+which can read and change files.
+
 The row over the field has the permission mode, the cost, the time worked, and buttons for the changes, the plan, the
 tasks and the panels. While the assistant works, its plan is a list there, with the time of the current step. Under
 each answer is who wrote it, in how long and how fast.

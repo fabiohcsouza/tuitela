@@ -14,6 +14,7 @@ from ..agent.request import Request
 from ..agent.roster import models_of
 from ..agent.stream import ask
 from .chats import new_run, projects
+from .roles import AGENTS_MODEL, FAST, role_model
 from .state import ARTIFACT, Chat, Entry
 
 SPOKEN = {"user": "user", "assistant": "assistant", "tool": "tool", ARTIFACT: "assistant", "peer": "another agent"}
@@ -40,7 +41,8 @@ def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None
     req = Request(resolve_model(m.model, m.providers), masked(prompt), m.history, m.run, CancellationToken(), m.effort,
                   mode, remembered, m.root, m.session, m.mail.inbox if guest else None, m.plan,
                   said(m.entries), m.known.window, work, projects(m) if m.home else None,
-                  crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries)), m.off)
+                  crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries),
+                       rest=role_model(m, AGENTS_MODEL), fast=role_model(m, FAST)), m.off)
     m = m.set(busy=True, started=time.monotonic(), heard=0.0, token=req.token, team=req.tasks, failed=False,
               wrote=(0, 0.0),
               edits=tuple(e.set(seen=True) for e in m.edits))  # going on means they were seen

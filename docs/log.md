@@ -5,6 +5,16 @@ One entry per work session, newest first. What each release changed for users is
 
 ## 2026-12-24
 
+- Did: the settings of the chat keep commands that run without asking (`agent/grants.py`, in your folder of the state,
+  which the file tools refuse). Why not the harness's `allow` rules: a prefix alone would let an allowed `cat` read a
+  `.env`. Turns that another chat started have no list. No earlier version had this screen: "don't ask again" lasts for
+  the conversation only.
+- Bug (found by review before the commit): an allowed `grep`, `git show` or `find` read `.env` or deleted without
+  asking, since only the words were checked. Now it is a closed list (tests, builds, `git status`, `git log`), run as
+  written; tests also take project paths and quiet flags. Why not a list of bad options: it would miss one.
+- Did: a model for each kind of work (`ui/roles.py`): fast (summaries, `/tidy`), sub-agents, chats Home opens. Empty
+  keeps what was done before, and a model named in the call wins. Checked: `task check`, after a second review, which
+  added the test of the model of the chats Home opens.
 - Did: a big paste is a marker in the field of the chat (`ui/draft.py`), sent whole. The pastes stay in the `Draft` after
   the message goes, so undo works; the history on disk keeps them beside the text with the markers. Files are attached
   only for the `@` you typed, not for one inside a marked paste.

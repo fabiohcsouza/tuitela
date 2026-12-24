@@ -8,10 +8,12 @@ from functools import partial
 from tuitela import Col, Help, List, ListState, Modal, Model, Text, Update, Viewport, fx
 
 from ..agent.build import resolve_model
+from ..agent.prices import Limits
 from ..agent.upkeep import Proposal, Reviewed, left_out, review, settle
 from .changes import COLORS
 from .config import NO_PROVIDER
 from .notes import changed
+from .roles import FAST, role_model
 from .state import Chat, Entry, counted
 
 ENOUGH = 5  # conversations that ended, before it reads them by itself
@@ -70,7 +72,9 @@ def cmd_tidy(m: Chat, _arg: str = ""):
 
 
 def look_back(m: Chat, *, least: int = 0):
-    return review(resolve_model(m.model, m.providers), m.root, frozenset(t.session for t in m.talks), least=least)
+    by = role_model(m, FAST)
+    return review(resolve_model(by or m.model, m.providers), m.root, frozenset(t.session for t in m.talks),
+                  least=least, by=by)
 
 
 def tend(m: Chat):
@@ -86,7 +90,8 @@ def show(m: Chat):
 
 
 def reviewed(m: Chat, msg: Reviewed):
-    m = m.set(tidying=False, cost=m.cost + m.known.cost(msg.tokens))
+    price = m.limits.get(msg.by, Limits()) if msg.by else m.known
+    m = m.set(tidying=False, cost=m.cost + price.cost(msg.tokens))
     if msg.error:
         return m.add(Entry("error", f"could not look after the memory: {msg.error}"))
     if msg.proposals:

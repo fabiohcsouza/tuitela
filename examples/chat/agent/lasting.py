@@ -44,13 +44,15 @@ class Shortening(FallbackCompaction[Any]):
         return request_context
 
 
-def shortening(bridge: Bridge, model: Any, window: int) -> Shortening:
-    """`window`: what the provider says the model takes, in tokens; 0 when it does not say."""
+def shortening(bridge: Bridge, model: Any, window: int, fast: Any = None) -> Shortening:
+    """`window`: what the provider says the model takes, in tokens; 0 when it does not say. `fast`: the model you
+    picked for the summaries; when it fails, the one of the conversation writes it."""
     size = window or resolve_context_window(model) or SMALL_WINDOW
     full, kept = int(size * FULL), int(size * KEPT)
+    summaries = [SummarizingCompaction(model=by, max_tokens=full, keep_tokens=kept, preserve_first_user_message=False)
+                 for by in ([fast, None] if fast is not None else [None])]
     return Shortening(
-        fallback_chain=[SummarizingCompaction(max_tokens=full, keep_tokens=kept, preserve_first_user_message=False),
-                        SlidingWindowCompaction(max_tokens=full, keep_tokens=kept)],
+        fallback_chain=[*summaries, SlidingWindowCompaction(max_tokens=full, keep_tokens=kept)],
         fallback_on=(ModelAPIError, FallbackExceptionGroup, UnexpectedModelBehavior, TimeoutError),
         max_tokens=full, bridge=bridge)
 
