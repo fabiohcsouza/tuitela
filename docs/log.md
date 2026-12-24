@@ -26,6 +26,16 @@ One entry per work session, newest first. What each release changed for users is
   at its prompt with bracketed paste; one that does not say it is read by its prompt sign, once the output is quiet.
 - Did: Home archives the chats it opened (`archive_chat`). The gallery's look dialog is `fx.pick_look`, used by the chat
   too (`alt+l`). The shares of the context are one per line.
+- Did: the chat opens in Home, and Home hears of every task it gave (`ui/report.py`). A chat closed in the middle of its
+  answer saved nothing and told nobody. Now the answer is saved as far as it went, and the app writes to Home for a chat
+  that ended, failed or was closed without writing. The lists say "Quiet" after three minutes without a sign.
+- Did: commands that only read the project run without asking in `read-only` (`agent/basic.py`). Why a closed list and
+  not a pattern: what is not wholly understood asks. The agents are told to keep commands short.
+  Bug: a security review read files outside the project before this was committed, where the shell and the check were in
+  different folders: `cd link && cd ..`, `ls missing && cd src; cat ../x`, `/proc/self/cwd` → a path through a link
+  asks, and so does a `;` with a `cd` → `tests/examples/test_chat_basic.py` has each command. Its first fix let
+  `grep -v +c .env` through (`+c` is a pattern, not an option); 22,000 random commands that pass were then run in a
+  project with traps, and none read one.
 - Checked: lint, types, security, the docs build and the whole suite on Python 3.15; the library on 3.10 and the
   examples on 3.12. The ▶ with real `sh`, `bash` and `zsh`. A page change of the gallery takes 4.1 ms before and after.
 

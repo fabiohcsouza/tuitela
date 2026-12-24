@@ -1,5 +1,6 @@
 """ctrl+p in the chat: every option, by subject."""
 
+import re
 import sys
 from pathlib import Path
 
@@ -98,13 +99,16 @@ def test_help_opens_and_exit_asks_also_while_the_agent_answers():
     assert t.dialog is not None and t.model.busy
 
 
+CLOCK = re.compile(r"\d\d:\d\d:\d\d")  # in the header: the second can change between two screens
+
+
 @pytest.mark.parametrize("name", ["model", "memory"])
 def test_a_command_with_a_key_does_the_same_as_the_key(name):
     key = next(key for _, options in palette.OPTIONS for n, _, key in options if n == name)
     chosen, pressed = make_tester(), make_tester()
     chosen.press("ctrl+p").type(name).press("enter")
-    before = pressed.screen()
-    assert pressed.press(key).screen() == chosen.screen() != before
+    before = CLOCK.sub("", pressed.screen())
+    assert CLOCK.sub("", pressed.press(key).screen()) == CLOCK.sub("", chosen.screen()) != before
 
 
 def test_while_the_agent_answers_the_list_has_stop_and_leaves_out_what_waits():

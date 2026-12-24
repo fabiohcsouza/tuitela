@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from pydantic_ai import DeferredToolRequests, DeferredToolResults, RunContext
@@ -156,9 +157,9 @@ class Bridge:
     def note(self, step: Step) -> None:
         self.queue.put_nowait(step)
 
-    async def approve(self, request: PermissionRequest, *, mode: str, who: str = "") -> PermissionDecision:
+    async def approve(self, request: PermissionRequest, *, mode: str, root: Path, who: str = "") -> PermissionDecision:
         """Approver for the harness `ask_permissions` (writes and commands)."""
-        if needless(request, mode):
+        if needless(request, mode, root):
             return PermissionDecision(approved=True)
         answer = await self._ask(kind="permission", title=TITLES.get(request.action, "Allow?"),
                                  subject=request.subject, reason=request.reason or "",

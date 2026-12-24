@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-import fnmatch
 import os
 import re
 import time
 from pathlib import Path
+
+from ..agent.basic import is_secret
 
 MAX_INDEX = 5000
 INDEX_TTL = 2.0  # seconds until the folder is scanned again (new files show up in @)
@@ -14,10 +15,6 @@ MAX_MENTIONS = 10
 MAX_FILE_BYTES = 20_000
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache",
              ".ruff_cache", "dist", "build"}
-# never attach secrets, even when mentioned: matched, lowercased, against every part of the path
-SECRET_PATTERNS = (".env*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "id_ecdsa*", "id_ed25519*", ".aws", ".ssh",
-                   ".gnupg", ".git", ".netrc", ".npmrc", ".pypirc", "secrets*", "credentials*", "auth.json*",
-                   ".pydantic-ai-harness")  # the last: logs of commands, with the values they printed
 
 MENTION = re.compile(r"(?:^|(?<=\s))@(\S*)$")
 MENTIONED = re.compile(r"(?:^|(?<=\s))@(\S+)")
@@ -67,17 +64,13 @@ def match_files(root: Path, query: str) -> list[str]:
     return sorted(hits, key=rank)
 
 
-def _secret(parts: tuple[str, ...]) -> bool:
-    return any(fnmatch.fnmatchcase(part.lower(), p) for part in parts for p in SECRET_PATTERNS)
-
-
 def _readable(root: Path, name: str) -> Path | None:
     """Path of the mentioned file, if it is inside the project and not a secret (as typed or after symlinks)."""
     root = root.resolve()
     path = (root / name).resolve()
     if root not in path.parents or not path.is_file():
         return None
-    if _secret(Path(name).parts) or _secret(path.relative_to(root).parts):
+    if is_secret(Path(name).parts) or is_secret(path.relative_to(root).parts):
         return None
     return path
 

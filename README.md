@@ -1112,8 +1112,9 @@ charts at 60 fps and a long Markdown document, all at once, with the frame meter
 [Still image](assets/images/stress.svg)
 
 **Chat** (`uv run --group chat python -m examples.chat`): an AI chat that streams answers, mentions files with `@`, runs
-`/commands` on the conversation and the agent, and asks before writing files or running commands. `ctrl+p` lists every
-option by subject, each with its key. The file tools stay inside the folder of the conversation, and commands start
+`/commands` on the conversation and the agent, and asks before writing files or running commands. Short commands that
+only read the project (`ls`, `cat`, `grep`, `cd`…) run without asking. `ctrl+p` lists every option by subject, each with
+its key. The file tools stay inside the folder of the conversation, and commands start
 there. On Python 3.15 (`uv run -p 3.15 --group chat python -m examples.chat`) it opens in under a second: the libraries
 of the agent load after the first screen. Older versions load them first, which takes a few seconds.
 
@@ -1186,14 +1187,16 @@ write to each other: a message wakes an idle one, up to five times in a row unti
 then always asks first, whatever the mode of its conversation. A message nobody read before the chat closed is there
 when its conversation opens again.
 
-`alt+a` goes to Home, a chat that is always there, first in the list and apart from the projects. It opens with the app
-as you left it, and `/clear` is what empties it. Talk to it about anything, or ask it to hand a task to a project: it
+The app opens in Home, a chat that is always there, first in the list and apart from the projects, as you left it.
+`alt+a` goes back to it, and `/clear` is what empties it. Talk to it about anything, or ask it to hand a task to a project: it
 opens a chat there, in the background, and the answer comes back to it as a message. It has no files and runs no
 commands, but it reads its terminal (`f3`) as the others do. An MCP server works there once you turn it on for Home. It
 only opens chats in projects you have opened before, or in `~/.config/tuitela-chat/general` for what belongs to no
 project, up to five in one answer, and the chat it opens starts in `read-only`. When a message of another chat or a goal
 started its turn, it asks before each one. "Handed out", in the panel on the right, has the last 20 tasks with the state
-of each, and a click opens the chat. Ask it to archive a chat it opened, and it does once that chat is
+of each, and a click opens the chat. A chat that ends without writing back, fails, or is closed in the middle of the
+task makes the app tell Home, and what it had answered is saved. One with no sign from its agent for three minutes shows
+"Quiet" and for how long. Ask Home how the tasks are going, and it sees each of them, closed ones too. Ask it to archive a chat it opened, and it does once that chat is
 done. With two windows of the chat open, Home is in the first.
 
 `f6` opens the files of the project beside the conversation (in its place under 114 columns): the tree and the

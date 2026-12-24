@@ -19,8 +19,7 @@ from ..agent.config import TERMINAL
 from ..agent.fetched import readable
 from ..agent.guardrails import masked
 from ..agent.terminal import LookAtTerminal, Seen
-from .chats import switch
-from .commands import autosave
+from .chats import autosave, switch
 from .config import TERMINAL_KEY, TERMINAL_ROWS
 from .state import Chat, Entry, counted
 from .turns import begin

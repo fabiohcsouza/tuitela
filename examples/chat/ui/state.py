@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import field
 from operator import attrgetter
 from pathlib import Path
@@ -31,12 +32,23 @@ RUNNING, DONE, BROKEN, STOPPED = "running", "done", "failed", "stopped"  # of a 
 
 ARTIFACT = "artifact"  # role of a message: its name, its title in `detail`, and all of it in `received`
 
+MINUTE = 60
+QUIET_AFTER = 3 * MINUTE  # seconds without a sign of an agent at work before the lists say so
+HEARD_EVERY = 1.0  # seconds: an answer comes in many pieces, and not each one is noted
+
 T = TypeVar("T", bound="Talk")
 
 
 def counted(n: int, noun: str) -> str:
     """"1 line", "2 lines", "1,200 lines"."""
     return f"{n:,} {noun}{'' if n == 1 else 's'}"
+
+
+def lasted(seconds: float) -> str:
+    """"42s", "3m59s", "28h48m"."""
+    minutes, rest = divmod(int(seconds), MINUTE)
+    hours, left = divmod(minutes, MINUTE)
+    return f"{hours}h{left:02d}m" if hours else f"{minutes}m{rest:02d}s" if minutes else f"{rest}s"
 
 
 class Entry(Model):
@@ -179,6 +191,7 @@ class Talk(Model):
     tasks: tuple[Task, ...] = ()  # sub-agents and background commands
     mail: Mailbox = field(default_factory=Mailbox, compare=False, repr=False)  # what other conversations wrote
     handed: tuple[tuple[str, str], ...] = ()  # (session, task) of the chats this one gave a task to
+    owes: bool = False  # home gave it a task and still has no answer
     woken: int = 0  # turns started by messages of other conversations since you last wrote
     draft: Field = Field()
     # run
@@ -194,6 +207,7 @@ class Talk(Model):
     artifact: str = ""  # the one the whiteboard shows; empty: all of them
     aside: Aside | None = None  # the sub-agent whose chat is open
     started: float = 0.0  # time.monotonic() when the answer started (the status line counts the seconds)
+    heard: float = 0.0  # time.monotonic() of the last sign of its agent, to within HEARD_EVERY
     scroll: int = 0
     failed: bool = False  # the last turn ended in an error
     unseen: bool = False  # it finished while another conversation was on the screen
@@ -258,6 +272,12 @@ class Talk(Model):
     @property
     def agent_running(self) -> bool:
         return self.agent is not None and self.agent.state == RUNNING
+
+    @property
+    def quiet(self) -> float:
+        """Seconds without a sign of the agent at work, once they are many: it can be stuck, or in a long command."""
+        silence = time.monotonic() - max(self.heard, self.started)
+        return silence if self.busy and self.started and not self.asks and silence >= QUIET_AFTER else 0.0
 
     @property
     def status(self) -> str:

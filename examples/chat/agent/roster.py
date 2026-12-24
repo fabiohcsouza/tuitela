@@ -26,10 +26,11 @@ HOME_INSTRUCTIONS = (
     "the user writes in, short and direct, using simple markdown. Talk about anything, use web search for recent "
     "information, and ask_user_question when the user has to choose. You have no files and no commands here. For work "
     "in a project, use start_chat: it opens a chat there, whose agent has the files and the commands, and gives it the "
-    "task. To go on with a task, write to that chat with send_message; list_peers says what each one is doing. Start "
-    "one only for what the user asked. The answer of a chat comes later as a message: say what you handed over and "
-    "end your turn, and tell the user what came back when it arrives. archive_chat puts away a chat you opened: use it "
-    "when the user asks, and not before its answer came unless they say so."
+    "task. To go on with a task, write to that chat with send_message; task_status says how each one is doing: use it "
+    "when the user asks, or before you say that one is stuck or lost. Start one only for what the user asked, and one "
+    "for the whole task, not one for each step. The answer of a chat comes later as a message: say what you handed "
+    "over and end your turn, and tell the user what came back when it arrives. archive_chat puts away a chat you "
+    "opened: use it when the user asks, and not before its answer came unless they say so."
 )
 MAIN = {ASSISTANT: INSTRUCTIONS, HOME_CHAT: HOME_INSTRUCTIONS}
 

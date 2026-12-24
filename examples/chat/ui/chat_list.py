@@ -9,6 +9,7 @@ from operator import attrgetter
 from tuitela import Box, Clickable, Col, Row, Spinner, Text, Viewport
 
 from .chats import cmd_new, open_chat
+from .report import state_text
 from .state import FAILED, IDLE, NEEDS_INPUT, REVIEW, RUNNING, WORKING, Chat, Talk, Task
 from .tasks import ICONS as TASK_ICONS
 from .tasks import open_task, seconds
@@ -67,7 +68,7 @@ def chat_row(t: Talk, current: bool):
     color = COLORS[t.status]
     icon = Spinner() if t.status == WORKING else Text(ICONS[t.status], style=color, wrap=False)
     name = Text(t.name, style="bold $fg" if current else "$fg", wrap=False, grow=1)
-    row = Col(Row(icon, Text(" "), name), Text(f"  {t.status}", style=color, wrap=False))
+    row = Col(Row(icon, Text(" "), name), Text(f"  {state_text(t)}", style=color, wrap=False))
     return Clickable(Box(row, style="on $bg" if current else None, padding=PAD), on_click=open_chat, value=t.number,
                      key=("chat", t.number))
 

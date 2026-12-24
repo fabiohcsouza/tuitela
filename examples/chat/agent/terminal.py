@@ -28,6 +28,7 @@ RUNNING, PROMPT = "[a program is running]", "[at the prompt]"
 TOLD = (
     "The user has a terminal in this chat. A ```bash block in your answer has a ▶ button that runs it there when the "
     "user clicks it: write one, with only the commands and no prompt sign, when the user is the one to run something. "
+    "Keep it to one short command, or a few on their own lines: never a long script or a chain. "
     "read_terminal shows what is in the terminal, and with wait_seconds it waits for the output. You cannot type "
     "there. When a command they ran with ▶ ends, you are called again to read its output: end your turn "
     "after you give one."

@@ -4,7 +4,7 @@ and their agents go on: `elsewhere` gives each message to the conversation it be
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import fields
+from dataclasses import asdict, fields
 from pathlib import Path
 from typing import Any
 
@@ -17,8 +17,16 @@ from ..agent.home import general_dir
 from ..agent.mailbox import Mailbox
 from ..agent.project import look
 from ..agent.shell import STOP
-from ..agent.store import SessionLoaded, archive_project, new_session_id, saved_projects, session_saved
+from ..agent.store import (
+    SessionLoaded,
+    archive_project,
+    new_session_id,
+    save_session,
+    saved_projects,
+    session_saved,
+)
 from ..agent.stream import Compacted, Done, Failed
+from .report import answer_for, cut
 from .requests import request_dialog, settle
 from .state import FAILED, NEEDS_INPUT, Chat, Entry, Talk, counted
 
@@ -27,6 +35,15 @@ TOAST_KINDS = {NEEDS_INPUT: "warning", FAILED: "error"}
 SAVED_FIELDS = ("role", "text", "detail", "open", "received", "foot")  # what a resumed message brings back
 WAITING = "messages from other chats wait here: the agent reads them after it answers your next message"
 OTHER_FOLDER = ""  # the row of the project picker that opens a field for a path
+
+
+def autosave(m: Talk):
+    if not m.session or m.loading:
+        return None
+    usage = {"tokens": list(m.tokens), "context": m.context, "cost": m.cost, "worked": m.worked}
+    setup = {"effort": m.effort, "crew": dict(m.crew), "off": list(m.off)}
+    return save_session(m.session, m.model_name, [asdict(e) for e in m.entries], m.history, m.title, usage,
+                        str(m.root), m.plan, m.handed, setup)
 
 
 def switch(m: Chat, number: int) -> Chat:
@@ -170,7 +187,7 @@ def cmd_close(m: Chat, _arg: str = ""):
         return m, fx.toast("this chat is always here: /clear empties it")
     if m.idle and not m.commands and not m.turns_aside and not m.loop:
         return close(m)
-    lost = [] if m.idle and not m.turns_aside else ["The answer being written is lost."]
+    lost = [] if m.idle and not m.turns_aside else ["The answer being written stops there."]
     if m.commands:
         lost.append(f"{counted(len(m.commands), 'background command')} will be stopped.")
     if m.loop:
@@ -182,7 +199,8 @@ def cmd_close(m: Chat, _arg: str = ""):
 def close_tab(m: Chat, i: int):
     """The × of a tab. One that is not on the screen and has nothing going on leaves without being shown."""
     there = m.talks[i]
-    if there.number == m.number or there.home or not there.idle or there.commands or there.turns_aside or there.loop:
+    if there.number == m.number or there.home or not there.idle or there.commands or there.turns_aside or there.loop\
+            or there.owes:
         moved = open_chat(m, there.number)
         if not isinstance(moved, tuple):
             return cmd_close(m)
@@ -211,6 +229,8 @@ def dropped(m: Chat) -> Chat:
 
 
 def close(m: Chat):
+    left, told = answer_for(m, cut(m), "The user closed the chat before it ended the task.")
+    save = autosave(left) if m.busy else None
     m = dropped(m)
     stop_asides(m)
     if m.term is not None and m.term.running:
@@ -220,7 +240,7 @@ def close(m: Chat):
     before = [t.number for t in m.talks if t.number < number] or [t.number for t in m.others]
     m = switch(m, before[-1] if before[-1] < number else before[0]) if before else new_talk(m, m.root)
     m = m.set(others=tuple(t for t in m.others if t.number != number), unseen=False)
-    return m, [*stop, fx.focus("draft"), *(request_dialog(aid, request) for aid, request in m.asks)]
+    return m, [save, told, *stop, fx.focus("draft"), *(request_dialog(aid, request) for aid, request in m.asks)]
 
 
 # ---------------------------------------------------------------- projects

@@ -55,13 +55,13 @@ from pydantic_ai_harness.permissions import PermissionRule, ask_permissions
 
 from .board import show_tool
 from .bridge import FOR_EVERY_PROJECT, Bridge, Traced
-from .config import DATA, MEMORY, SEARCH_RESULTS, TERMINAL, WEB
+from .config import COMMANDS, DATA, MEMORY, SEARCH_RESULTS, TERMINAL, WEB
 from .copied import Lends
 from .crew import NO_CHOICE, Crew
 from .env import env_text, in_effect, variables
 from .goals import Purse, Work, finish_tool
 from .guardrails import final_rules, guardrails
-from .home import archive_tool, menu_text, projects_text, start_tool
+from .home import archive_tool, menu_text, projects_text, start_tool, tasks_tool
 from .hooks import load_hooks
 from .lasting import ABOUT_THE_PAST, past_tool, shortening
 from .library import OWN
@@ -151,12 +151,12 @@ def search_tool() -> Tool:
     return Tool(duckduckgo_search, name=SEARCH_TOOL, description=inner.description)
 
 
-def guards(who: str = "", *, bridge: Bridge, mode: str, remembered: MutableSet) -> list:
+def guards(who: str = "", *, bridge: Bridge, mode: str, remembered: MutableSet, root: Path) -> list:
     """What asks the person before a write or a command. `who`: the sub-agent that asks (empty: the assistant)."""
 
     def deferred(ctx, requests):
         """Tool calls that need approval: the user answers in a dialog."""
-        return ask_permissions(requests, partial(bridge.approve, mode=mode, who=who))
+        return ask_permissions(requests, partial(bridge.approve, mode=mode, root=root, who=who))
 
     rules = [PermissionRule("ask", tools=[SEARCH_TOOL], reason="web search"),
              PermissionRule("ask", tools=GENERAL_WRITES, reason=FOR_EVERY_PROJECT), *final_rules()]
@@ -179,7 +179,7 @@ def watch(bridge: Bridge, root: Path, more: list, who: str) -> list:
 def told(mine: list[str], about_env: str, skills: Known, commands: bool) -> list[str]:
     """What a sub-agent is told besides its own part: your instructions and skills, and the variables when it runs
     commands."""
-    more = (skills.for_commands, about_env) if commands else (skills.told,)
+    more = (COMMANDS, skills.for_commands, about_env) if commands else (skills.told,)
     return [text for text in (DATA, *mine, *more) if text]
 
 
@@ -194,7 +194,7 @@ def staff(ask_first: Callable[[str], list], more: list, bridge: Bridge, root: Pa
 
 def build_member(name: str, bridge: Bridge, *, mode: str, remembered: MutableSet, root: Path) -> Agent:
     """A sub-agent alone, for you to go on talking with it after the work the assistant gave it."""
-    ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered)
+    ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered, root=root)
     # the folder comes from the assistant, when it is the one that starts it
     skills = skills_for(root)
     more = [ProjectWorkspace(root, shown=skills.folders), *load_hooks(root, partial(hook_said, bridge))]
@@ -218,7 +218,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
     `inbox` are those of the conversation, for the other agents to write to it; `said`, `window` and `work` are in
     `stream.Request`. `projects`: only for the chat that is always there, those it can hand a task to. `crew`: the
     models of the sub-agents, or of the chats it opens. `off`: the tools you turned off in this conversation."""
-    ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered)
+    ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered, root=root)
     known = in_effect(variables(root))
     about_env, mine, denied = env_text(known), own_instructions(root), closed(root)
     hooks = load_hooks(root, partial(hook_said, bridge))  # after `ask_first`: they run once, for what will run
@@ -228,7 +228,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
     # not in a turn that another chat started: what is in the terminal is yours
     sees = inbox is None and TERMINAL not in off
     if projects is None:
-        main = (main_text(ASSISTANT), about_env, skills.for_commands)
+        main = (main_text(ASSISTANT), COMMANDS, about_env, skills.for_commands)
         tools = secret_tools(known, bridge)
         hands = [ProjectWorkspace(root, shown=skills.folders), FileSystem(denied_patterns=denied), shell(known)]
         bridge.models = crew.models(resolve_model)
@@ -238,7 +238,8 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
         main = (main_text(HOME_CHAT), projects_text(projects), menu_text(crew.menu), skills.told)
         hands, helpers = [], []
         asks = inbox is not None or work is not None
-        tools = [start_tool(bridge, office, projects, crew.menu, asks=asks), archive_tool(bridge, asks=asks)]
+        tools = [start_tool(bridge, office, projects, crew.menu, asks=asks), archive_tool(bridge, asks=asks),
+                 tasks_tool(bridge)]
     return Agent(
         model,
         instructions=[text for text in (*main, TOLD if sees else "", DATA, MEMORY, ABOUT_THE_PAST, *mine,

@@ -18,7 +18,8 @@ from ...agent.prices import Limits, turn_cost
 from ...agent.request import Request
 from ...agent.stream import SAID, Done, Failed, ask
 from ...agent.stream import STOPPED as ENDED_BY_YOU
-from ..commands import autosave, toggle_entry, toggle_raw
+from ..chats import autosave
+from ..commands import toggle_entry, toggle_raw
 from ..entries import joined, latest
 from ..mentions import attach_files
 from ..state import BROKEN, DONE, RUNNING, STOPPED, Chat, Entry, Task, counted

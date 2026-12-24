@@ -17,7 +17,16 @@ from pydantic_ai import Tool
 from .bridge import Bridge
 from .crew import Menu
 from .mail import Office, handle
-from .store import HOME_SESSION, SessionLoaded, load_session, new_session_id, session_path, session_saved, state_dir
+from .store import (
+    HOME_SESSION,
+    SessionLoaded,
+    how_it_ended,
+    load_session,
+    new_session_id,
+    session_path,
+    session_saved,
+    state_dir,
+)
 
 if os.name == "nt":
     import msvcrt
@@ -47,6 +56,15 @@ class ArchiveChat:
 
     run: int
     chat: str
+    future: asyncio.Future = field(compare=False)
+
+
+@dataclass(frozen=True)
+class LookAtTasks:
+    """The agent of `run` asks about the chats it gave a task to: `future` receives (session, task, how it goes) of
+    each, with an empty text for one that is closed, or None."""
+
+    run: int
     future: asyncio.Future = field(compare=False)
 
 
@@ -180,3 +198,19 @@ def archive_tool(bridge: Bridge, *, asks: bool) -> Tool:
         return f"not archived: {problem}" if problem else f"{chat} is archived"
 
     return Tool(archive_chat, requires_approval=asks)
+
+
+def tasks_tool(bridge: Bridge) -> Tool:
+    async def task_status() -> str:
+        """How each chat you gave a task to is doing: working and for how long, waiting for the user, failed and why,
+        ended, or closed before it ended."""
+        future = asyncio.get_running_loop().create_future()
+        await bridge.queue.put(LookAtTasks(bridge.run, future))
+        found = await future
+        if not found:
+            return "you gave no task to a chat"
+        lines = [f"- {handle(session)} ({task}): {how or await asyncio.to_thread(how_it_ended, session)}"
+                 for session, task, how in found]
+        return "\n".join(lines)
+
+    return Tool(task_status)

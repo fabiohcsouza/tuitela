@@ -19,7 +19,7 @@ from .chats import switch
 from .crew import model_of, short_model
 from .debug import traced
 from .entries import joined, latest
-from .state import BROKEN, DONE, RUNNING, STOPPED, Aside, Chat, Entry, Task
+from .state import BROKEN, DONE, RUNNING, STOPPED, Aside, Chat, Entry, Task, lasted
 from .tool_text import arguments, plain_args, short_result
 
 TASKS_KEPT = 30  # in the panel, the latest; one still running is never dropped
@@ -27,7 +27,6 @@ ICONS = {DONE: ("✓", "$success"), BROKEN: ("×", "$error"), STOPPED: ("■", "
 STOP_IT, LEAVE_IT = "Stop it", "Close"
 LAST_LINES = 8  # of the output, in the dialog of a running command
 TASK_WIDTH = 80
-MINUTE = 60
 
 
 def add_task(m: Chat, task: Task) -> Chat:
@@ -163,13 +162,6 @@ def stop_task(m: Chat, task_id: str):
 
 def seconds(task: Task) -> str:
     return lasted((task.ended or time.monotonic()) - task.started)
-
-
-def lasted(seconds: float) -> str:
-    """"42s", "3m59s", "28h48m"."""
-    minutes, rest = divmod(int(seconds), MINUTE)
-    hours, left = divmod(minutes, MINUTE)
-    return f"{hours}h{left:02d}m" if hours else f"{minutes}m{rest:02d}s" if minutes else f"{rest}s"
 
 
 def task_row(task: Task):

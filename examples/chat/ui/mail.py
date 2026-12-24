@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from ..agent.mail import Mailed, MailWaiting, Peer, PeerInfo, WhoIsOpen, handle, look_at_mail
-from .chats import WAITING, switch
-from .commands import autosave
+from ..agent.home import HOME
+from ..agent.mail import Mailed, MailWaiting, Peer, PeerInfo, Reported, WhoIsOpen, handle, look_at_mail
+from .chats import WAITING, autosave, switch
 from .state import NEEDS_INPUT, Chat, Entry, Talk
 from .turns import begin
 
@@ -31,10 +31,21 @@ def mailed(m: Chat, msg: Mailed):
     there = next((t for t in m.others if t.number == msg.to), None)
     if there is None:
         return m
-    m = m.set(others=tuple(t.add(Entry("peer", msg.text, m.name)) if t is there else t for t in m.others))
+    given = m.home and any(session == there.session for session, _ in m.handed)
+    got = there.add(Entry("peer", msg.text, m.name)).set(owes=there.owes or given)
+    m = m.set(others=tuple(got if t is there else t for t in m.others), owes=m.owes and msg.to != HOME)
     # saved now: a conversation that never answered would not come back with its message
     kept = next(t for t in m.others if t.number == msg.to)
     return m, [autosave(kept), look_at_mail(there.number, there.mail)]
+
+
+def reported(m: Chat, msg: Reported):
+    """Home hears of a task from the app: the chat that had it did not write."""
+    home = switch(m, HOME)
+    if not home.home:
+        return m
+    home = home.add(Entry("peer", msg.text, msg.who))
+    return switch(home, m.number), [autosave(home), look_at_mail(HOME, home.mail)]
 
 
 def mail_waiting(m: Chat, msg: MailWaiting):

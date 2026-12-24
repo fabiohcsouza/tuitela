@@ -5,16 +5,18 @@ the user's words."""
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
-from uuid import NAMESPACE_OID, uuid5
+from uuid import NAMESPACE_OID, uuid4, uuid5
 
 from pydantic_ai_harness.peers import PeerDelivery, PeerInfo, PeerMessage, PeerSender
 
 from .bridge import Bridge
 from .mailbox import Mailbox
+from .store import HOME_SESSION
 
 
 class Peer(NamedTuple):  # a dataclass would load the harness here, to look at the types
@@ -47,6 +49,14 @@ class MailWaiting:
     """Conversation `number` has messages its agent has not read."""
 
     number: int
+
+
+@dataclass(frozen=True)
+class Reported:
+    """The app wrote to home for the chat `who`, which did not; the message is in the inbox of home."""
+
+    who: str
+    text: str
 
 
 def handle(session: str) -> str:
@@ -83,6 +93,20 @@ class Office:
         if delivery.status != "refused":
             await self.bridge.queue.put(Mailed(self.bridge.run, there.number, text))
         return delivery
+
+
+def report(mail: Mailbox, session: str, root: Path, who: str, text: str):
+    """Cmd: a message to home, whose inbox is `mail`, in the name of a chat that had a task."""
+
+    async def write() -> Reported:
+        me = PeerSender(id=session, handle=handle(session), workspace=str(root))
+        message = PeerMessage(id=uuid4().hex, sender=me, recipient=HOME_SESSION, text=text,
+                              sent_at=datetime.now(timezone.utc))
+        with contextlib.suppress(OSError):  # it cannot be kept: home still shows it
+            await mail.inbox.receive(message)
+        return Reported(who, text)
+
+    return write
 
 
 def look_at_mail(number: int, mail: Mailbox):

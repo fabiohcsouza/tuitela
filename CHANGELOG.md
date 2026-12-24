@@ -39,6 +39,11 @@ change in any minor version.
   started with ▶ ends, the assistant goes on from its output.
 - Chat: `alt+l` changes the look (theme, borders, tabs, fields, spinner), which is kept between runs.
 - Chat: Home archives the chats it opened, when you ask.
+- Chat: it opens in Home. Home hears of every task it gave: when the chat ends without writing back, fails or is closed
+  in the middle, the app tells it, and an answer that was cut is saved as far as it went. The lists show an agent that
+  gives no sign for three minutes, and Home can say how each task is going.
+- Chat: short commands that only read the project (`ls`, `cat`, `grep`, `cd`…) run without asking in `read-only`. The
+  agents are told to keep their commands short.
 - Chat: "archive" in `ctrl+p` takes chats and projects off the lists, and "bring back" returns them.
 - Chat: the settings (`f2`) are a window with sections and a search, and come back where they were after a file they opened.
 - Chat: `ctrl+p` lists every option by subject, each with its key. It had only the help, the theme and quit. The `/`

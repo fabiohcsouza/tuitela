@@ -15,9 +15,9 @@ from ..agent.background import CommandSeen
 from ..agent.bridge import Ask, Changed, Drawn, GoalMet, LoopSaid, ServerSeen, Shortened, Traced
 from ..agent.fetched import Fetched
 from ..agent.guardrails import masked
-from ..agent.home import ArchiveChat, HomeLoaded, NewChat
+from ..agent.home import ArchiveChat, HomeLoaded, LookAtTasks, NewChat
 from ..agent.machine import Machine, ServerStopped
-from ..agent.mail import Mailed, MailWaiting, WhoIsOpen, look_at_mail
+from ..agent.mail import Mailed, MailWaiting, Reported, WhoIsOpen, look_at_mail
 from ..agent.models import ModelsFailed, ModelsLoaded
 from ..agent.prices import turn_cost
 from ..agent.project import look
@@ -79,14 +79,15 @@ from .entries import call_of, drawn, joined, latest
 from .fetched import fetched
 from .goals import after_turn, goal_met
 from .goals import ended as goals_ended
-from .home import chat_wanted, cmd_home, home_loaded
+from .home import chat_wanted, cmd_home, home_loaded, look_at_tasks
 from .intro import end_intro
 from .loop import LOOK, after_run, look_at_loops, loop_said, run_stopped
 from .machine import LOOK_EVERY, look_again, looked, server_stopped
-from .mail import mail_waiting, mailed, who_is_open
+from .mail import mail_waiting, mailed, reported, who_is_open
 from .mentions import attach_files
 from .palette import Chosen, open_palette, run_option
 from .plan import current_step
+from .report import answer_for
 from .requests import request_dialog, settle
 from .settings.page import (
     PROVIDERS,
@@ -101,7 +102,7 @@ from .settings.page import (
 from .settings.rows import cmd_look
 from .settings.update import settings
 from .side.update import follow_up, side
-from .state import Chat, Edit, Entry, Talk, Task, counted
+from .state import HEARD_EVERY, Chat, Edit, Entry, Talk, Task, counted
 from .tasks import (
     agent_said,
     assigned,
@@ -181,11 +182,13 @@ def send_prompt(m: Chat):
 @update.on((Delta, Thought, ToolCall, ToolResult, Changed, Drawn, Ask, Done, Failed, Compacted, TaskAssigned, TaskSaid,
             TaskDetached, TaskEnded, WhoIsOpen, Mailed, Traced, Planned,
             Shortened, GoalMet, LoopSaid, NewChat, ServerSeen, LookAtTerminal,
-            ArchiveChat))
+            ArchiveChat, LookAtTasks))
 def by_run(m: Chat, msg):
     """Each message goes to the conversation whose agent sent it; one from an answer already dropped goes nowhere."""
     if msg.run == m.run:
-        return None  # None: goes on to the right handler
+        now = time.monotonic()
+        # None: goes on to the right handler
+        return update(m.set(heard=now), msg) if now - m.heard >= HEARD_EVERY else None
     task = answering(m, msg.run)
     if task is not None:
         return follow_up(m, task, msg)
@@ -196,7 +199,7 @@ def by_run(m: Chat, msg):
         settle(msg)  # deny it, so the agent can finish
     if isinstance(msg, WhoIsOpen) and not msg.future.done():
         msg.future.set_result(())
-    if isinstance(msg, (NewChat, LookAtTerminal, ArchiveChat)) and not msg.future.done():
+    if isinstance(msg, (NewChat, LookAtTerminal, ArchiveChat, LookAtTasks)) and not msg.future.done():
         msg.future.set_result(None)
     return m
 
@@ -280,7 +283,10 @@ def on_done(m: Chat, msg: Done):
         return m, [answer, autosave(m)]
     m, upkeep = tend(after_run(follows or m))
     m, answer = wake(m)
-    return m, [answer, autosave(m), None if m.busy else look_at_mail(m.number, m.mail), upkeep]
+    told = None
+    if m.owes and not m.busy and not m.mail.left():  # with a message to read, it is not over
+        m, told = answer_for(m, m, "It ended its turn without writing to you.")
+    return m, [answer, autosave(m), None if m.busy else look_at_mail(m.number, m.mail), upkeep, told]
 
 
 @update.on(Shortened)
@@ -313,7 +319,8 @@ def on_failed(m: Chat, msg: Failed):
     m = traced(m, Traced(msg.run, "error", "the turn ended", msg.error))
     looped = m.loop is not None
     m = run_stopped(goals_ended(m, "the turn failed"), "the turn failed")
-    return m, [autosave(m), look_at_mail(m.number, m.mail) if looped and m.loop is None else None]
+    m, told = answer_for(m, m, "The user stopped it." if msg.error == STOPPED else f"It failed: {msg.error}")
+    return m, [autosave(m), look_at_mail(m.number, m.mail) if looped and m.loop is None else None, told]
 
 
 # ---------------------------------------------------------------- sub-agents, background commands, other chats
@@ -336,6 +343,8 @@ update.on(LookAtTerminal)(look_at_terminal)
 update.on(ShellReady)(shell_ready)
 update.on(CommandOver)(command_over)
 update.on(ArchiveChat)(archive_wanted)
+update.on(LookAtTasks)(look_at_tasks)
+update.on(Reported)(reported)
 update.on(Mailed)(mailed)
 update.on(MailWaiting)(mail_waiting)
 

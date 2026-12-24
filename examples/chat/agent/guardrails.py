@@ -4,11 +4,14 @@ cannot be undone asks first, and an agent that goes round in circles is told so.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from pydantic_ai_harness import DetectLoops
 from pydantic_ai_harness.guardrails import GuardrailResult, ToolCallInfo, ToolGuardrail
 from pydantic_ai_harness.guardrails.detectors import for_tool_result_text, redact_secrets
 from pydantic_ai_harness.permissions import DEFAULT_ASK_COMMANDS, PermissionRequest, PermissionRule
+
+from .basic import is_basic
 
 # Other people see it, or it cannot be brought back. The Shell itself refuses rm, dd and the like.
 # shortcut: this reads the text of the command, so a script can hide one; run the agent in a container to stop that
@@ -48,10 +51,15 @@ def is_final(request: PermissionRequest) -> bool:
     return request.reason == CANNOT_UNDO or (request.action == "command" and len(request.subject) > MAX_COMMAND)
 
 
-def needless(request: PermissionRequest, mode: str) -> bool:
-    """With rules for commands, the harness also asks about any command with a `$`, where the shell could put one of
-    them. Outside `read-only` that would be most of them: only what the mode itself asks about does."""
-    if request.action != "command" or mode == "read-only" or is_final(request):
+def needless(request: PermissionRequest, mode: str, root: Path) -> bool:
+    """What only reads inside the project does not ask, as reading a file does not (`agent/basic.py`). With rules for
+    commands, the harness also asks about any command with a `$`, where the shell could put one of them. Outside
+    `read-only` that would be most of them: only what the mode itself asks about does."""
+    if request.action != "command" or is_final(request):
+        return False
+    if is_basic(request.subject, root):
+        return True
+    if mode == "read-only":
         return False
     listed = mode == "auto" and any(re.search(pattern, request.subject) for pattern in DEFAULT_ASK_COMMANDS)
     return not listed and "\\\n" not in request.subject  # a word cut in two lines: the harness only sees the halves

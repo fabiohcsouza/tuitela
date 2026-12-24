@@ -12,8 +12,8 @@ from .commands import next_mode
 from .config import BOARD_KEY, DEBUG_KEY, FILES_KEY, FOCUS_KEY, TERMINAL_KEY
 from .palette import run_option
 from .plan import cmd_plan, progress, step_row
-from .state import Chat
-from .tasks import cmd_tasks, lasted
+from .state import Chat, lasted
+from .tasks import cmd_tasks
 
 MODE_COLORS = {"read-only": "$success", "auto": "$warning", "full": "$error"}
 PLAN_ROWS = 5  # of the box: the steps around the current one

@@ -41,7 +41,7 @@ def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None
                   mode, remembered, m.root, m.session, m.mail.inbox if guest else None, m.plan,
                   said(m.entries), m.known.window, work, projects(m) if m.home else None,
                   crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries)), m.off)
-    m = m.set(busy=True, started=time.monotonic(), token=req.token, team=req.tasks, failed=False,
+    m = m.set(busy=True, started=time.monotonic(), heard=0.0, token=req.token, team=req.tasks, failed=False,
               wrote=(0, 0.0),
               edits=tuple(e.set(seen=True) for e in m.edits))  # going on means they were seen
     return m, ask(req)

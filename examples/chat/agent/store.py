@@ -26,6 +26,7 @@ from .warm import load_libraries
 
 MAX_PROMPTS = 500
 MAX_SESSIONS_LISTED = 50
+ENDING_SHOWN = 200  # characters of the last answer, in a line about a conversation
 TITLE_CHARS = 60
 HOME_SESSION = "home"  # the chat that is always there (home.py): never in the lists of the saved ones
 CHARS_PER_TOKEN = 4  # rough size of a token, to estimate the context of old sessions
@@ -229,6 +230,21 @@ def archived_path(session_id: str) -> Path:
 
 def session_saved(session_id: str) -> bool:
     return session_path(session_id).exists() or archived_path(session_id).exists()
+
+
+def how_it_ended(session_id: str) -> str:
+    """One line about a conversation that is not open, from the last thing in its file."""
+    archived = not session_path(session_id).exists()
+    try:
+        path = archived_path(session_id) if archived else session_path(session_id)
+        entries = [e for e in json.loads(path.read_text(encoding="utf-8"))["entries"] if e["role"] != "info"]
+        last = (entries[-1]["role"], " ".join(entries[-1]["text"].split())[:ENDING_SHOWN]) if entries else ("", "")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return "closed, and its file cannot be read"
+    where = "archived" if archived else "closed"
+    if last[0] == "assistant":
+        return f"{where}. The last it said: {last[1]}"
+    return f"{where} before it ended" + (f": {last[1]}" if last[0] == "error" else "")
 
 
 def _saved() -> list[tuple[str, dict]]:

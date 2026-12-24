@@ -1122,7 +1122,8 @@ frames.
 [Imagem parada](assets/images/stress.svg)
 
 **Chat** (`uv run --group chat python -m examples.chat`): um chat com IA que transmite as respostas, menciona arquivos
-com `@`, roda `/comandos` sobre a conversa e o agente, e pergunta antes de gravar arquivos ou rodar comandos. `ctrl+p`
+com `@`, roda `/comandos` sobre a conversa e o agente, e pergunta antes de gravar arquivos ou rodar comandos. Os
+comandos curtos que só leem o projeto (`ls`, `cat`, `grep`, `cd`…) rodam sem perguntar. `ctrl+p`
 lista todas as opções por assunto, cada uma com a sua tecla. As ferramentas de arquivo ficam dentro da pasta da
 conversa, e os comandos começam nela. No Python 3.15 (`uv run -p 3.15 --group chat python -m examples.chat`) ele abre
 em menos de um segundo: as bibliotecas do agente carregam depois da primeira tela. As versões anteriores carregam tudo
@@ -1198,14 +1199,17 @@ para o outro: uma mensagem acorda um que está parado, até cinco vezes seguidas
 faz nessa hora sempre pergunta antes, seja qual for o modo da conversa. Uma mensagem que ninguém leu antes de o chat
 fechar está lá quando a conversa dela abre de novo.
 
-`alt+a` vai para o Home, um chat que está sempre lá, o primeiro da lista e separado dos projetos. Ele abre com o app do
-jeito que você deixou, e é o `/clear` que o esvazia. Converse com ele sobre qualquer coisa, ou peça para passar uma
+O app abre no Home, um chat que está sempre lá, o primeiro da lista e separado dos projetos, do jeito que você o
+deixou. `alt+a` volta para ele, e é o `/clear` que o esvazia. Converse com ele sobre qualquer coisa, ou peça para passar uma
 tarefa a um projeto: ele abre um chat lá, em segundo plano, e a resposta volta para ele como mensagem. Ele não tem
 arquivos nem roda comandos, mas lê o terminal dele (`f3`) como os outros. Um servidor MCP funciona lá depois que você o
 liga para o Home. Só abre chats em projetos que você já abriu, ou em `~/.config/tuitela-chat/general` para o que não é
 de nenhum projeto, até cinco por resposta, e o chat que ele abre começa em `read-only`. Quando a mensagem de outro chat
 ou uma meta começou o turno dele, ele pergunta antes de abrir cada um. "Handed out", no painel da direita, tem as
-últimas 20 tarefas com o estado de cada uma, e um clique abre o chat. Peça para ele arquivar um chat que ele abriu,
+últimas 20 tarefas com o estado de cada uma, e um clique abre o chat. Quando um chat termina sem
+escrever de volta, falha ou é fechado no meio da tarefa, o app avisa o Home, e o que ele já tinha respondido fica salvo.
+Um que está há três minutos sem sinal do agente mostra "Quiet" e há quanto tempo. Pergunte ao Home como vão as tarefas:
+ele vê cada uma, inclusive as fechadas. Peça para ele arquivar um chat que ele abriu,
 e ele arquiva quando esse chat tiver terminado. Com duas janelas do chat abertas, o Home fica na primeira.
 
 `f6` abre os arquivos do projeto ao lado da conversa (no lugar dela com menos de 114 colunas): a árvore e as prévias

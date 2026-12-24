@@ -1,0 +1,132 @@
+"""The commands that run without asking in every mode: they only read, inside the project, what the file tools of an
+agent read without asking too. A command is one of them only when all of it is understood; any other asks."""
+
+from __future__ import annotations
+
+import fnmatch
+import os
+import re
+import shlex
+from pathlib import Path
+from typing import NamedTuple
+
+from .env import in_effect, variables
+from .store import state_dir
+
+# never read out by a command nobody was asked about, nor attached with @: against every part of the path, in any case
+SECRET_PATTERNS = (".env*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "id_ecdsa*", "id_ed25519*", ".aws", ".ssh",
+                   ".gnupg", ".git", ".netrc", ".npmrc", ".pypirc", "secrets*", "credentials*", "auth.json*",
+                   ".pydantic-ai-harness")  # the last: logs of commands, with the values they printed
+NOTHING, NAMES, CONTENT, ANYTHING = "nothing", "names", "content", "anything"  # what the words after a command can be
+
+
+class Basic(NamedTuple):
+    flags: str  # the letters after a dash; the ones that write, wait or follow links are left out
+    words: str
+    skipped: int = 0  # words before the paths
+
+
+BASIC = {"pwd": Basic("", NOTHING), "ls": Basic("1ACFGQRSUXacdghiklmnopqrstux", NAMES),
+         "tree": Basic("CDFLadfhpstr", NAMES), "du": Basic("abcdhkmsx", NAMES), "df": Basic("BHPTahiklm", NAMES),
+         "cat": Basic("AETbenstv", CONTENT), "head": Basic("0123456789cnqv", CONTENT),
+         "tail": Basic("0123456789cnqv", CONTENT), "wc": Basic("Lclmw", CONTENT),
+         "grep": Basic("EFGHchilnoqsvwx", CONTENT, 1), "echo": Basic("", ANYTHING), "which": Basic("a", NAMES),
+         "whoami": Basic("", NOTHING), "uname": Basic("amnoprsv", NOTHING), "date": Basic("u", NOTHING)}
+CHANGE_FOLDER = "cd"
+DEEP = ("tree", "du")  # they list all there is under a folder, as `ls -R` does
+QUIET = re.compile(r"\s2>(?:/dev/null|&1)(?=\s|;|$)")  # the only redirections: they write no file
+STEP, PIPE = re.compile(r"&&|;"), "|"
+# what the shell would turn into something else, or another way of joining commands
+SPECIAL = re.compile(r"[$`\\<>(){}~*?\[\]#!&]")
+
+
+def is_secret(parts: tuple[str, ...]) -> bool:
+    return any(fnmatch.fnmatchcase(part.casefold(), p) for part in parts for p in SECRET_PATTERNS)
+
+
+def is_basic(command: str, root: Path) -> bool:
+    """Whether the command only reads, and only inside `root`, where it starts."""
+    steps = _steps(command)
+    if steps is None:
+        return False
+    try:
+        given = {v.name: v.value for v in in_effect(variables(root)) if not v.hidden}
+    except (OSError, ValueError):
+        return False
+    path = given.get("PATH", os.environ.get("PATH", os.defpath)).split(os.pathsep)
+    root = here = root.resolve()
+    for piped in steps:
+        if len(piped) == 1 and piped[0][:1] == [CHANGE_FOLDER]:
+            here = _inside(piped[0][1:], here, root)
+            # after a `;` the rest runs though a `cd` failed, and in another folder than the one looked at here
+            if here is None or ";" in command or "CDPATH" in given:
+                return False
+        elif not all(_reads(words, here, root) and _is_of_the_system(words[0], path, root) for words in piped):
+            return False
+    return True
+
+
+def _steps(command: str) -> list[list[list[str]]] | None:
+    """The words of each command: those joined by a pipe, in each step. None when the shell would do more with them."""
+    if os.name == "nt" or not command.isprintable():
+        return None
+    if "'" not in command and '"' not in command:
+        command = QUIET.sub("", command)
+    if SPECIAL.search(command.replace("&&", "")):
+        return None
+    try:  # a separator inside quotes leaves them open, which shlex refuses
+        return [[shlex.split(part) for part in step.split(PIPE)] for step in STEP.split(command)]
+    except ValueError:
+        return None
+
+
+def _inside(words: list[str], here: Path, root: Path) -> Path | None:
+    """The folder `cd` goes to; None when it is not one of the project."""
+    if len(words) != 1 or words[0].startswith("-"):
+        return None
+    if not _allowed(words[0], here, root, content=False):
+        return None
+    there = (here / words[0]).resolve()
+    return there if there.is_dir() else None
+
+
+def _is_of_the_system(name: str, path: list[str], root: Path) -> bool:
+    """Whether the shell would run the program of the computer, and not one of the project with the same name."""
+    return all(os.path.isabs(folder) and not (Path(folder).resolve().is_relative_to(root)
+                                              and os.path.lexists(Path(folder, name))) for folder in path)
+
+
+def _reads(words: list[str], here: Path, root: Path) -> bool:
+    known = BASIC.get(words[0]) if words else None
+    if known is None:
+        return False
+    if words[0] == "echo":
+        return True
+    flags = [w for w in words[1:] if w.startswith("-") and w != "-"]
+    paths = [w for w in words[1:] if w not in flags]
+    if any(set(flag[1:]) - set(known.flags) or flag == "--" for flag in flags):
+        return False
+    if any(w.startswith("+") and not w[1:].isdecimal() for w in paths):  # `tail +5f` is an option too, and waits
+        return False
+    if known.words == NOTHING:
+        return not paths
+    if words[0] in DEEP or "R" in "".join(flags):
+        # a number can be the value of an option, and then the listing is of this folder
+        listed = paths if any(not path.isdecimal() for path in paths) else [*paths, "."]
+        if any(state_dir().resolve().is_relative_to((here / path).resolve()) for path in listed):
+            return False
+    return all(_allowed(path, here, root, content=known.words == CONTENT) for path in paths[known.skipped:])
+
+
+def _allowed(name: str, here: Path, root: Path, *, content: bool) -> bool:
+    """Whether the path is in the project, out of the state of the chat, and no secret. Never through a link: the
+    shell goes back from one by the path as written, and those of /proc lead elsewhere for each program."""
+    try:
+        path = (here / name).resolve()
+    except (OSError, RuntimeError):  # a loop of links
+        return False
+    if path != Path(os.path.normpath(here / name)) or not path.is_relative_to(root):
+        return False
+    if path.is_relative_to(state_dir().resolve()):
+        return False
+    return not content or not is_secret(path.relative_to(root).parts)

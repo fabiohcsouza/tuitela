@@ -20,13 +20,16 @@ from chat.agent.bridge import Ask, Bridge
 from chat.agent.goals import Work
 from chat.agent.home import HOME, MAX_STARTED, ArchiveChat, NewChat, archive_tool, general_dir, home_dir, load_home
 from chat.agent.mail import Mailed, MailWaiting
+from chat.agent.mailbox import Mailbox
 from chat.agent.providers import PRESETS
 from chat.agent.request import Request
 from chat.agent.stream import Done, Failed, ask
+from chat.ui import closing
 from chat.ui.chats import projects, switch
 from chat.ui.commands import autosave
 from chat.ui.connect import use_model
 from chat.ui.home import home_talk
+from chat.ui.report import CUT
 from chat.ui.state import NEEDS_INPUT, Chat, Entry
 from chat.ui.update import send_prompt, update
 from chat.ui.view import view
@@ -250,6 +253,33 @@ def ask_home(script: Script, done, **kw) -> Chat:
 
 def reported(m: Chat) -> bool:
     return m.idle and bool(m.entries) and m.entries[-1].text == "it says: login is fixed"
+
+
+def test_the_app_closed_in_the_middle_of_a_task_leaves_word_of_it(monkeypatch):
+    monkeypatch.setattr(closing, "CLOSED_BY", ())  # the signals stay as pytest has them
+
+    async def model(messages, info: AgentInfo):
+        if "start_chat" not in {t.name for t in info.function_tools}:
+            yield "looking into it"
+            await asyncio.sleep(SOON)
+        elif any(isinstance(p, ToolReturnPart) for m in messages for p in m.parts):
+            yield "handed over"
+        else:
+            yield {0: DeltaToolCall("start_chat", json.dumps({"project": "api", "task": TASK}))}
+
+    app = chat_app(model=FunctionModel(stream_function=model))
+
+    async def pilot(p):
+        await until(p, lambda m: not at_home(m).loading)
+        await p.press("alt+a")
+        await p.type("hand it over")
+        await p.press("enter")
+        await until(p, lambda m: m.idle and any(e.text == "looking into it" for t in m.others for e in t.entries))
+
+    closing.run(app, autopilot=pilot, headless=True)
+    there = next(t for t in app.model.talks if t.number == 2)
+    assert store.how_it_ended(there.session) == f"closed before it ended: {CUT}"
+    assert "looking into it" in Mailbox(store.HOME_SESSION).left()[0][1]
 
 
 def test_a_task_opens_a_chat_in_the_project_and_its_answer_comes_back():

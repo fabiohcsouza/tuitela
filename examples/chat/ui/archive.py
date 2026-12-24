@@ -20,8 +20,7 @@ from ..agent.store import (
     list_sessions,
     load_session,
 )
-from .chats import close_tab, moved_to, open_project, projects
-from .commands import autosave
+from .chats import autosave, close_tab, moved_to, open_project, projects
 from .state import Chat, Talk
 
 CHAT, PROJECT = "chat:", "project:"  # what a row of the lists stands for

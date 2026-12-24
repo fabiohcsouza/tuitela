@@ -24,19 +24,20 @@ from tuitela import (
 from ..agent.build import resolve_model
 from ..agent.config import EFFORTS, MODES
 from ..agent.providers import provider_of
-from ..agent.store import list_sessions, load_session, save_prefs, save_session
+from ..agent.store import list_sessions, load_session, save_prefs
 from ..agent.stream import compact
 from .bench.update import unsaved
 from .changes import cmd_changes
-from .chats import cmd_close, cmd_new, dropped, new_run, stop_asides
+from .chats import autosave, cmd_close, cmd_new, dropped, new_run, stop_asides
 from .config import NO_PROVIDER
 from .connect import use_model
 from .goals import cmd_goals
 from .loop import cmd_loop
 from .mentions import match_files, mention_at_cursor
 from .plan import cmd_plan
+from .report import answer_for
 from .settings.page import cmd_agents, cmd_memory, cmd_skills
-from .state import Chat, Entry, Talk, counted
+from .state import Chat, Entry, counted
 from .tasks import change_task, cmd_tasks
 from .tidy import cmd_tidy
 
@@ -134,10 +135,13 @@ def do_clear(m: Chat):
     stop_asides(m)
     if m.busy:  # a loop or a message began a turn while the question was open
         m = dropped(m)
+    m, told = answer_for(m, m, "The user cleared the chat.")
     # a background command goes on, so it stays in sight
     m = m.set(entries=(), history=(), tokens=(0, 0), context=0, cost=0.0, last_cost=0.0, worked=0.0, shares=(),
               scroll=0, title="", edits=(), failed=False, unseen=False, tasks=m.commands, plan=(), trace=ListState(),
               woken=0, quest=None, loop=None, handed=(), aside=None, artifact="")
+    if told is not None:
+        return m, told
     return (m, autosave(m)) if m.home else m  # home opens again with what its file has
 
 
@@ -155,15 +159,6 @@ def renamed(m: Chat, name: str):
     """The name typed in the rename dialog; empty goes back to the first prompt."""
     m = cmd_rename(m, name) if name.strip() else m.set(title="")
     return m, autosave(m)
-
-
-def autosave(m: Talk):
-    if not m.session or m.loading:
-        return None
-    usage = {"tokens": list(m.tokens), "context": m.context, "cost": m.cost, "worked": m.worked}
-    setup = {"effort": m.effort, "crew": dict(m.crew), "off": list(m.off)}
-    return save_session(m.session, m.model_name, [asdict(e) for e in m.entries], m.history, m.title, usage,
-                        str(m.root), m.plan, m.handed, setup)
 
 
 def cmd_compact(m: Chat, _arg: str = ""):

@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from tuitela import Clickable, Row, Text, fx
 
-from ..agent.home import HOME, HomeLoaded, NewChat, claim_home, home_dir
+from ..agent.home import HOME, HomeLoaded, LookAtTasks, NewChat, claim_home, home_dir
 from ..agent.mail import look_at_mail
 from ..agent.mailbox import Mailbox
 from ..agent.project import look
 from ..agent.store import HOME_SESSION, TITLE_CHARS, load_session
 from .chat_list import COLORS
-from .chats import new_talk, open_chat, restored, switch, with_mail
-from .commands import autosave
+from .chats import autosave, new_talk, open_chat, restored, switch, with_mail
+from .report import how_it_goes, state_text
 from .state import Chat, Entry, Talk
 
 ELSEWHERE = "Home is open in another window, or its folder cannot be written"
@@ -44,6 +44,11 @@ def home_loaded(m: Chat, msg: HomeLoaded):
     return switch(m, here), [autosave(m) if new or title else None, look_at_mail(HOME, m.mail) if came else None]
 
 
+def at_home(m: Chat) -> Chat:
+    """The chat opens there, unless another window has it or there is an error to see first."""
+    return m if m.entries else switch(m, HOME)
+
+
 def cmd_home(m: Chat):
     """alt+a: go to the chat that is always there."""
     return open_chat(m, HOME) if any(t.home for t in m.talks) else (m, fx.toast(ELSEWHERE, "warning"))
@@ -65,6 +70,15 @@ def chat_wanted(m: Chat, msg: NewChat) -> Chat:
     return back.set(menu=m.menu, hist_pos=m.hist_pos, handed=(*m.handed, (there.session, title))[-HANDED_KEPT:])
 
 
+def look_at_tasks(m: Chat, msg: LookAtTasks) -> Chat:
+    """Side effect on purpose: answers the agent that waits. It reads itself how the closed ones ended."""
+    if not msg.future.done():
+        chats = {t.session: t for t in m.talks}
+        msg.future.set_result(tuple(
+            (session, title, how_it_goes(chats[session]) if session in chats else "") for session, title in m.handed))
+    return m
+
+
 def open_handed(m: Chat, session: str):
     """The chat with the task; one that was closed comes back from its file."""
     there = next((t for t in m.talks if t.session == session), None)
@@ -73,10 +87,11 @@ def open_handed(m: Chat, session: str):
 
 def handed_rows(m: Chat) -> list:
     """The latest first, each with the state of its chat."""
-    states = {t.session: t.status for t in m.talks}
+    chats = {t.session: t for t in m.talks}
     rows = []
     for session, title in reversed(m.handed):
-        status = states.get(session, CLOSED)
-        row = Row(Text(title, wrap=False, grow=1), Text(f" {status}", style=COLORS.get(status, "$muted"), wrap=False))
+        there = chats.get(session)
+        status, color = (state_text(there), COLORS[there.status]) if there else (CLOSED, "$muted")
+        row = Row(Text(title, wrap=False, grow=1), Text(f" {status}", style=color, wrap=False))
         rows.append(Clickable(row, on_click=open_handed, value=session, key=("handed", session), tip="open the chat"))
     return rows
