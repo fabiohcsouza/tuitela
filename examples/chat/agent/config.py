@@ -48,6 +48,10 @@ COMMANDS = (
     "wildcard, no redirection to a file, and && instead of ; after a cd: prefer them to a longer command that asks."
 ))
 MEMORY = "Save to memory only what later conversations need, never a secret."
+ABOUT_APP = (  # said with the tool app_help
+    "You run inside tuitela chat. Before you answer about the app itself (keys, commands, screens, settings, "
+    "permissions, its files), look it up with app_help; if it does not say, answer that you do not know."
+)
 
 # model thinking (OpenRouter `reasoning.effort`)
 EFFORTS = (("off", "no thinking"), ("low", "thinks a little"), ("medium", "thinks more"), ("high", "thinks a lot"))

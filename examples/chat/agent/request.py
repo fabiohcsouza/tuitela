@@ -3,7 +3,7 @@ for the libraries of the agent."""
 
 from __future__ import annotations
 
-from collections.abc import MutableSet
+from collections.abc import Callable, MutableSet
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -41,6 +41,7 @@ class Request:
     off: tuple[str, ...] = ()  # the tools it goes without: WEB, TERMINAL, or the name of an MCP server
     outbox: Any = None  # the `Outbox` of the conversation
     steered: bool = True  # this turn reads it
+    manual: Callable[[str], str] | None = None  # what app_help says about the chat itself
     member: str = ""  # the sub-agent that answers, by its name, instead of the assistant
     tasks: DelegationTasks = field(default_factory=DelegationTasks)  # its sub-agents: `tasks.cancel(id)` stops one
     gate: Gate | None = None  # what the screen changes; None: `mode` for the whole turn

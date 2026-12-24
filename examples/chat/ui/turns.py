@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from functools import partial
 
 from pydantic_ai import CancellationToken
 from pydantic_ai.messages import ModelRequest, UserPromptPart
@@ -55,10 +56,10 @@ def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None
                   said(m.entries), m.known.window, work, projects(m) if m.home else None,
                   crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries),
                        rest=role_model(m, AGENTS_MODEL), fast=role_model(m, FAST)), m.off,
-                  outbox=m.outbox, steered=not guest, gate=gate, home=bool(home), checkpoint=checkpoint)
+                  outbox=m.outbox, steered=not guest, gate=gate, home=bool(home), checkpoint=checkpoint,
+                  manual=partial(m.manual, m) if m.manual else None)
     m = m.set(busy=True, paused="", careful=False, gate=gate, turn_mode=mode, started=time.monotonic(), heard=0.0,
-              token=req.token,
-              team=req.tasks, failed=False,
+              token=req.token, team=req.tasks, failed=False,
               wrote=(0, 0.0),
               edits=tuple(e.set(seen=True) for e in m.edits))  # going on means they were seen
     return m, ask(req)

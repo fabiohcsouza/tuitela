@@ -50,6 +50,10 @@ One entry per work session, newest first. What each release changed for users is
   closing to update lost every agent. A call with no result is marked interrupted and never run by the app; a turn that
   had other permissions than its chat goes on asking. Checked: `tests/examples/test_chat_resume.py` and `task check`;
   not tried by hand in a terminal.
+- Did: the agents of the chat look up the chat itself with `app_help` (`ui/manual.py`, `agent/about.py`). Why: Home could
+  not say which key switches the permission mode. The text is built when asked, from the lists of shortcuts and commands,
+  the rows of the settings and the chapter of the README, so nothing is written twice and only one line goes in every
+  request → a shortcut left out of the lists fails `test_every_shortcut_of_the_app_is_in_the_help`.
 - Did: the output of the terminal can be selected, a ▶ runs the commands of an answer in it (`ui/terminal.py`), and the
   assistant reads it (`agent/terminal.py`). Why a click and not a tool that types: your shell is outside the permission
   dialog and the sandbox. A long line of a block was cut on the screen, and the cut part would have run → a block with

@@ -16,6 +16,8 @@ change in any minor version.
   shows the key.
 - The chat example brings back the open chats when it opens again, and the agents it cut go on, without running again
   what may have run. A setting can ask first, or have them wait.
+- Chat example: the assistant and Home answer about the chat itself. A read-only tool, `app_help`, gives them the
+  shortcuts, commands, settings as they are now, permission modes, where the files are and the chapter of the README.
 - `fx.menu(by=)` opens a menu next to a widget, `current=` marks an item, and `MenuItem(label, checked=)` is a switch
   that leaves the menu open, for picking several.
 - `fx.pick_look()` is the look dialog of the gallery, for any app: the theme, the borders and the look of each widget,
