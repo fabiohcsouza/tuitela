@@ -96,7 +96,7 @@ def link(label: str, on_click, **click) -> Col:
 
 def queue_rows(m: Chat):
     """Over the field, the first to go on top."""
-    why = "waiting: you stopped the answer" if m.outbox.held else "goes at the next step of the agent"
+    why = "waiting for you to send" if m.outbox.held else "goes at the next step of the agent"
     with Col():
         with Row(gap=2):
             yield Text(f"{counted(len(m.queued), 'message')} {why}", style="$muted", wrap=False)

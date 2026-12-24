@@ -71,6 +71,15 @@ def talk(m: Chat, session: str):
     return next(t for t in m.talks if t.session == session)
 
 
+def kept_of(queued: tuple) -> list:
+    """All but the numbers, which start again."""
+    return [(q.shown, q.full, q.read, q.received, q.pasted) for q in queued]
+
+
+def kept(there) -> list:
+    return kept_of(there.queued)
+
+
 def left_in_a_tool(mode: str = "auto", turn_mode: str = "auto") -> None:
     """A chat that died with a command asked for and no result of it."""
     shelf = Shelf()
@@ -128,6 +137,23 @@ def test_with_the_setting_it_waits(resume):
     if resume == "ask":
         t.type("y").tick()
         assert talk(t.model, "s1").busy
+
+
+def test_the_waiting_messages_come_back_held_with_their_pastes():
+    log = "\n".join(f"line {n}" for n in range(9))
+    shelf = Shelf()
+    t = Tester(chat_app(shelf), WIDE).type("one").press("enter").paste(log).press("enter")  # busy: it waits
+    waiting = t.model.queued
+    assert waiting[0].shown != log and waiting[0].full == log
+    closed(shelf)
+    back, shelf = reopened()
+    there = talk(back.model, "s1")
+    assert kept(there) == kept_of(waiting) and there.outbox.waiting == there.queued and there.outbox.held
+    back.tick()
+    assert kept(talk(back.model, "s1")) == kept_of(waiting)  # the turn that goes on does not take them
+    closed(shelf)
+    again, _ = reopened()
+    assert kept(talk(again.model, "s1")) == kept_of(waiting)  # once, not twice
 
 
 def test_quitting_before_it_went_on_keeps_it_interrupted():

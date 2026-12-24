@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,7 @@ from ..agent.project import look
 from ..agent.resume import Left, OpenLoaded
 from ..agent.store import HOME_SESSION
 from .chats import TALK_FIELDS, WAITING, restored, switch
+from .queue import synced
 from .state import ASK, GOING, MAIL, OFF, WAITS, Chat, Entry, Talk, counted
 from .turns import begin
 
@@ -28,12 +30,13 @@ RESUME_PROMPT = (
 
 def record(t: Talk) -> dict[str, Any] | None:
     """What brings the chat back; None for an empty one."""
-    if not (t.home or t.entries or t.history or t.title or t.owes or t.paused or t.mail.used):
+    if not (t.home or t.entries or t.history or t.title or t.owes or t.paused or t.queued or t.mail.used):
         return None
     return {"number": t.number, "root": str(t.root), "title": t.title, "model": t.model_name, "mode": t.mode,
             "owes": t.owes, "woken": t.woken, "busy": t.busy or t.paused in (GOING, WAITS),
             "handed": [list(task) for task in t.handed], "commands": len(t.commands),
-            "lost": [what for what, there in (("loop", t.loop), ("goals", t.quest)) if there]}
+            "lost": [what for what, there in (("loop", t.loop), ("goals", t.quest)) if there],
+            "queued": [asdict(q) for q in t.queued]}
 
 
 def keep(m: Chat) -> None:
@@ -124,6 +127,7 @@ def filled(m: Chat, left: Left) -> Chat:
     handed = tuple((str(s), str(task)) for s, task in kept.get("handed", ()))
     m = m.set(mode=mode, title=str(kept.get("title", "")), owes=bool(kept.get("owes")),
               woken=int(kept.get("woken", 0)), handed=handed or m.handed)
+    m = waiting(m, kept.get("queued", ()))
     if left.problem:
         m = m.add(Entry("error", f"could not read what was said: {left.problem}"))
     lost = [f"its {what} ended" for what in kept.get("lost", ())]
@@ -139,6 +143,15 @@ def filled(m: Chat, left: Left) -> Chat:
     note = "it goes on in a moment" if paused == GOING else "write here to go on"
     return m.set(history=left.history, paused=paused, careful=left.guest or left.mode != mode).add(
         Entry("info", f"the app closed while it was working: {note}"))
+
+
+def waiting(m: Chat, queued: list) -> Chat:
+    """The messages that had not gone. They are held: after a restart nothing of yours goes before you say."""
+    for q in queued:
+        m.outbox.add(str(q["shown"]), str(q["full"]), tuple((str(name), int(lines)) for name, lines in q["read"]),
+                     str(q["received"]), tuple((str(marker), str(text)) for marker, text in q["pasted"]))
+    m.outbox.held = m.outbox.held or bool(queued)
+    return synced(m)
 
 
 def go_on(m: Chat) -> Chat:
