@@ -24,10 +24,12 @@ class Basic(NamedTuple):
     flags: str  # the letters after a dash; the ones that write, wait or follow links are left out
     words: str
     skipped: int = 0  # words before the paths
+    depth: str = ""  # the letter of `flags` whose value is the next word
 
 
 BASIC = {"pwd": Basic("", NOTHING), "ls": Basic("1ACFGQRSUXacdghiklmnopqrstux", NAMES),
-         "tree": Basic("CDFLadfhpstr", NAMES), "du": Basic("abcdhkmsx", NAMES), "df": Basic("BHPTahiklm", NAMES),
+         "tree": Basic("CDFLadfhpstr", NAMES, depth="L"), "du": Basic("abcdhkmsx", NAMES, depth="d"),
+         "df": Basic("BHPTahiklm", NAMES),
          "cat": Basic("AETbenstv", CONTENT), "head": Basic("0123456789cnqv", CONTENT),
          "tail": Basic("0123456789cnqv", CONTENT), "wc": Basic("Lclmw", CONTENT),
          "grep": Basic("EFGHchilnoqsvwx", CONTENT, 1), "echo": Basic("", ANYTHING), "which": Basic("a", NAMES),
@@ -96,12 +98,31 @@ def _is_of_the_system(name: str, path: list[str], root: Path) -> bool:
                                               and os.path.lexists(Path(folder, name))) for folder in path)
 
 
+def _without_depth(words: list[str], letter: str) -> list[str] | None:
+    """The words without the values of the option `letter`. None when one is not a plain number: `+9` and `0x9` are
+    depths too, and would be taken for a path."""
+    if not letter:
+        return words
+    left, rest = [], iter(words)
+    for word in rest:
+        left.append(word)
+        if word.startswith("-") and letter in word:
+            value = next(rest, "")
+            if word.index(letter) != len(word) - 1 or not (value.isascii() and value.isdecimal()):
+                return None
+    return left
+
+
 def _reads(words: list[str], here: Path, root: Path) -> bool:
     known = BASIC.get(words[0]) if words else None
     if known is None:
         return False
     if words[0] == "echo":
         return True
+    plain = _without_depth(words, known.depth)
+    if plain is None:
+        return False
+    words = plain
     flags = [w for w in words[1:] if w.startswith("-") and w != "-"]
     paths = [w for w in words[1:] if w not in flags]
     if any(set(flag[1:]) - set(known.flags) or flag == "--" for flag in flags):
@@ -110,11 +131,9 @@ def _reads(words: list[str], here: Path, root: Path) -> bool:
         return False
     if known.words == NOTHING:
         return not paths
-    if words[0] in DEEP or "R" in "".join(flags):
-        # a number can be the value of an option, and then the listing is of this folder
-        listed = paths if any(not path.isdecimal() for path in paths) else [*paths, "."]
-        if any(state_dir().resolve().is_relative_to((here / path).resolve()) for path in listed):
-            return False
+    listed = (paths or ["."]) if words[0] in DEEP or "R" in "".join(flags) else []
+    if any(state_dir().resolve().is_relative_to((here / path).resolve()) for path in listed):
+        return False
     return all(_allowed(path, here, root, content=known.words == CONTENT) for path in paths[known.skipped:])
 
 

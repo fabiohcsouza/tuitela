@@ -87,6 +87,26 @@ def test_a_listing_that_would_reach_the_state_of_the_chat_asks(root, line, monke
 
 
 @pytest.mark.parametrize("line", [
+    "tree -L +9", "tree -L 0x9", "tree -aL +9", "tree -L9", "tree -L", "tree -L ٩", "tree -LL 9 +9", "tree src -L +9",
+    "du -a -d 0x9", "du -a -d +9", "du -ad 0x9", "du -d9", "du -d0x9", "du -da 9", "du -d", "du -d -a", "du src -d 0x9",
+    "du --max-depth=0x9", "du --max-depth 0x9", "du --max-depth=9", "du -d 1 -d 0x9",
+])
+def test_a_depth_that_is_no_plain_number_asks(root, line, monkeypatch, tmp_path):
+    """It would be taken for a folder, and the listing, which is of this one, for harmless."""
+    assert not is_basic(line, root)
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "other"))
+    assert not is_basic(line, root)
+
+
+@pytest.mark.parametrize("line", ["tree -L 2", "tree -aL 2 src", "tree src -L 2", "du -d 1", "du -ad 1 src",
+                                  "du -h -d 1 | tail -n 5"])
+def test_a_plain_depth_runs_without_asking(root, line, monkeypatch, tmp_path):
+    assert is_basic(line, root) == ("src" in line)  # the others list the folder the state is in
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "other"))
+    assert is_basic(line, root)
+
+
+@pytest.mark.parametrize("line", [
     "", "rm a.txt", "touch x", "python x.py", "git status", "find . -delete", "env", "sort -o a.txt a.txt",  # others
     "ls ..", "cat /etc/passwd", "cd ..", "cd", "cd -", "cat link", "cat away/out.txt",
     "cd src && cat ../../out.txt",

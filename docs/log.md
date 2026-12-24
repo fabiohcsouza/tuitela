@@ -5,6 +5,8 @@ One entry per work session, newest first. What each release changed for users is
 
 ## 2026-12-24
 
+- Did: `tree -L +9` and `du -d 0x9` listed the state of the chat without asking: the depth was taken for a folder. Now the
+  word after `-L` or `-d` is the value of the option, and one that is not a plain number asks (`agent/basic.py`).
 - Did: the output of the terminal can be selected, a ▶ runs the commands of an answer in it (`ui/terminal.py`), and the
   assistant reads it (`agent/terminal.py`). Why a click and not a tool that types: your shell is outside the permission
   dialog and the sandbox. A long line of a block was cut on the screen, and the cut part would have run → a block with
