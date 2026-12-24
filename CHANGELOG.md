@@ -10,6 +10,8 @@ change in any minor version.
   that leaves the menu open, for picking several.
 - `fx.pick_look()` is the look dialog of the gallery, for any app: the theme, the borders and the look of each widget,
   applied at once. `more=` adds settings of your own.
+- Chat: what Home sends, in a turn you started, to a chat it opened keeps the mode of that chat, up to the one you
+  chose for the chats Home opens.
 - Chat: Home names the chats it opens with a short title and can rename them; a name you give stays.
 - `fx.choose(keys=)` adds keys of your own to a choice, each with its `callback(model, key)`.
 - Chat: an `edit` permission mode, which writes files without asking and asks before commands. A chat that Home opens

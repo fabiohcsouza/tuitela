@@ -5,6 +5,9 @@ One entry per work session, newest first. What each release changed for users is
 
 ## 2026-12-24
 
+- Did: a message of Home to a chat it opened keeps that chat's mode, up to the ceiling. Only what Home sends in a turn
+  the person started counts, or another chat could reach those permissions through Home. The turn reads only those
+  messages. Checked: `tests/examples/test_chat_home_mail.py`.
 - Did: chats that Home opens begin in the mode the person chose for edits (`Prefs.handed_mode`, new mode `edit`).
   Why they asked for everything: the task arrived as a message of another chat, whose turn is forced to `read-only`
   → the new chat now begins the task itself (`ui/home.py`); later messages are still `read-only`. `shift+tab` did

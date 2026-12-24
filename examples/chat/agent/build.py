@@ -235,7 +235,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
     hooks = load_hooks(root, partial(hook_said, bridge))  # after `ask_first`: they run once, for what will run
     purse = [Purse(work, bridge)] if work else []
     skills = skills_for(root)
-    office = Office(bridge, session, root)
+    office = Office(bridge, session, root, yours=inbox is None and work is None)
     # not in a turn that another chat started: what is in the terminal is yours
     sees = inbox is None and TERMINAL not in off
     if projects is None:

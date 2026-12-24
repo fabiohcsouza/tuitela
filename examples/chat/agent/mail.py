@@ -18,6 +18,14 @@ from .bridge import Bridge
 from .mailbox import Mailbox
 from .store import HOME_SESSION
 
+YOURS = "yours-"  # starts the id of what Home sends in a turn you started; the app writes it, never an agent
+
+
+def from_home(message: PeerMessage) -> bool:
+    """Whether Home sent it, in a turn you started. By its session, which the app fills in: a name can be copied.
+    A message it writes on its own could carry what another chat told it to say."""
+    return message.sender.id == HOME_SESSION and message.id.startswith(YOURS)
+
 
 class Peer(NamedTuple):  # a dataclass would load the harness here, to look at the types
     """An open conversation, as the others see it."""
@@ -49,6 +57,7 @@ class MailWaiting:
     """Conversation `number` has messages its agent has not read."""
 
     number: int
+    home: bool = False  # one of them is from Home (`from_home`)
 
 
 @dataclass(frozen=True)
@@ -68,8 +77,10 @@ def handle(session: str) -> str:
 class Office:
     """The connection of one conversation to the others (a harness `PeerConnection`)."""
 
-    def __init__(self, bridge: Bridge, session: str, root: Path) -> None:
+    def __init__(self, bridge: Bridge, session: str, root: Path, *, yours: bool = False) -> None:
+        """`yours`: you started the turn that sends."""
         self.bridge = bridge
+        self.mark = YOURS if yours else ""
         self.me = PeerSender(id=session, handle=handle(session), workspace=str(root))
 
     async def _open(self) -> tuple[Peer, ...]:
@@ -84,7 +95,8 @@ class Office:
         there = next((p for p in await self._open() if p.info.id == recipient), None)
         if there is None:
             raise LookupError(recipient)
-        message = PeerMessage(id=uuid5(NAMESPACE_OID, key).hex, sender=self.me, recipient=recipient, text=text,
+        sent = self.mark + uuid5(NAMESPACE_OID, key).hex
+        message = PeerMessage(id=sent, sender=self.me, recipient=recipient, text=text,
                               sent_at=datetime.now(timezone.utc), reply_to=reply_to)
         try:
             delivery = await there.mail.inbox.receive(message)
@@ -115,6 +127,7 @@ def look_at_mail(number: int, mail: Mailbox):
         return None
 
     async def look() -> MailWaiting | None:
-        return MailWaiting(number) if await mail.inbox.pending() else None
+        found = await mail.inbox.pending()
+        return MailWaiting(number, any(map(from_home, found))) if found else None
 
     return look

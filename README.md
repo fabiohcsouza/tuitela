@@ -1184,7 +1184,8 @@ goes back and `ctrl+c` stops it.
 
 Agents of different conversations
 write to each other: a message wakes an idle one, up to five times in a row until you write again, and what it does
-then always asks first, whatever the mode of its conversation. A message nobody read before the chat closed is there
+then always asks first, whatever the mode of its conversation. One message is different: what Home sends, in a turn you
+started, to a chat it opened keeps the mode of that chat, never above the one of "Chats that Home opens". A message nobody read before the chat closed is there
 when its conversation opens again.
 
 The app opens in Home, a chat that is always there, first in the list and apart from the projects, as you left it.

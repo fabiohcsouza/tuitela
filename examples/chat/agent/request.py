@@ -42,3 +42,4 @@ class Request:
     member: str = ""  # the sub-agent that answers, by its name, instead of the assistant
     tasks: DelegationTasks = field(default_factory=DelegationTasks)  # its sub-agents: `tasks.cancel(id)` stops one
     gate: Gate | None = None  # what the screen changes; None: `mode` for the whole turn
+    home: bool = False  # a message of Home to a chat it opened started it: it reads those alone

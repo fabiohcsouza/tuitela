@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from functools import cached_property
 from pathlib import Path
 
@@ -47,13 +47,17 @@ class Reading:
     """The inbox during one turn. What the agent read leaves the file only when the turn ends (`settle`): the harness
     lets it go as soon as it is in a request, and a turn that is cut there would lose it."""
 
-    def __init__(self, inbox: LocalPeerInbox) -> None:
+    def __init__(self, inbox: LocalPeerInbox, *, only: Callable[[PeerMessage], bool] | None = None) -> None:
+        """`only`: the turn reads these; the others stay for a later one."""
         self.inbox = inbox
+        self.only = only
         self.taken: dict[str, PeerMessage] = {}
         self.read: list[PeerMessage] = []
 
     async def take(self, run_id: str) -> Sequence[PeerMessage]:
         found = await self.inbox.take(run_id)
+        if self.only is not None:
+            found = [message for message in found if self.only(message)]
         self.taken |= {message.id: message for message in found}
         return found
 

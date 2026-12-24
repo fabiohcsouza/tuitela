@@ -1196,7 +1196,9 @@ começa com a tarefa que o assistente escreveu e, quando o assistente acha que �
 
 Agentes de conversas diferentes escrevem um
 para o outro: uma mensagem acorda um que está parado, até cinco vezes seguidas enquanto você não escreve, e o que ele
-faz nessa hora sempre pergunta antes, seja qual for o modo da conversa. Uma mensagem que ninguém leu antes de o chat
+faz nessa hora sempre pergunta antes, seja qual for o modo da conversa. Uma mensagem é diferente: o que o Home manda,
+num turno que você começou, a um chat que ele abriu mantém o modo desse chat, nunca acima do de "Chats that Home opens".
+Uma mensagem que ninguém leu antes de o chat
 fechar está lá quando a conversa dela abre de novo.
 
 O app abre no Home, um chat que está sempre lá, o primeiro da lista e separado dos projetos, do jeito que você o

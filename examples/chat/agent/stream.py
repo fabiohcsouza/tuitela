@@ -31,6 +31,7 @@ from pydantic_ai_harness.sub_agents import TaskProgressEvent
 
 from .bridge import Bridge, Step
 from .build import build_agent, build_member
+from .mail import from_home
 from .mailbox import Reading, as_read
 from .prices import Apart, counted_tokens
 from .providers import error_text
@@ -204,7 +205,8 @@ def ask(req: Request):
         await bridge.plan.set_items(list(req.plan))
         pending: set[asyncio.Future] = set()
         mine, used = req.session, RunUsage()
-        mail = Reading(req.inbox) if req.inbox is not None else None
+        only = from_home if req.home else None
+        mail = Reading(req.inbox, only=only) if req.inbox is not None else None
 
         async def failed(shown: str, why: str) -> Failed:
             if mail:
