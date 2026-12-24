@@ -100,6 +100,8 @@ change in any minor version.
 ### Fixed
 - `Tester.tick()` also fires the timers of the screens under a dialog, as the App does.
 - Chat: the permission dialog shows the whole command: a long line was cut without a sign.
+- Chat: the permission dialog of a write shows what it changes, with line numbers, or why it cannot. A file that changes
+  while you read is not written.
 - A child with `grow` keeps its `min_height` (`min_width` in a row) when there is little room.
 - The buttons of `fx.choose` go to another line when the terminal is too narrow for them.
 - A `Form` taller than the `Viewport` around it scrolls to the field with the focus.

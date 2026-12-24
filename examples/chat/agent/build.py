@@ -159,7 +159,7 @@ def guards(who: str = "", *, bridge: Bridge, mode: str, remembered: MutableSet, 
 
     def deferred(ctx, requests):
         """Tool calls that need approval: the user answers in a dialog."""
-        return ask_permissions(requests, partial(bridge.approve, mode=mode, root=root, who=who))
+        return ask_permissions(requests, partial(bridge.approve, mode=mode, root=root, who=who, closed=closed(root)))
 
     rules = [PermissionRule("ask", tools=[SEARCH_TOOL], reason="web search"),
              PermissionRule("ask", tools=GENERAL_WRITES, reason=FOR_EVERY_PROJECT), *final_rules()]

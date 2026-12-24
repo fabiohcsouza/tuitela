@@ -1119,6 +1119,9 @@ stay inside the folder of the conversation, and commands start there. On Python 
 (`uv run -p 3.15 --group chat python -m examples.chat`) it opens in under a second: the libraries of the agent load
 after the first screen. Older versions load them first, which takes a few seconds.
 
+Before a write, the dialog shows what it changes, with line numbers, or says why it cannot. If the file changes while
+you read, nothing is written and the assistant has to ask again.
+
 `alt+c` adds who answers: OpenRouter, Anthropic, OpenAI, DeepSeek, Groq, Ollama on your machine, or another provider,
 at any address compatible with the API of OpenAI or of Anthropic. A form asks for the key and keeps it in
 `~/.local/state/tuitela-chat/auth.json`, which only your user can read; `OPENROUTER_API_KEY` in the environment works
