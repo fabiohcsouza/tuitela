@@ -173,7 +173,7 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   refuse it, a link in it stops the turn, and hooks are never loaded from the project. A recording (`agent/voice.py`) starts only when the person asks, goes only to a provider they added, and is deleted
   whatever happens. A server is stopped from the panel only after a question, if it is still the same program
   (`agent/machine.py`). File and shell tools work only
-  inside the project folder; `@` mentions refuse secrets (`.env`, keys, SSH files) and paths outside the project, also
+  inside the project folder, and follow the read rules (`agent/reads.py`), as do the files a command names; `@` mentions refuse secrets (`.env`, keys, SSH files) and paths outside the project, also
   after following links. Writes and commands go through the permission dialog, `read-only` by default. The only commands that skip it
   there are those of `agent/basic.py`: a closed list that only reads, with paths inside the project and no secret, no
   expansion, no link and no redirection to a file; what is not wholly understood asks. The agent's

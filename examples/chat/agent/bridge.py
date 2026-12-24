@@ -183,9 +183,11 @@ class Bridge:
     async def approve_other(self, ctx: RunContext, requests: DeferredToolRequests) -> DeferredToolResults:
         """Approvals that `ask_permissions` lets through (e.g. the 'ask' rule of web search)."""
         approvals: dict[str, bool] = {}
+        held = requests.metadata  # apart: bandit takes `requests.….get` for a call over the network
         for call in requests.approvals:
             args = ", ".join(f"{k}={v!r}" for k, v in call.args_as_dict().items())
-            reason = FOR_EVERY_PROJECT if call.tool_name in GENERAL_WRITES else ""
+            said = held.get(call.tool_call_id, {}).get("reason", "")
+            reason = FOR_EVERY_PROJECT if call.tool_name in GENERAL_WRITES else said
             answer = await self._ask(kind="permission", title="Allow tool?",
                                      subject=f"{call.tool_name}({args})", reason=reason, options=(YES, NO))
             approvals[call.tool_call_id] = answer == YES

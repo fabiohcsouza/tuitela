@@ -5,6 +5,10 @@ One entry per work session, newest first. What each release changed for users is
 
 ## 2026-12-24
 
+- Did: read rules for the chat (`agent/reads.py`), stored with the permissions (`agent/grants.py`, kind `read`). Why: the
+  file tools could read a `.env`. A guard goes before `Permissions`, and the matcher of the harness's `FileSystem` is
+  swapped, as it takes no exceptions. A command follows the rules only for the files it names; hiding them with
+  bubblewrap is not done. No settings screen yet → `tests/examples/test_chat_reads.py`, `task check`.
 - Did: the output of the terminal can be selected, a ▶ runs the commands of an answer in it (`ui/terminal.py`), and the
   assistant reads it (`agent/terminal.py`). Why a click and not a tool that types: your shell is outside the permission
   dialog and the sandbox. A long line of a block was cut on the screen, and the cut part would have run → a block with

@@ -6,6 +6,8 @@ change in any minor version.
 ## [Unreleased]
 
 ### Added
+- The chat has read rules by path (deny, ask or allow) for its file tools and for the files a command names, in every
+  mode and for sub-agents. `.env`, keys and `~/.ssh` are denied from the start; `.env.example` is not.
 - `fx.menu(by=)` opens a menu next to a widget, `current=` marks an item, and `MenuItem(label, checked=)` is a switch
   that leaves the menu open, for picking several.
 - `fx.pick_look()` is the look dialog of the gallery, for any app: the theme, the borders and the look of each widget,
