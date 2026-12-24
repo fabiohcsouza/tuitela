@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from ..agent.basic import is_secret
+from ..agent.reads import DENY, ReadRules
 
 MAX_INDEX = 5000
 INDEX_TTL = 2.0  # seconds until the folder is scanned again (new files show up in @)
@@ -78,11 +79,14 @@ def _readable(root: Path, name: str) -> Path | None:
 def attach_files(root: Path, prompt: str) -> tuple[str, list[tuple[str, int]]]:
     """Add to the prompt the content of the files mentioned with @. Returns (prompt, [(file, lines)])."""
     blocks, read = [], []
-    for name in dict.fromkeys(MENTIONED.findall(prompt)):
+    names = dict.fromkeys(MENTIONED.findall(prompt))
+    rules = ReadRules(root) if names else None
+    for name in names:
         if len(read) >= MAX_MENTIONS:
             break
         path = _readable(root, name)
-        if path is None:
+        # what a rule asks about is attached: naming it is your answer
+        if path is None or rules.verdict(name).verdict == DENY:
             continue
         with path.open("rb") as f:
             text = f.read(MAX_FILE_BYTES).decode("utf-8", errors="replace")

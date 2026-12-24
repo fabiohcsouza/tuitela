@@ -15,6 +15,7 @@ from chat.agent import build
 from chat.agent.bridge import Bridge
 from chat.agent.grants import Grant, grants_path, save_grant
 from chat.agent.reads import ReadRules, rule_error
+from chat.ui.draft import Draft, message
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="the commands are for a POSIX shell")
@@ -115,6 +116,28 @@ def test_a_denied_file_is_not_written(root):
 def test_a_command_that_names_a_denied_file_does_not_run(root, line):
     got = results_of(root, ("run_command", {"command": line}))
     assert "read rule" in got and HIDDEN not in got
+
+
+def test_a_write_to_a_denied_file_shows_no_diff(root, monkeypatch):
+    asked = answering(monkeypatch, 0)
+    got = results_of(root, ("edit_file", {"path": ".env", "old_text": HIDDEN, "new_text": "x"}), mode="read-only")
+    assert "read rule" in got and asked == []
+
+
+def test_a_command_you_allowed_still_follows_the_rules(root):
+    save_grant(Grant("pytest"))
+    save_grant(Grant("notes.md", kind="read", verdict="deny"))
+    got = results_of(root, ("run_command", {"command": "pytest notes.md"}), mode="read-only")
+    assert "read rule" in got and HIDDEN not in got
+
+
+def test_a_mention_follows_the_rules_and_its_keys_are_masked(root):
+    key = "sk-proj-" + "a1B2c3D4" * 6
+    (root / "config.txt").write_text(f"key = {key}\n")
+    save_grant(Grant("notes.md", kind="read", verdict="deny"))
+    sent = message(root, Draft(multiline=True), "see @notes.md and @config.txt")
+    assert [name for name, _ in sent.read] == ["config.txt"]
+    assert HIDDEN not in sent.files and key not in sent.files
 
 
 @pytest.mark.parametrize("line", ["ls .env", "cat .env.example", "echo .env"])

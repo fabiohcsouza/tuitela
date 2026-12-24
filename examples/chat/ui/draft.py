@@ -118,4 +118,5 @@ def message(root: Path, draft: Draft, text: str) -> Message:
     """`text` of the field ready to go: no key is in it."""
     shown = masked(text)
     full, read = attach_files(root, shown)
-    return Message(shown, masked(draft.whole(text)), full.removeprefix(shown), read)
+    # the files too: one that waits goes to the model as it is here
+    return Message(shown, masked(draft.whole(text)), masked(full.removeprefix(shown)), read)
