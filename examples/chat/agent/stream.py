@@ -203,10 +203,12 @@ def agent_of(req: Request, bridge: Bridge, mail: Reading | None) -> Agent:
                        projects=req.projects, crew=req.crew, off=req.off, manual=req.manual)
 
 
-def steering_of(req: Request, bridge: Bridge) -> tuple[Outbox | None, list]:
-    """What you write during the turn, and what reads it. A sub-agent you talk with has its own way."""
+def watching(req: Request, bridge: Bridge) -> tuple[Outbox | None, list]:
+    """(what you write during the turn, what reads it and writes the turn down). A sub-agent you talk with has its own
+    way to be written to. The checkpoint comes last, to have what was just taken."""
     box = None if req.member else req.outbox
-    return box, [Steering(box, bridge, req.steered)] if box else []
+    steering = [Steering(box, bridge, req.steered)] if box else []
+    return box, [*steering, *([req.checkpoint] if req.checkpoint else [])]
 
 
 def written(box: Outbox | None) -> list[str]:
@@ -229,7 +231,7 @@ def ask(req: Request):
         mine, used = req.session, RunUsage()
         only = from_home if req.home else None
         mail = Reading(req.inbox, only=only) if req.inbox is not None else None
-        box, steering = steering_of(req, bridge)
+        box, watchers = watching(req, bridge)
 
         async def failed(shown: str, why: str) -> Failed:
             if mail:
@@ -244,8 +246,7 @@ def ask(req: Request):
                     req.prompt, model=req.model, message_history=list(req.history),
                     model_settings=thinking(req.model, req.effort),
                     cancellation_token=req.token, conversation_id=mine, usage=used,
-                    capabilities=[Reports(req.tasks, conversation_id=mine, priority="asap"), *steering,
-                                  *([req.checkpoint] if req.checkpoint else [])]) as events:
+                    capabilities=[Reports(req.tasks, conversation_id=mine, priority="asap"), *watchers]) as events:
                 with req.tasks.bind():
                     async for msg in merged(events.__aiter__(), bridge, req.run, pending):
                         if isinstance(msg, Done):

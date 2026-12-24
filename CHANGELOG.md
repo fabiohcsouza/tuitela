@@ -16,7 +16,9 @@ change in any minor version.
 - The chat goes home with `alt+a` also from the settings, the chat of a sub-agent and the terminal, and the footer
   shows the key.
 - The chat example brings back the open chats when it opens again, and the agents it cut go on, without running again
-  what may have run. A setting can ask first, or have them wait.
+  what may have run. A setting can ask first, or have them wait. Messages that were waiting come back held.
+- In the chat, a `@` mention follows the read rules, and the keys in the files it attaches are masked. The commands you
+  allowed also run in the messages of Home to a chat it opened, and the branch shows in a git worktree.
 - Chat example: the assistant and Home answer about the chat itself. A read-only tool, `app_help`, gives them the
   shortcuts, commands, settings as they are now, permission modes, where the files are and the chapter of the README.
 - `fx.menu(by=)` opens a menu next to a widget, `current=` marks an item, and `MenuItem(label, checked=)` is a switch

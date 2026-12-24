@@ -1,5 +1,4 @@
 import pytest
-
 from chat.agent.config import git_branch
 
 

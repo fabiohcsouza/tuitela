@@ -5,6 +5,14 @@ One entry per work session, newest first. What each release changed for users is
 
 ## 2026-12-24
 
+- Did: seven branches of the chat joined, and what depended on it: read rules in the settings, the commands you allowed
+  in the messages of Home, the waiting messages kept when the chat closes (they come back held) and the branch of a
+  worktree on screen.
+- Bug (found joining them): a `@` mention ignored the read rules, and a queued one sent the keys of a file unmasked,
+  since it does not go through `begin`. `message` does both now (`ui/draft.py`, `ui/mentions.py`).
+- Checked: `task check` and a test that kills the process with three agents at work. Known limit: a message the agent
+  takes leaves the record of the chat on a different write than the one that puts it in the turn's messages, so a kill
+  in between can lose it or show it twice (held).
 - Did: the settings of the chat keep commands that run without asking (`agent/grants.py`, in your folder of the state,
   which the file tools refuse). Why not the harness's `allow` rules: a prefix alone would let an allowed `cat` read a
   `.env`. Turns that another chat started have no list. No earlier version had this screen: "don't ask again" lasts for

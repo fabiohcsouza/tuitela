@@ -115,7 +115,7 @@ def settings_rows(m: Chat) -> list[str]:
 
 def permissions(m: Chat) -> list[str]:
     return [
-        f"Permission modes (now: {m.acting_mode}). shift+tab switches at any time; also /permissions and {TOOLS} in f2.",
+        f"Permission modes (now: {m.acting_mode}). shift+tab switches any time; also /permissions and {TOOLS} in f2.",
         *(f"- {name}: {about}" for name, about in MODES),
         f"Without asking in read-only, only reading and inside the project: {', '.join(BASIC)}, cd.",
         f"Asked in every mode, since they cannot be undone: {', '.join(IRREVERSIBLE)}.",

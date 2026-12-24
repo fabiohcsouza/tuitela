@@ -31,7 +31,6 @@ from .changes import cmd_changes
 from .chats import autosave, cmd_close, cmd_new, dropped, new_run, stop_asides
 from .config import NO_PROVIDER
 from .connect import use_model
-from .draft import Draft
 from .goals import cmd_goals
 from .loop import cmd_loop
 from .mentions import match_files, mention_at_cursor

@@ -239,6 +239,12 @@ def work_tool(work: Work, bridge: Bridge) -> Tool:
     return finish_tool(bridge) if work.loop is None else loop_tool(bridge, work.loop)
 
 
+def listed(root: Path, inbox: Any) -> tuple[str, ...]:
+    """What you allowed, in the turns it holds in: not in one another chat started, which asks before every command.
+    One a message of Home starts, which reads those alone (`inbox.only`), is yours at one remove."""
+    return allowed_commands(root) if inbox is None or inbox.only is not None else ()
+
+
 def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: MutableSet, root: Path,
                 session: str = "new", inbox: Any = None, said: tuple[tuple[str, str], ...] = (), window: int = 0,
                 work: Work | None = None, projects: tuple[Path, ...] | None = None, crew: Crew = NO_CHOICE,
@@ -256,9 +262,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
     office = Office(bridge, session, root, yours=inbox is None and work is None)
     # not in a turn that another chat started: what is in the terminal is yours
     sees = inbox is None and TERMINAL not in off
-    # nor in such a turn: it asks before every command, whatever you allowed. One a message of Home starts, which reads
-    # those alone (`inbox.only`), is yours at one remove
-    bridge.allowed = allowed_commands(root) if inbox is None or inbox.only is not None else ()
+    bridge.allowed = listed(root, inbox)
     fast = Counted(resolve_model(crew.fast, crew.providers), bridge, crew.fast) if crew.fast else None
     if projects is None:
         main = (main_text(ASSISTANT), COMMANDS, about_env, skills.for_commands)
