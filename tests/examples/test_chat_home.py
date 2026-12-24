@@ -279,7 +279,7 @@ def test_the_app_closed_in_the_middle_of_a_task_leaves_word_of_it(monkeypatch):
 
     closing.run(app, autopilot=pilot, headless=True)
     there = next(t for t in app.model.talks if t.number == 2)
-    assert store.how_it_ended(there.session) == f"closed before it ended: {CUT}"
+    assert store.how_it_ended(there.session) == f"closed by the user before it ended: {CUT}"
     assert "looking into it" in Mailbox(store.HOME_SESSION).left()[0][1]
 
 

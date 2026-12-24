@@ -7,9 +7,9 @@ import time
 
 from ..agent.guardrails import masked
 from ..agent.mail import report
-from .state import FAILED, MINUTE, NEEDS_INPUT, Chat, Entry, Talk, lasted
+from ..agent.store import CUT
+from .state import FAILED, GOING, MINUTE, NEEDS_INPUT, WAITS, Chat, Entry, Talk, lasted
 
-CUT = "The chat was closed before this answer ended."
 FROM_APP = "(Written by the app, not by the agent of this chat.)"
 ANSWER_SHOWN = 1500  # characters of the last answer that go to home
 LINE_SHOWN = 200  # and of a line about a chat
@@ -46,6 +46,10 @@ def how_it_goes(t: Talk) -> str:
     if t.busy:
         quiet = f", and nothing came from it for {lasted(t.quiet)}: it may be stuck" if t.quiet else ""
         return f"working for {lasted(time.monotonic() - t.started)}{quiet}"
+    if t.paused == GOING:
+        return "interrupted when the app closed: it goes on in a moment"
+    if t.paused == WAITS:
+        return "interrupted when the app closed: it waits for the user to go on"
     if t.status == FAILED:
         return f"failed: {last_said(t, 'error')}"[:LINE_SHOWN]
     if t.mail.left():

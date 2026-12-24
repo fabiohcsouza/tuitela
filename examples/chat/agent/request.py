@@ -45,3 +45,4 @@ class Request:
     tasks: DelegationTasks = field(default_factory=DelegationTasks)  # its sub-agents: `tasks.cancel(id)` stops one
     gate: Gate | None = None  # what the screen changes; None: `mode` for the whole turn
     home: bool = False  # a message of Home to a chat it opened started it: it reads those alone
+    checkpoint: Any = None  # the `Checkpoint` that writes the turn at each step, for it to go on after a restart

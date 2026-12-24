@@ -40,7 +40,7 @@ from .plan import cmd_plan
 from .report import answer_for
 from .roles import FAST, role_model
 from .settings.page import cmd_agents, cmd_memory, cmd_skills
-from .state import Chat, Entry, counted
+from .state import RESUME, Chat, Entry, counted
 from .tasks import change_task, cmd_tasks
 from .tidy import cmd_tidy
 
@@ -118,8 +118,12 @@ def edited(m: Chat, text: str):
 def exit_question(m: Chat) -> str:
     """`App(confirm_quit=...)`: ctrl+c and exit ask first."""
     working = sum(t.busy or bool(t.turns_aside) for t in m.talks)
-    lost = (" 1 chat is still working: that answer is lost." if working == 1
-            else f" {working} chats are still working: those answers are lost.")
+    if m.shelf is None:
+        lost = (" 1 chat is still working: that answer is lost." if working == 1
+                else f" {working} chats are still working: those answers are lost.")
+    else:
+        lost = (f" {counted(working, 'agent')} working: stopped now, "
+                + ("to go on" if m.prefs.resume == RESUME else "kept") + " when you open the chat again.")
     left = sum(len(t.commands) for t in m.talks)
     stops = f" {counted(left, 'background command')} will be stopped." if left else ""
     loops = sum(t.loop is not None for t in m.talks)

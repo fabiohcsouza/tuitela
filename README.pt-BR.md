@@ -1236,6 +1236,13 @@ ele vê cada uma, inclusive as fechadas. Cada chat que ele abre ganha um título
 título) fica. Peça para ele arquivar um chat que ele abriu,
 e ele arquiva quando esse chat tiver terminado. Com duas janelas do chat abertas, o Home fica na primeira.
 
+Os chats abertos voltam quando você abre o app de novo, até você fechar ou arquivar, cada um com seu histórico, modelo,
+permissões e tarefa. Um agente que estava trabalhando continua, um a cada poucos segundos. O que estava rodando não é
+executado de novo: a chamada aparece como interrompida e o agente confere antes de repetir, e o que esperava sua
+permissão ou resposta volta a perguntar. Nas configurações (`f2`) você pode escolher que ele pergunte antes, ou que
+esperem por você. Os agentes não trabalham com o app fechado; comandos em segundo plano, subagentes, loops e metas
+terminam com ele.
+
 `f6` abre os arquivos do projeto ao lado da conversa (no lugar dela com menos de 114 colunas): a árvore e as prévias
 do exemplo explorer, e `enter` ou `alt+e` abre um arquivo no editor modal, que só abre e grava dentro do projeto. Um
 arquivo aberto acompanha o que o agente grava; um com mudanças não salvas fica como está, e salvar pergunta antes.

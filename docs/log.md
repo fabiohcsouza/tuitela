@@ -45,6 +45,11 @@ One entry per work session, newest first. What each release changed for users is
   → the new chat now begins the task itself (`ui/home.py`); later messages are still `read-only`. `shift+tab` did
   nothing while the agent worked (`when="idle"`) → it sets the `Gate` the running turn reads (`ui/mode.py`), also from
   the permission dialog. Checked: `tests/examples/test_chat_modes.py`, `test_chat_home.py`.
+- Did: the open chats of the chat example come back after a quit or a crash (`agent/resume.py`, `agent/checkpoint.py`,
+  `ui/resume.py`). A record and a lock per chat in `open/`, and the messages of the turn written at each step. Why:
+  closing to update lost every agent. A call with no result is marked interrupted and never run by the app; a turn that
+  had other permissions than its chat goes on asking. Checked: `tests/examples/test_chat_resume.py` and `task check`;
+  not tried by hand in a terminal.
 - Did: the output of the terminal can be selected, a ▶ runs the commands of an answer in it (`ui/terminal.py`), and the
   assistant reads it (`agent/terminal.py`). Why a click and not a tool that types: your shell is outside the permission
   dialog and the sandbox. A long line of a block was cut on the screen, and the cut part would have run → a block with

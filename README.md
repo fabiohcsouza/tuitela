@@ -1221,6 +1221,12 @@ task makes the app tell Home, and what it had answered is saved. One with no sig
 stays. Ask it to archive a chat it opened, and it does once that chat is
 done. With two windows of the chat open, Home is in the first.
 
+The chats you have open come back when you open the app again, until you close or archive them, each with its history,
+model, permissions and task. An agent that was working goes on, one every few seconds. What it was running is not run
+again: the call shows as interrupted and the agent checks before it repeats it, and what waited for your permission or
+answer is asked again. In the settings (`f2`) you can be asked first, or have them wait for you. Agents do not work
+while the app is closed; background commands, sub-agents, loops and goals end with it.
+
 `f6` opens the files of the project beside the conversation (in its place under 114 columns): the tree and the
 previews of the explorer example, and `enter` or `alt+e` opens a file in the modal editor, which opens and saves only
 inside the project. An open file follows what the agent writes; one with unsaved changes is kept, and saving it asks

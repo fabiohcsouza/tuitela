@@ -91,7 +91,7 @@ def test_closing_a_chat_that_answers_saves_what_there_is_and_tells_home():
     assert [x.number for x in t.model.talks] == [HOME]
     assert "closed the chat" in told(t)[0]
     assert load_session("s2")().entries[-1]["text"] == CUT
-    assert how_it_ended("s2") == f"closed before it ended: {CUT}"
+    assert how_it_ended("s2") == f"closed by the user before it ended: {CUT}"
 
 
 def test_a_secret_in_the_last_answer_does_not_go_to_home():
@@ -145,7 +145,7 @@ def test_how_it_goes(fields, says):
 
 
 @pytest.mark.parametrize(("entries", "says"), [
-    ([{"role": "peer", "text": "do it"}], "closed before it ended"),
+    ([{"role": "peer", "text": "do it"}], "closed by the user before it ended"),
     ([{"role": "assistant", "text": "all\ndone"}, {"role": "info", "text": "x"}], "closed. The last it said: all done"),
 ])
 def test_how_a_closed_one_ended_is_in_its_file(entries, says):
@@ -171,7 +171,7 @@ def test_the_agent_of_home_asks_for_all_of_them():
         return await answer
 
     assert asyncio.run(ask()).splitlines() == [
-        "- chat-s9 (the docs): closed before it ended", "- chat-s2 (fix the login): working for 0s"]
+        "- chat-s9 (the docs): closed by the user before it ended", "- chat-s2 (fix the login): working for 0s"]
 
 
 # ---------------------------------------------------------------- where the chat opens

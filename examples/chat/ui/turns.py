@@ -5,8 +5,10 @@ from __future__ import annotations
 import time
 
 from pydantic_ai import CancellationToken
+from pydantic_ai.messages import ModelRequest, UserPromptPart
 
 from ..agent.build import resolve_model
+from ..agent.checkpoint import Checkpoint
 from ..agent.config import Gate
 from ..agent.crew import crew
 from ..agent.goals import Work
@@ -31,24 +33,31 @@ def yours(entries: tuple[Entry, ...]) -> str:
     return "\n".join(e.text for e in entries if e.role == "user")
 
 
-def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None, home: str = ""):
+def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None, home: str = "",
+          handed: bool = False):
     """(model, cmd) of the conversation on the screen answering `prompt`. With `guest`, what started it did not come
     from you, so it asks before every write and command, whatever you allowed in this conversation. Only these turns
     read the messages: one that came in the middle of your own turn would act with the permissions you gave it. With
     `work`, it goes on alone towards a goal, in the mode you chose for that. `home`, with `guest`: the mode of a turn
-    that a message of Home starts, which reads no other message."""
+    that a message of Home starts, which reads no other message. `handed`: the task Home opened this chat with."""
     mode, remembered = (home or "read-only", set()) if guest else (m.acting_mode, m.allowed)
     gate = Gate(mode)
     m = new_run(m)
     m.outbox.begin()
     models = {**dict(models_of(m.root)), **dict(m.crew)}  # what you picked here goes before the file of the agent
+    checkpoint = None
+    if m.shelf is not None and m.session:
+        checkpoint = Checkpoint(m.session, guest or handed, mode)  # a task of Home comes back asking
+        # before anything runs: the app can die before the first request
+        checkpoint.write((*m.history, ModelRequest(parts=[UserPromptPart(content=masked(prompt))])))
     req = Request(resolve_model(m.model, m.providers), masked(prompt), m.history, m.run, CancellationToken(), m.effort,
                   mode, remembered, m.root, m.session, m.mail.inbox if guest else None, m.plan,
                   said(m.entries), m.known.window, work, projects(m) if m.home else None,
                   crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries),
                        rest=role_model(m, AGENTS_MODEL), fast=role_model(m, FAST)), m.off,
-                  outbox=m.outbox, steered=not guest, gate=gate, home=bool(home))
-    m = m.set(busy=True, gate=gate, turn_mode=mode, started=time.monotonic(), heard=0.0, token=req.token,
+                  outbox=m.outbox, steered=not guest, gate=gate, home=bool(home), checkpoint=checkpoint)
+    m = m.set(busy=True, paused="", careful=False, gate=gate, turn_mode=mode, started=time.monotonic(), heard=0.0,
+              token=req.token,
               team=req.tasks, failed=False,
               wrote=(0, 0.0),
               edits=tuple(e.set(seen=True) for e in m.edits))  # going on means they were seen

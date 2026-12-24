@@ -212,7 +212,14 @@ def close_tab(m: Chat, i: int):
         return closed, [*effects, *(more if isinstance(more, list) else [more])]
     if there.term is not None and there.term.running:
         there.term.hangup()
+    forget(m, there.session)
     return m.set(others=tuple(t for t in m.others if t is not there))
+
+
+def forget(m: Chat, session: str) -> None:
+    """Side effect on purpose: a chat you closed does not come back with the app."""
+    if m.shelf is not None and session:
+        m.shelf.forget(session)
 
 
 def stop_asides(m: Chat) -> None:
@@ -233,6 +240,7 @@ def dropped(m: Chat) -> Chat:
 def close(m: Chat):
     left, told = answer_for(m, cut(m), "The user closed the chat before it ended the task.")
     save = autosave(left) if m.busy else None
+    forget(m, m.session)
     m = dropped(m)
     stop_asides(m)
     if m.term is not None and m.term.running:

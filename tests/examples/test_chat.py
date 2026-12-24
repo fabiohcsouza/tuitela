@@ -393,7 +393,8 @@ def test_settings_hide_parts_change_mode_and_are_saved():
     save()
     assert store.load_prefs() == {"markdown": True, "thinking": False, "tools": False, "header": True,
                                   "sidebar": True, "chats": True, "intro": True, "upkeep": False, "compact": True,
-                                  "fast_model": "", "agents_model": "", "handed_model": "", "handed_mode": "edit"}
+                                  "fast_model": "", "agents_model": "", "handed_model": "", "handed_mode": "edit",
+                                  "resume": "resume"}
     assert "● read-only" in screen and " low ▾" in screen and "▾ Context" in screen
     t.press("shift+tab")
     assert t.model.mode == "edit" and t.screen().count("● edit") == 1
