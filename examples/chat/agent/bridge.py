@@ -124,8 +124,16 @@ class Drawn:
     text: str  # all of it, as JSON
 
 
+@dataclass(frozen=True)
+class Delivered:
+    """Messages you wrote while the agent worked, now in its request (outbox.py)."""
+
+    run: int
+    items: tuple
+
+
 # told to the screen without waiting for an answer
-Step = Traced | Changed | Drawn | Shortened | GoalMet | LoopSaid | ServerSeen
+Step = Traced | Changed | Drawn | Shortened | GoalMet | LoopSaid | ServerSeen | Delivered
 
 
 class Bridge:

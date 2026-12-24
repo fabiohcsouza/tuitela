@@ -17,6 +17,7 @@ from ..agent.home import HOME, general_dir
 from ..agent.machine import Machine
 from ..agent.mailbox import Mailbox
 from ..agent.notes import Note
+from ..agent.outbox import Outbox, Queued
 from ..agent.prices import Limits
 from ..agent.providers import Provider, provider_of
 from ..agent.servers import Server
@@ -198,7 +199,9 @@ class Talk(Model):
     handed: tuple[tuple[str, str], ...] = ()  # (session, task) of the chats this one gave a task to
     owes: bool = False  # home gave it a task and still has no answer
     woken: int = 0  # turns started by messages of other conversations since you last wrote
-    draft: Draft = Draft()
+    draft: Draft = Draft(multiline=True)
+    queued: tuple[Queued, ...] = ()  # written while it worked, as `outbox` has them
+    outbox: Outbox = field(default_factory=Outbox, compare=False, repr=False)
     # run
     busy: bool = False
     loading: bool = False  # what was said is still being read: until then nothing is written to its file

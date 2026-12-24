@@ -52,7 +52,7 @@ class Draft(Field):
 
     def prompt(self, text: str) -> str | Prompt:
         """`text` for the history of the field, with the pastes it has. No key goes there."""
-        used = tuple((marker, masked(pasted)) for marker, pasted in self.pasted if marker in text)
+        used = used_pastes(self, text)
         return Prompt(masked(text), used) if used else masked(text)
 
     def recall(self, prompt: str | Prompt) -> Draft:
@@ -107,6 +107,11 @@ class Message(NamedTuple):
     def received(self) -> str:
         """For the entry: the whole text, when the screen does not have it."""
         return self.whole if self.whole != self.shown else ""
+
+
+def used_pastes(draft: Draft, text: str) -> tuple[tuple[str, str], ...]:
+    """The pastes whose markers `text` has, with no key in them."""
+    return tuple((marker, masked(pasted)) for marker, pasted in draft.pasted if marker in text)
 
 
 def message(root: Path, draft: Draft, text: str) -> Message:

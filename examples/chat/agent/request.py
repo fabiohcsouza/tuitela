@@ -39,5 +39,7 @@ class Request:
     projects: tuple[Path, ...] | None = None  # those the chat that is always there can hand a task to
     crew: Crew = Crew()  # the models of its sub-agents
     off: tuple[str, ...] = ()  # the tools it goes without: WEB, TERMINAL, or the name of an MCP server
+    outbox: Any = None  # the `Outbox` of the conversation
+    steered: bool = True  # this turn reads it
     member: str = ""  # the sub-agent that answers, by its name, instead of the assistant
     tasks: DelegationTasks = field(default_factory=DelegationTasks)  # its sub-agents: `tasks.cancel(id)` stops one

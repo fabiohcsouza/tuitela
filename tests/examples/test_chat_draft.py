@@ -65,7 +65,7 @@ def test_a_big_paste_is_a_marker_and_goes_whole(sent):
 
 def test_a_small_paste_is_text():
     for text in ("one line", "\n".join("x" * BIG_LINES), "x" * BIG_CHARS):
-        assert chat().paste(text).model.draft.value == " ".join(text.splitlines())
+        assert chat().paste(text).model.draft.value == text
     assert chat().paste("\n".join("x" * (BIG_LINES + 1))).model.draft.value == "[Pasted text #1 +4 lines]"
     assert chat().paste("x" * (BIG_CHARS + 1)).model.draft.value == "[Pasted text #1 +801 characters]"
 
@@ -130,9 +130,19 @@ def test_undo_after_sending_brings_the_paste_back(sent):
 
 def test_the_message_waits_whole_while_the_agent_answers(sent):
     t = chat().type("one").press("enter").paste(LOG).press("enter")
-    assert t.model.busy and t.model.draft.value == FIRST and sent == ["one"]
-    answered(t).press("enter")
-    assert sent == ["one", LOG]
+    assert t.model.busy and t.model.draft.value == "" and sent == ["one"]
+    assert [q.shown for q in t.model.queued] == [FIRST]
+    answered(t)
+    assert sent == ["one", LOG] and t.model.entries[-1].text == FIRST
+    assert LOG in said(t.model.entries)[-1][1]
+
+
+def test_a_waiting_message_edited_keeps_its_paste(sent):
+    t = chat().type("one").press("enter").paste(LOG).press("enter")
+    t.click(("edit", t.model.queued[0].id)).press("end").type(" now").press("enter")
+    assert [q.shown for q in t.model.queued] == [f"{FIRST} now"]
+    answered(t)
+    assert sent[-1] == f"{LOG} now"
 
 
 def test_each_conversation_keeps_its_draft(sent):

@@ -421,6 +421,8 @@ App(Signup(), signup_view).run()
   assim que ações por item funcionam sem lambdas.
 - `Clickable(node, on_click=fn, value=i, tip="...")` transforma qualquer nó em alvo de clique.
 - `Autocomplete(m.draft, suggestions=rows, index=m.menu, columns=True)` é uma linha de comando: os nomes em
+- `Autocomplete(m.draft, suggestions=rows, lines=8)` com um `Field(multiline=True)` é um campo de mensagem:
+  cresce com o texto, e shift+enter, alt+enter ou `\` antes do enter começam uma linha nova.
   colunas sobre o campo e a descrição do marcado numa caixa. `ModalEditor(commands=...)` mostra o mesmo sobre o
   prompt `:`, com busca fuzzy, e `info=` põe o texto do próprio app na linha de status.
   `fuzzy_filter(text, rows)` mantém as linhas cujas letras aparecem em ordem, a melhor primeiro: a mesma busca
@@ -1213,7 +1215,8 @@ faz nessa hora sempre pergunta antes, seja qual for o modo da conversa. Uma mens
 fechar está lá quando a conversa dela abre de novo.
 
 O app abre no Home, um chat que está sempre lá, o primeiro da lista e separado dos projetos, do jeito que você o
-deixou. `alt+a` volta para ele, e é o `/clear` que o esvazia. Converse com ele sobre qualquer coisa, ou peça para passar uma
+deixou. `alt+a` volta para ele de qualquer chat (enquanto o agente trabalha, enter põe a mensagem
+na fila do próximo passo, `alt+g` a envia já, e shift+enter, alt+enter ou `\` e enter começam uma linha nova), e é o `/clear` que o esvazia. Converse com ele sobre qualquer coisa, ou peça para passar uma
 tarefa a um projeto: ele abre um chat lá, em segundo plano, e a resposta volta para ele como mensagem. Ele não tem
 arquivos nem roda comandos, mas lê o terminal dele (`f3`) como os outros. Um servidor MCP funciona lá depois que você o
 liga para o Home. Só abre chats em projetos que você já abriu, ou em `~/.config/tuitela-chat/general` para o que não é

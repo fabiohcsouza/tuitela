@@ -185,13 +185,15 @@ def cmd_close(m: Chat, _arg: str = ""):
     """/close: take the conversation off the list. It stays saved; what still runs in it is stopped, so it asks."""
     if m.home:
         return m, fx.toast("this chat is always here: /clear empties it")
-    if m.idle and not m.commands and not m.turns_aside and not m.loop:
+    if m.idle and not m.commands and not m.turns_aside and not m.loop and not m.queued:
         return close(m)
     lost = [] if m.idle and not m.turns_aside else ["The answer being written stops there."]
     if m.commands:
         lost.append(f"{counted(len(m.commands), 'background command')} will be stopped.")
     if m.loop:
         lost.append("Its loop ends.")
+    if m.queued:
+        lost.append(f"{counted(len(m.queued), 'waiting message')} will be lost.")
     return m, fx.confirm(" ".join([*lost, "The rest stays saved in /resume."]), title="Close the chat?",
                          yes="Stop and close", danger=True, on_yes=close)
 
@@ -200,7 +202,7 @@ def close_tab(m: Chat, i: int):
     """The × of a tab. One that is not on the screen and has nothing going on leaves without being shown."""
     there = m.talks[i]
     if there.number == m.number or there.home or not there.idle or there.commands or there.turns_aside or there.loop\
-            or there.owes:
+            or there.owes or there.queued:
         moved = open_chat(m, there.number)
         if not isinstance(moved, tuple):
             return cmd_close(m)

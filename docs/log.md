@@ -32,6 +32,11 @@ One entry per work session, newest first. What each release changed for users is
   `on_scroll` of the conversation, and the window's `Viewport` had an offset of the model that was never clamped. Its
   `Viewport` now scrolls by itself; the library sends the scroll keys of a `Modal` to it and keeps a reader in place
   → `tests/examples/test_chat_modal.py`, `tests/layout/test_covered.py`. Checked: `task check`; frame times not measured.
+- Did: messages can be written while the agent works (`agent/outbox.py`, `agent/steering.py`, `ui/queue.py`). They go
+  with the next request; after a stop or a failure they wait for you. Send now cancels the turn only when no tool or
+  sub-agent is running, and keeps in the history what the turn had done. `alt+a` already went home, but not from the
+  settings, a sub-agent's chat or the terminal. The message field had no way to start a line (`Autocomplete(lines=)`).
+  Checked with `tests/examples/test_chat_queue.py` and `task check`; not tried in a real terminal with a real model.
 - Did: the output of the terminal can be selected, a ▶ runs the commands of an answer in it (`ui/terminal.py`), and the
   assistant reads it (`agent/terminal.py`). Why a click and not a tool that types: your shell is outside the permission
   dialog and the sandbox. A long line of a block was cut on the screen, and the cut part would have run → a block with
