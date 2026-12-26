@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from tuitela import Clickable, Row, Text, fx
 
+from ..agent.bridge import Ask
 from ..agent.config import MODES
 from ..agent.hands import WhoWorks
 from ..agent.home import BRIEF, HOME, HomeLoaded, LookAtTasks, NewChat, RenameChat, claim_home, home_dir
@@ -144,6 +147,15 @@ def handed_rows(m: Chat) -> list:
         row = Row(Text(there.name if there else title, wrap=False, grow=1), Text(f" {status}", style=color, wrap=False))
         rows.append(Clickable(row, on_click=open_handed, value=session, key=("handed", session), tip="open the chat"))
     return rows
+
+
+def naming_chats(m: Chat, msg: Ask) -> Ask:
+    """The request says which chats started the turn, by the names you see."""
+    if not msg.chats:
+        return msg
+    names = {handle(t.session): t.name for t in m.talks}
+    said = ", ".join(f"“{names[c]}” ({c})" if c in names else c for c in msg.chats)
+    return replace(msg, reason=f"Asked while answering {said}. {msg.reason}")
 
 
 def who_works(m: Chat, msg: WhoWorks) -> Chat:

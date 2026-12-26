@@ -12,8 +12,18 @@ from pathlib import Path
 from typing import Any
 
 from pydantic_ai import Agent, RunContext, Tool
-from pydantic_ai.messages import ModelMessage, ModelResponse, RetryPromptPart, TextPart, ToolCallPart, ToolReturnPart
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    RetryPromptPart,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+    UserPromptPart,
+)
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
+from pydantic_ai_harness.peers import PeerMessagePart
 
 from .basic import is_basic, read_steps
 from .bridge import Bridge
@@ -21,6 +31,9 @@ from .bridge import Bridge
 GIT_LOOKS = ("status", "diff", "log", "show")  # what tells how the work of another chat goes, and changes nothing
 BUSY = ("not done: {chats} is working in {root}. Wait for it to end, or give the task to a chat with start_chat, "
         "telling it to work in a git worktree of its own. Tell the user.")
+# their own dialog asks; the others only read, and ask here in a turn another chat started
+ASKS_ITSELF = ("write_file", "edit_file", "create_directory", "run_command")
+RESUMED_PROMPTS = 2  # the prompt that resumed a turn, and the one of the turn that was cut
 
 
 @dataclass(frozen=True)
@@ -64,11 +77,27 @@ def one_call_model(name: str, args: dict[str, Any], call_id: str, found: list[An
     return FunctionModel(whole, stream_function=stream)
 
 
-class Hands:
-    """`build`: the agent of one project, around the model that makes the call."""
+def senders(messages: list[ModelMessage], run_id: str | None) -> tuple[str, ...]:
+    """The chats whose messages the turn answers. A resumed turn read them in the run that was cut."""
 
-    def __init__(self, bridge: Bridge, projects: tuple[Path, ...], build: Callable[[Path, Any, str], Agent]) -> None:
-        self.bridge, self.projects, self.build = bridge, projects, build
+    def wrote(some: list[ModelMessage]) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(p.sender for m in some if isinstance(m, ModelRequest) for p in m.parts
+                                   if isinstance(p, PeerMessagePart)))
+
+    if found := wrote([m for m in messages if m.run_id == run_id]):
+        return found
+    prompts = [i for i, m in enumerate(messages)
+               if isinstance(m, ModelRequest) and any(isinstance(p, UserPromptPart) for p in m.parts)]
+    return wrote(messages[prompts[-RESUMED_PROMPTS] if len(prompts) >= RESUMED_PROMPTS else 0:])
+
+
+class Hands:
+    """`build`: the agent of one project, around the model that makes the call. `guest`: another chat started the
+    turn."""
+
+    def __init__(self, bridge: Bridge, projects: tuple[Path, ...],
+                 build: Callable[[Path, Any, str, tuple[str, ...] | None], Agent], *, guest: bool = False) -> None:
+        self.bridge, self.projects, self.build, self.guest = bridge, projects, build, guest
 
     def root_of(self, project: str) -> Path | str:
         wanted = os.path.expanduser(project)
@@ -91,9 +120,14 @@ class Hands:
         # shortcut: looked at before you are asked, not after; a chat can start while the dialog waits
         if changes and (busy := await self.occupied(root)):
             return busy
+        chats = senders(ctx.messages, ctx.run_id) if self.guest else None
+        if chats is not None and name not in ASKS_ITSELF:
+            said = ", ".join(f"{k}={v!r}" for k, v in args.items())
+            if not await self.bridge.may_read(f"{name}({said})", root, chats):
+                return "not done: the user did not allow this read"
         found: list[Any] = []
         try:
-            agent = self.build(root, one_call_model(name, args, ctx.tool_call_id, found), name)
+            agent = self.build(root, one_call_model(name, args, ctx.tool_call_id, found), name, chats)
             # what you said not to ask again is for this project alone
             await agent.run("call", conversation_id=f"{ctx.conversation_id}:{root}")
         except (OSError, ValueError) as e:  # a project that cannot be opened, or rules that cannot be read

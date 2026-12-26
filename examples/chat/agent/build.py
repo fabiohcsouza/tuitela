@@ -169,9 +169,10 @@ def search_tool() -> Tool:
 
 
 def guards(who: str = "", *, bridge: Bridge, mode: str | Gate, remembered: MutableSet, root: Path,
-           allowed: tuple[str, ...] | None = None, where: str = "") -> list:
+           allowed: tuple[str, ...] | None = None, where: str = "", chats: tuple[str, ...] | None = None) -> list:
     """What asks the person before a write or a command. `who`: the sub-agent that asks (empty: the assistant).
-    `allowed` and `where`: for Home, what you allowed in the project of the call, and its folder for the dialog."""
+    `allowed`, `where` and `chats`: for Home, what you allowed in the project of the call, its folder for the dialog
+    and, in a turn another chat started, who wrote (`Bridge.approve`)."""
 
     gate = mode if isinstance(mode, Gate) else Gate(mode)
 
@@ -187,7 +188,7 @@ def guards(who: str = "", *, bridge: Bridge, mode: str | Gate, remembered: Mutab
     def deferred(ctx, requests):
         """Tool calls that need approval: the user answers in a dialog."""
         ask = partial(bridge.approve, mode=gate.mode, root=root, who=who, closed=closed(root), allowed=allowed,
-                      where=where)
+                      where=where, chats=chats)
         return ask_permissions(requests, ask)
 
     rules = [PermissionRule("ask", tools=[SEARCH_TOOL], reason="web search"),
@@ -250,17 +251,19 @@ def listed(root: Path, inbox: Any) -> tuple[str, ...]:
     return allowed_commands(root) if inbox is None or inbox.only is not None else ()
 
 
-def home_hand(root: Path, model: Any, tool: str, *, bridge: Bridge, mode: str | Gate, remembered: MutableSet,
-              guest: bool, yours: bool) -> Agent:
-    """The agent of one call of Home in the project `root`. In a turn another chat started (`guest`), it is read-only
-    whatever the mode of Home, and nothing you allowed holds; `yours`: what you allowed in the settings does."""
+def home_hand(root: Path, model: Any, tool: str, chats: tuple[str, ...] | None, *, bridge: Bridge, mode: str | Gate,
+              remembered: MutableSet, yours: bool) -> Agent:
+    """The agent of one call of Home in the project `root`. In a turn another chat started (`chats`, those that wrote),
+    it is read-only whatever the mode of Home, nothing you allowed holds and every call asks; `yours`: what you
+    allowed in the settings does."""
+    guest = chats is not None
     gate: str | Gate = Gate("read-only") if guest else mode
     hooks = load_hooks(root, partial(hook_said, bridge))
     return Agent(model, capabilities=[
         ProjectWorkspace(root), *file_tools(ReadRules(root), denied=closed(root)),
         *([shell(in_effect(variables(root)), tools=(RUN,))] if tool == RUN else []),
         *guards(bridge=bridge, mode=gate, remembered=set() if guest else remembered, root=root, where=str(root),
-                allowed=allowed_commands(root) if yours else ()),
+                allowed=allowed_commands(root) if yours else (), chats=chats),
         *hooks, *guardrails(), HandleDeferredToolCalls(handler=bridge.approve_other, id="other_approvals"),
         Written(bridge, root, full=True),
     ])
@@ -297,11 +300,10 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
         main = (main_text(HOME_CHAT), COMMANDS, projects_text(projects), menu_text(crew.menu), skills.told)
         hands, helpers = [], []
         asks = inbox is not None or work is not None
-        one = partial(home_hand, bridge=bridge, mode=mode, remembered=remembered, guest=inbox is not None,
-                      yours=not asks)
+        one = partial(home_hand, bridge=bridge, mode=mode, remembered=remembered, yours=not asks)
         tools = [start_tool(bridge, office, projects, crew.menu, asks=asks), archive_tool(bridge, asks=asks),
                  rename_tool(bridge, asks=asks), tasks_tool(bridge),
-                 *Hands(bridge, projects, one).tools()]
+                 *Hands(bridge, projects, one, guest=inbox is not None).tools()]
     if manual is not None:
         main, tools = (*main, ABOUT_APP), [*tools, help_tool(manual)]
     return Agent(

@@ -80,7 +80,7 @@ from .entries import call_of, drawn, joined, latest
 from .fetched import fetched
 from .goals import after_turn, goal_met
 from .goals import ended as goals_ended
-from .home import chat_wanted, cmd_home, home_loaded, look_at_tasks, rename_wanted, who_works
+from .home import chat_wanted, cmd_home, home_loaded, look_at_tasks, naming_chats, rename_wanted, who_works
 from .intro import end_intro
 from .loop import LOOK, after_run, look_at_loops, loop_said, run_stopped
 from .machine import LOOK_EVERY, look_again, looked, server_stopped
@@ -367,7 +367,7 @@ update.on(MailWaiting)(mail_waiting)
 
 @update.on(Ask)
 def on_ask(m: Chat, msg: Ask):
-    aid = m.ask_seq + 1
+    aid, msg = m.ask_seq + 1, naming_chats(m, msg)
     return m.set(ask_seq=aid, asks=m.asks + ((aid, msg),)), request_dialog(aid, msg, m.acting_mode)
 
 

@@ -3,6 +3,13 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-26 (Home asks before each read for another chat)
+
+- Did: in a turn another chat started, each read of a project and every command of Home asks first, naming the chat,
+  the project and the call, for that call alone (user's decision: such a turn could read any open project and answer
+  with it). `tests/examples/test_chat_guest.py`.
+- Checked: those tests, failing before, and `task check`. Not tried by hand in a terminal.
+
 ## 2026-12-26 (Home with files and commands)
 
 - Did: the chat that is always there reads, searches, edits and runs short commands in the projects you opened and its

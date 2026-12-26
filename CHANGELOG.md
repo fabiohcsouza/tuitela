@@ -7,7 +7,8 @@ change in any minor version.
 
 ### Added
 - Chat: Home reads, searches and edits files and runs short commands in the projects you have opened, under the
-  guards of each one, and hands out only the long tasks. In a turn another chat started these are `read-only`.
+  guards of each one, and hands out only the long tasks. In a turn another chat started these are `read-only`,
+  and each read of a project and every command asks you first, for that call alone.
 - The chat has read rules by path (deny, ask or allow) for its file tools and for the files a command names, in every
   mode and for sub-agents. `.env`, keys and `~/.ssh` are denied from the start; `.env.example` is not. The settings
   (Permissions) list them and add or remove yours.

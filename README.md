@@ -1210,7 +1210,9 @@ opens a chat there, in the background, and the answer comes back to it as a mess
 itself: it reads, searches and edits files and runs short commands in the projects you have opened and in its general
 folder, naming the project in each call, under that project's read rules, allowed commands, approval dialog and sandbox,
 in the mode of Home (`read-only` unless you change it). In a turn another chat started it is `read-only` whatever that
-mode, and what you allowed does not count. It does not change a project where another chat is working. It reads its
+mode, and what you allowed does not count. In such a turn it also asks you before each read of a project (a file, a
+search, a listing) and before every command, also `ls` or `git status`: the request names the chat that wrote, the
+project and the path or command, a yes is for that call alone, and the turn waits for you. It does not change a project where another chat is working. It reads its
 terminal (`f3`) as the others do. An MCP server works there once you turn it on for Home. It
 only opens chats in projects you have opened before, or in `~/.config/tuitela-chat/general` for what belongs to no
 project, up to five in one answer. A task that only reads starts in `read-only`; one that changes files starts in the
