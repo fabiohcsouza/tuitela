@@ -1219,8 +1219,12 @@ fechar está lá quando a conversa dela abre de novo.
 O app abre no Home, um chat que está sempre lá, o primeiro da lista e separado dos projetos, do jeito que você o
 deixou. `alt+a` volta para ele de qualquer chat (enquanto o agente trabalha, enter põe a mensagem
 na fila do próximo passo, `alt+g` a envia já, e shift+enter, alt+enter ou `\` e enter começam uma linha nova), e é o `/clear` que o esvazia. Converse com ele sobre qualquer coisa, ou peça para passar uma
-tarefa a um projeto: ele abre um chat lá, em segundo plano, e a resposta volta para ele como mensagem. Ele não tem
-arquivos nem roda comandos, mas lê o terminal dele (`f3`) como os outros. Um servidor MCP funciona lá depois que você o
+tarefa a um projeto: ele abre um chat lá, em segundo plano, e a resposta volta para ele como mensagem. Ele também faz
+sozinho o que é pequeno: lê, busca e edita arquivos e roda comandos curtos nos projetos que você já abriu e na pasta
+geral dele, dizendo o projeto em cada chamada, com as regras de leitura, os comandos permitidos, o diálogo de aprovação
+e o sandbox daquele projeto, no modo do Home (`read-only` se você não mudar). Num turno iniciado por outro chat ele é
+`read-only` qualquer que seja o modo, e o que você permitiu não vale. Não muda um projeto em que outro chat está
+trabalhando. Lê o terminal dele (`f3`) como os outros. Um servidor MCP funciona lá depois que você o
 liga para o Home. Só abre chats em projetos que você já abriu, ou em `~/.config/tuitela-chat/general` para o que não é
 de nenhum projeto, até cinco por resposta. Uma tarefa que só lê começa em `read-only`; uma que muda arquivos começa no
 modo que você escolheu nas configurações (`f2`, "Chats that Home opens"): `edit` se você não disser outro, que escreve os

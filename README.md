@@ -1206,8 +1206,12 @@ when its conversation opens again.
 The app opens in Home, a chat that is always there, first in the list and apart from the projects, as you left it.
 `alt+a` goes back to it from any chat (while the agent works, enter queues your message
 for its next step, `alt+g` sends it now, and shift+enter, alt+enter or `\` and enter start a new line), and `/clear` is what empties it. Talk to it about anything, or ask it to hand a task to a project: it
-opens a chat there, in the background, and the answer comes back to it as a message. It has no files and runs no
-commands, but it reads its terminal (`f3`) as the others do. An MCP server works there once you turn it on for Home. It
+opens a chat there, in the background, and the answer comes back to it as a message. It also does the small things
+itself: it reads, searches and edits files and runs short commands in the projects you have opened and in its general
+folder, naming the project in each call, under that project's read rules, allowed commands, approval dialog and sandbox,
+in the mode of Home (`read-only` unless you change it). In a turn another chat started it is `read-only` whatever that
+mode, and what you allowed does not count. It does not change a project where another chat is working. It reads its
+terminal (`f3`) as the others do. An MCP server works there once you turn it on for Home. It
 only opens chats in projects you have opened before, or in `~/.config/tuitela-chat/general` for what belongs to no
 project, up to five in one answer. A task that only reads starts in `read-only`; one that changes files starts in the
 mode you chose in the settings (`f2`, "Chats that Home opens"): `edit` unless you say otherwise, which writes the files

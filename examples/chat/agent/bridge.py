@@ -174,19 +174,21 @@ class Bridge:
         self.queue.put_nowait(step)
 
     async def approve(self, request: PermissionRequest, *, mode: str, root: Path, who: str = "",
-                      closed: tuple[str, ...] = ()) -> PermissionDecision:
+                      closed: tuple[str, ...] = (), allowed: tuple[str, ...] | None = None,
+                      where: str = "") -> PermissionDecision:
         """Approver for the harness `ask_permissions` (writes and commands)."""
         if needless(request, mode, root) or (
                 request.action == "command" and not is_final(request)
-                and is_allowed(request.subject, root, self.allowed)):
+                and is_allowed(request.subject, root, self.allowed if allowed is None else allowed)):
             return PermissionDecision(approved=True)
         seen = None
         if request.action == "write":
             pending = {p.path: p.after for p in self.shown.values() if p.after is not None}
             seen = await asyncio.to_thread(preview, request.call.tool_name, request.call.args_as_dict(), root, closed,
                                            pending)
+        reason = " ".join(filter(None, (where and f"In {where}.", request.reason)))
         answer = await self._ask(kind="permission", title=TITLES.get(request.action, "Allow?"),
-                                 subject=request.subject, reason=request.reason or "",
+                                 subject=request.subject, reason=reason,
                                  options=(YES, NO) if is_final(request) else (YES, ALWAYS, NO), who=who, preview=seen)
         if answer in (YES, ALWAYS) and seen is not None and seen.path:
             self.shown[request.call.tool_call_id] = seen

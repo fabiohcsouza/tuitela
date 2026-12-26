@@ -16,7 +16,8 @@
 - board.py: shows what is better seen than read, made of components of tuitela
 - Planning: a list of steps, shown in the side panel
 - Trace: what the agents do, for the debug pane (trace.py)
-- home.py: the chat that is always there has none of the files, the commands or the sub-agents, and hands out tasks
+- home.py: the chat that is always there hands out tasks, and has no sub-agents
+- hands.py: its files and commands, each call in the project it names, under the guards of that project
 - Peers: finds the other open conversations and writes to them (mail.py)
 """
 
@@ -75,6 +76,7 @@ from .env import env_text, in_effect, variables
 from .goals import Purse, Work, finish_tool
 from .grants import allowed_commands
 from .guardrails import final_rules, guardrails
+from .hands import Hands
 from .home import archive_tool, menu_text, projects_text, rename_tool, start_tool, tasks_tool
 from .hooks import load_hooks
 from .lasting import ABOUT_THE_PAST, past_tool, shortening
@@ -88,11 +90,11 @@ from .project import own_inside, own_instructions
 from .providers import ANTHROPIC_API, NO_KEY_NEEDED, PRESETS, Provider, provider_of, split_model
 from .reads import ReadRules, file_tools
 from .roster import ASSISTANT, HOME_CHAT, main_text, roster
-from .shell import secret_tools, shell
+from .shell import RUN, secret_tools, shell
 from .skills import Known, skills_for
 from .team import members, team
 from .terminal import TOLD, secrets_of, terminal_tool
-from .trace import Trace
+from .trace import Trace, Written
 from .vault import AUTH_FILE
 from .workspace import ProjectWorkspace
 
@@ -166,8 +168,10 @@ def search_tool() -> Tool:
     return Tool(duckduckgo_search, name=SEARCH_TOOL, description=inner.description)
 
 
-def guards(who: str = "", *, bridge: Bridge, mode: str | Gate, remembered: MutableSet, root: Path) -> list:
-    """What asks the person before a write or a command. `who`: the sub-agent that asks (empty: the assistant)."""
+def guards(who: str = "", *, bridge: Bridge, mode: str | Gate, remembered: MutableSet, root: Path,
+           allowed: tuple[str, ...] | None = None, where: str = "") -> list:
+    """What asks the person before a write or a command. `who`: the sub-agent that asks (empty: the assistant).
+    `allowed` and `where`: for Home, what you allowed in the project of the call, and its folder for the dialog."""
 
     gate = mode if isinstance(mode, Gate) else Gate(mode)
 
@@ -182,7 +186,8 @@ def guards(who: str = "", *, bridge: Bridge, mode: str | Gate, remembered: Mutab
 
     def deferred(ctx, requests):
         """Tool calls that need approval: the user answers in a dialog."""
-        ask = partial(bridge.approve, mode=gate.mode, root=root, who=who, closed=closed(root))
+        ask = partial(bridge.approve, mode=gate.mode, root=root, who=who, closed=closed(root), allowed=allowed,
+                      where=where)
         return ask_permissions(requests, ask)
 
     rules = [PermissionRule("ask", tools=[SEARCH_TOOL], reason="web search"),
@@ -245,6 +250,22 @@ def listed(root: Path, inbox: Any) -> tuple[str, ...]:
     return allowed_commands(root) if inbox is None or inbox.only is not None else ()
 
 
+def home_hand(root: Path, model: Any, tool: str, *, bridge: Bridge, mode: str | Gate, remembered: MutableSet,
+              guest: bool, yours: bool) -> Agent:
+    """The agent of one call of Home in the project `root`. In a turn another chat started (`guest`), it is read-only
+    whatever the mode of Home, and nothing you allowed holds; `yours`: what you allowed in the settings does."""
+    gate: str | Gate = Gate("read-only") if guest else mode
+    hooks = load_hooks(root, partial(hook_said, bridge))
+    return Agent(model, capabilities=[
+        ProjectWorkspace(root), *file_tools(ReadRules(root), denied=closed(root)),
+        *([shell(in_effect(variables(root)), tools=(RUN,))] if tool == RUN else []),
+        *guards(bridge=bridge, mode=gate, remembered=set() if guest else remembered, root=root, where=str(root),
+                allowed=allowed_commands(root) if yours else ()),
+        *hooks, *guardrails(), HandleDeferredToolCalls(handler=bridge.approve_other, id="other_approvals"),
+        Written(bridge, root, full=True),
+    ])
+
+
 def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: MutableSet, root: Path,
                 session: str = "new", inbox: Any = None, said: tuple[tuple[str, str], ...] = (), window: int = 0,
                 work: Work | None = None, projects: tuple[Path, ...] | None = None, crew: Crew = NO_CHOICE,
@@ -273,11 +294,14 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
         crowd = staff(ask_first, [*hooks, *purse], bridge, root, crew, skills)
         helpers = [*([Lends(), team(crowd, crew, bridge.models)] if crowd else []), RepoContext()]
     else:
-        main = (main_text(HOME_CHAT), projects_text(projects), menu_text(crew.menu), skills.told)
+        main = (main_text(HOME_CHAT), COMMANDS, projects_text(projects), menu_text(crew.menu), skills.told)
         hands, helpers = [], []
         asks = inbox is not None or work is not None
+        one = partial(home_hand, bridge=bridge, mode=mode, remembered=remembered, guest=inbox is not None,
+                      yours=not asks)
         tools = [start_tool(bridge, office, projects, crew.menu, asks=asks), archive_tool(bridge, asks=asks),
-                 rename_tool(bridge, asks=asks), tasks_tool(bridge)]
+                 rename_tool(bridge, asks=asks), tasks_tool(bridge),
+                 *Hands(bridge, projects, one).tools()]
     if manual is not None:
         main, tools = (*main, ABOUT_APP), [*tools, help_tool(manual)]
     return Agent(

@@ -305,13 +305,13 @@ def test_the_chat_opens_in_the_mode_you_chose_and_never_above(setting, edits, mo
     assert there.mode == mode
 
 
-def test_its_agent_has_no_files_no_commands_and_no_subagents():
+def test_its_agent_has_files_and_short_commands_and_no_subagents():
     script = Script({"project": "api", "task": TASK})
     ask_home(script, reported)
     here, there = script.tools["home"], script.tools["project"]
     assert {"read_file", "write_file", "run_command", "delegate_task"} <= there
-    assert not here & {"read_file", "write_file", "edit_file", "run_command", "start_command", "run_with_secrets",
-                       "delegate_task"}
+    assert {"read_file", "search_files", "write_file", "edit_file", "run_command"} <= here
+    assert not here & {"start_command", "run_with_secrets", "delegate_task"}
     assert "send_message" in here and "start_chat" not in there
 
 

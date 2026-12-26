@@ -87,6 +87,7 @@ class Trace(AbstractCapability[Any]):
     bridge: Bridge
     root: Path
     who: str = ""  # the sub-agent; empty for the assistant
+    full: bool = False  # name a changed file with its whole path: the chat is not in the folder
 
     def note(self, kind: str, title: str, detail: str = "", *, since: float | None = None, context: int = 0,
              wrote: int = 0, shares: tuple[tuple[str, int], ...] = ()) -> None:
@@ -120,7 +121,8 @@ class Trace(AbstractCapability[Any]):
         since = time.monotonic()
         given = call.args_as_json_str()
         try:
-            result = await (self.write(call, args, handler) if call.tool_name in FILE_WRITES else handler(args))
+            result = await (self.write(call, args, handler) if call.tool_name in FILE_WRITES and "project" not in args
+                            else handler(args))  # with `project`, the agent of the call tells (hands.py)
         except (ApprovalRequired, CallDeferred):  # it did not run: it waits for you, and comes here again
             raise
         except ModelRetry as e:
@@ -141,6 +143,7 @@ class Trace(AbstractCapability[Any]):
         try:
             path = (root / str(args.get("path", ""))).resolve()
             name = path.relative_to(root).as_posix()
+            name = path.as_posix() if self.full else name
         except ValueError:  # outside the project, or not a path at all: the tool refuses it
             return await handler(args)
         before, existed = await asyncio.to_thread(content_of, path), path.exists()
@@ -150,3 +153,14 @@ class Trace(AbstractCapability[Any]):
             diff = await asyncio.to_thread(hunks, before, after)
             self.bridge.note(Changed(self.bridge.run, name, diff, made=not existed))
         return result
+
+
+class Written(Trace):
+    """For the one call of Home in a project (hands.py): what it wrote, and nothing of a model that is not one."""
+
+    async def wrap_model_request(self, ctx: RunContext[Any], *, request_context: Any, handler: Any) -> ModelResponse:
+        return await handler(request_context)
+
+    async def wrap_tool_execute(self, ctx: RunContext[Any], *, call: Any, tool_def: Any, args: Any,
+                                handler: Any) -> Any:
+        return await (self.write(call, args, handler) if call.tool_name in FILE_WRITES else handler(args))

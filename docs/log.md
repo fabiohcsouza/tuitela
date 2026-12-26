@@ -3,6 +3,14 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-26 (Home with files and commands)
+
+- Did: the chat that is always there reads, searches, edits and runs short commands in the projects you opened and its
+  general folder (`agent/hands.py`). Each call names the project and runs as the one call of a small agent with that
+  project's tools and guards, so there is no second permission system. In a turn another chat started it is
+  `read-only` with nothing allowed; it changes no project where a chat of this window works.
+- Checked: `tests/examples/test_chat_hands.py` and `task check`. Not tried by hand in a terminal.
+
 ## 2026-12-26
 
 - Did: review of the join, with two fixes. A project that holds the state folder of the chat (the home folder) closes

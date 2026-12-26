@@ -1,5 +1,5 @@
-"""The chat that is always there, apart from the projects. It has no files and no commands: it talks, searches,
-remembers, and hands tasks to chats of your projects, which write back to it.
+"""The chat that is always there, apart from the projects. It talks, searches, remembers, does small things in your
+projects (hands.py), and hands the long ones to chats there, which write back to it.
 
 It is one conversation, in one file, and only one window of the chat has it at a time: two would write over each other.
 """
@@ -143,8 +143,8 @@ def load_home() -> HomeLoaded:
 
 def projects_text(projects: tuple[Path, ...]) -> str:
     """The projects it can hand a task to: those you opened and the general one. Another is yours to open first."""
-    head = (f"Projects for start_chat ({general_dir()} is for what belongs to no project; for another one, the user "
-            "opens it once with alt+p):")
+    head = (f"Projects for start_chat and for your files and commands ({general_dir()} is for what belongs to no "
+            "project; for another one, the user opens it once with alt+p):")
     return "\n".join([head, *(f"- {p}" for p in projects)])
 
 

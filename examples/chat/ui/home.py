@@ -5,6 +5,7 @@ from __future__ import annotations
 from tuitela import Clickable, Row, Text, fx
 
 from ..agent.config import MODES
+from ..agent.hands import WhoWorks
 from ..agent.home import BRIEF, HOME, HomeLoaded, LookAtTasks, NewChat, RenameChat, claim_home, home_dir
 from ..agent.mail import handle, look_at_mail
 from ..agent.mailbox import Mailbox
@@ -143,3 +144,16 @@ def handed_rows(m: Chat) -> list:
         row = Row(Text(there.name if there else title, wrap=False, grow=1), Text(f" {status}", style=color, wrap=False))
         rows.append(Clickable(row, on_click=open_handed, value=session, key=("handed", session), tip="open the chat"))
     return rows
+
+
+def who_works(m: Chat, msg: WhoWorks) -> Chat:
+    """The chats at work in the folder, over it or under it. Side effect on purpose: answers the agent that waits.
+
+    shortcut: only the chats of this window; a lock in the folder would see those of another.
+    """
+    if not msg.future.done():
+        msg.future.set_result(tuple(
+            t.name for t in m.talks
+            if not t.home and (not t.idle or t.commands or t.loop or t.turns_aside)
+            and (t.root.is_relative_to(msg.root) or msg.root.is_relative_to(t.root))))
+    return m
