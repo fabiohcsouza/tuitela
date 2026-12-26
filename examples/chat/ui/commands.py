@@ -51,7 +51,7 @@ SHORTCUTS = (
     ("/", "what acts on the conversation and the agent"),
     ("ctrl+p", "find any option, by subject and with its key"),
     ("alt+m", "switch the model"),
-    ("alt+k", "continue a task that a limit stopped (settings, General, sets the limits)"),
+    ("alt+k", "continue a task that a limit stopped, with a whole new limit (set in settings, General)"),
     ("alt+c", "add a provider and its API key, or remove one"),
     ("alt+i", "write your own instructions for the agent"),
     ("alt+n", "what the agent remembers"),
@@ -151,7 +151,7 @@ def do_clear(m: Chat):
     m, told = answer_for(m, m, "The user cleared the chat.")
     # a background command goes on, so it stays in sight
     m = m.set(entries=(), history=(), tokens=(0, 0), context=0, cost=0.0, last_cost=0.0, worked=0.0, shares=(),
-              scroll=0, title="", edits=(), failed=False, unseen=False, tasks=m.commands, plan=(), trace=ListState(),
+              scroll=0, title="", edits=(), failed=False, limited=False, unseen=False, tasks=m.commands, plan=(), trace=ListState(),
               woken=0, quest=None, loop=None, handed=(), aside=None, artifact="", queued=(), outbox=Outbox())
     if told is not None:
         return m, told

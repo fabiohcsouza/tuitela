@@ -216,7 +216,7 @@ def command_over(m: Chat, msg: CommandOver):
 def wake(m: Chat):
     """(model, cmd): the agent goes on with what the command showed. The turn is yours, for you clicked; the output
     comes only through its tool, which hides the secrets."""
-    if not m.over or not m.idle:
+    if not m.over or not m.idle or m.limited:  # after a limit, only you give the task more
         return m, None
     command, m = m.over, m.set(over="")
     if TERMINAL in m.off or not m.ready:

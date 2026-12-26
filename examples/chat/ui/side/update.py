@@ -5,6 +5,7 @@ the assistant hears nothing of it."""
 from __future__ import annotations
 
 import time
+from dataclasses import replace
 
 from pydantic_ai import CancellationToken
 
@@ -26,6 +27,7 @@ from ..entries import joined, latest
 from ..home import cmd_home
 from ..state import BROKEN, DONE, RUNNING, STOPPED, Chat, Entry, Task, counted
 from ..tasks import change_task, stop_task
+from ..turns import task_limits
 
 side = Update()
 
@@ -91,7 +93,8 @@ def follow(m: Chat, task_id: str, prompt: str):
     history = task.history if task.history is not None else past(task)
     run = 1 + max(m.run_seq, m.run)
     req = Request(resolve_model(model_for(m, task), m.providers), prompt, history, run, CancellationToken(), m.effort,
-                  m.mode, m.remembered, m.root, f"{m.session}-{task.id}", member=task.name)
+                  m.mode, m.remembered, m.root, f"{m.session}-{task.id}", member=task.name,
+                  limits=replace(task_limits(m), price=m.limits.get(task.model, Limits())))
     m = change_task(m.set(run_seq=run), task_id, state=RUNNING, run=run, token=req.token, history=history,
                     started=time.monotonic(), ended=0.0)
     return m, ask(req)

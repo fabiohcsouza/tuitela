@@ -337,7 +337,7 @@ def middle(m: Chat, talk: Node, *, beside: bool = False, note: str = ""):
         yield from status(m)
         yield from plan_box(m)
     elif m.limited:
-        label = Text(f"▶ Continue ({CONTINUE_KEY}): a limit stopped it before the end", style="$warning")
+        label = Text(f"▶ Continue ({CONTINUE_KEY}): the whole limit again (stopped before the end)", style="$warning")
         yield Clickable(label, on_click=keep_going)
     with Box(padding=(0, 0 if m.split else SCROLL_BAR, 0, 0)), Col(gap=1):
         field = Panel(Row(add_button(), prompt_field(m), *field_buttons(m)), subtitle=note, border_style="$border",

@@ -14,6 +14,9 @@ WAKE_LIMIT = 5  # turns in a row that messages can start in a conversation, so t
 WAKE_PROMPT = "Another agent wrote to you: read the message, do what makes sense, and answer it if it needs an answer."
 
 
+HELD = "a limit stopped the task: what arrived waits, and is read after you press alt+k or write here"
+
+
 def peer(t: Talk) -> Peer:
     status = "waiting" if t.status == NEEDS_INPUT else "running" if t.busy else "idle"
     info = PeerInfo(id=t.session, handle=handle(t.session), title=t.name, workspace=str(t.root), branch=t.branch,
@@ -56,9 +59,10 @@ def mail_waiting(m: Chat, msg: MailWaiting):
     there = switch(m, msg.number)
     if there.number != msg.number or not there.idle or not there.ready or there.loop:
         return m
-    if there.woken >= WAKE_LIMIT:
-        said = bool(there.entries) and there.entries[-1].text == WAITING
-        return m if said else switch(there.add(Entry("info", WAITING)), m.number)
+    # a turn has the whole limit of a task again, and only you give it that
+    if held := HELD if there.limited else WAITING if there.woken >= WAKE_LIMIT else "":
+        said = bool(there.entries) and there.entries[-1].text == held
+        return m if said else switch(there.add(Entry("info", held)), m.number)
     mode = home_turn(m, there) if msg.home else ""
     there, answer = begin(there.set(woken=there.woken + 1), WAKE_PROMPT, guest=True, home=mode)
     return switch(there, m.number), answer

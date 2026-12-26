@@ -12,7 +12,7 @@ from tuitela import fx
 
 from ..agent.background import command_tool
 from ..agent.bridge import Ask
-from ..agent.config import EFFORTS
+from ..agent.config import EFFORTS, LIMIT
 from ..agent.home import general_dir
 from ..agent.mailbox import Mailbox
 from ..agent.project import look
@@ -132,6 +132,12 @@ def with_mail(entries: tuple[Entry, ...], mail: Mailbox) -> tuple[Entry, ...]:
     return (*entries, *missed, *((Entry("info", WAITING),) if waits else ()))
 
 
+def stopped_at_limit(entries: tuple[Entry, ...]) -> bool:
+    """Whether the last thing that happened was a limit: closing the chat does not give the task a new one."""
+    last = next((e for e in reversed(entries) if e.role in ("user", "assistant", "error")), None)
+    return last is not None and last.role == "error" and last.text.startswith(LIMIT)
+
+
 def restored(m: Chat, saved: SessionLoaded) -> dict[str, Any]:
     """The fields of a conversation that come from its file."""
     tokens = saved.usage.get("tokens") or (0, 0)
@@ -141,7 +147,7 @@ def restored(m: Chat, saved: SessionLoaded) -> dict[str, Any]:
             "scroll": 0, "mail": mail, "handed": saved.handed,
             "tokens": (int(tokens[0]), int(tokens[1])), "context": int(saved.usage.get("context") or 0),
             "cost": float(saved.usage.get("cost") or 0.0), "worked": float(saved.usage.get("worked") or 0.0),
-            "plan": saved.plan, **setup(m, saved)}
+            "plan": saved.plan, "limited": stopped_at_limit(entries), **setup(m, saved)}
 
 
 def setup(m: Chat, saved: SessionLoaded) -> dict[str, Any]:
