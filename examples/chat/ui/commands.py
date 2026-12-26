@@ -151,8 +151,9 @@ def do_clear(m: Chat):
     m, told = answer_for(m, m, "The user cleared the chat.")
     # a background command goes on, so it stays in sight
     m = m.set(entries=(), history=(), tokens=(0, 0), context=0, cost=0.0, last_cost=0.0, worked=0.0, shares=(),
-              scroll=0, title="", edits=(), failed=False, limited=False, unseen=False, tasks=m.commands, plan=(), trace=ListState(),
-              woken=0, quest=None, loop=None, handed=(), aside=None, artifact="", queued=(), outbox=Outbox())
+              scroll=0, title="", edits=(), failed=False, limited=False, unseen=False, tasks=m.commands,
+              plan=(), trace=ListState(), woken=0, quest=None, loop=None, handed=(), aside=None, artifact="",
+              queued=(), outbox=Outbox())
     if told is not None:
         return m, told
     return (m, autosave(m)) if m.home else m  # home opens again with what its file has

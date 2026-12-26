@@ -303,16 +303,18 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
         hands = [ProjectWorkspace(root, shown=skills.folders), *file_tools(ReadRules(root), denied=closed(root)),
                  shell(known)]
         bridge.models = crew.models(resolve_model)
+        guest, waiting = False, None
         crowd = staff(ask_first, [*hooks, *purse], bridge, root, crew, skills)
         helpers = [*([Lends(), team(crowd, crew, bridge.models)] if crowd else []), RepoContext()]
     else:
         main = (main_text(HOME_CHAT), COMMANDS, projects_text(projects), menu_text(crew.menu), skills.told)
         hands, helpers = [], []
-        asks = inbox is not None or work is not None
+        guest, waiting = inbox is not None, partial(waits_on_chats, bridge)
+        asks = guest or work is not None
         one = partial(home_hand, bridge=bridge, mode=mode, remembered=remembered, yours=not asks)
         tools = [start_tool(bridge, office, projects, crew.menu, asks=asks), archive_tool(bridge, asks=asks),
                  rename_tool(bridge, asks=asks), tasks_tool(bridge),
-                 *Hands(bridge, projects, one, guest=inbox is not None).tools()]
+                 *Hands(bridge, projects, one, guest=guest).tools()]
     if manual is not None:
         main, tools = (*main, ABOUT_APP), [*tools, help_tool(manual)]
     return Agent(
@@ -323,8 +325,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
         tools=[*([] if WEB in off else [search_tool()]), past_tool(said), show_tool(bridge), *tools,
                *([terminal_tool(bridge, secrets_of(root))] if sees else []),
                *([work_tool(work, bridge)] if work else [])],
-        toolsets=server_tools(root, known, bridge, mode=mode, remembered=remembered, off=off,
-                              guest=projects is not None and inbox is not None),
+        toolsets=server_tools(root, known, bridge, mode=mode, remembered=remembered, off=off, guest=guest),
         capabilities=[
             *hands,
             CurrentTime(),
@@ -341,7 +342,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
             ForgivingTools(),
             *memories(root),
             planning(bridge.plan),
-            PlanReminders(bridge.plan, spent=purse, waiting=None if projects is None else partial(waits_on_chats, bridge)),
+            PlanReminders(bridge.plan, spent=purse, waiting=waiting),
             Trace(bridge, root),
             Peers(office, inbox=inbox),
         ],

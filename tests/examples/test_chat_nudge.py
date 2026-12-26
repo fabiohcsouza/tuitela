@@ -53,7 +53,7 @@ def test_the_harness_alone_refuses_the_number_its_list_shows():
 
 def test_after_a_step_is_removed_the_numbers_shown_are_still_the_ids(root):
     three = ("write_plan", {"items": [{"content": "a"}, {"content": "b"}, {"content": "c"}]})
-    model, seen = calls(three, ("remove_task", {"task_id": "1"}),
+    model, _ = calls(three, ("remove_task", {"task_id": "1"}),
                         ("update_task_status", {"task_id": "2", "status": "completed"}),
                         ("add_task", {"content": "d"}), ("update_task_status", {"task_id": "3",
                                                                                 "status": "in_progress"}))

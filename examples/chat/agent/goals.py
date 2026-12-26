@@ -11,6 +11,7 @@ from pydantic_ai import RunContext, Tool
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.exceptions import UsageLimitExceeded
 from pydantic_ai.models import ModelRequestContext
+from pydantic_ai.usage import RunUsage
 
 from .bridge import Bridge, GoalMet
 from .prices import Limits, counted_tokens, turn_cost
