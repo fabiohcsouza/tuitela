@@ -53,9 +53,11 @@ def printed(*values: object, sep: str = " ", say: Callable[[str], None], **_: ob
     say(sep.join(map(str, values)))
 
 
-def load_hooks(root: Path, say: Callable[[str], None]) -> list[Hooks]:
-    """The hooks of every project, then those of this one, read again each turn. `say` gets what they print."""
-    found = [_load(path, say) for path in (own_path(None, HOOKS_FILE), own_path(root, HOOKS_FILE))]
+def load_hooks(root: Path, say: Callable[[str], None], *, general: bool = True) -> list[Hooks]:
+    """The hooks of every project, then those of this one, read again each turn. `say` gets what they print.
+    Without `general`, only those of this one: the caller runs the others."""
+    projects = (None, root) if general else (root,)
+    found = [_load(own_path(project, HOOKS_FILE), say) for project in projects]
     return [hooks for hooks in found if hooks is not None]
 
 

@@ -14,6 +14,7 @@ from tuitela import Change, Click, Key, Scroll, SetLook, fx, set_at
 from ..agent.background import CommandSeen
 from ..agent.bridge import Ask, Changed, Delivered, Drawn, GoalMet, LoopSaid, ServerSeen, Shortened, Traced
 from ..agent.fetched import Fetched
+from ..agent.hands import WhoWorks
 from ..agent.home import ArchiveChat, HomeLoaded, LookAtTasks, NewChat, RenameChat
 from ..agent.machine import Machine, ServerStopped
 from ..agent.mail import Mailed, MailWaiting, Reported, WhoIsOpen, look_at_mail
@@ -79,7 +80,7 @@ from .entries import call_of, drawn, joined, latest
 from .fetched import fetched
 from .goals import after_turn, goal_met
 from .goals import ended as goals_ended
-from .home import chat_wanted, cmd_home, home_loaded, look_at_tasks, rename_wanted
+from .home import chat_wanted, cmd_home, home_loaded, look_at_tasks, naming_chats, rename_wanted, who_works
 from .intro import end_intro
 from .loop import LOOK, after_run, look_at_loops, loop_said, run_stopped
 from .machine import LOOK_EVERY, look_again, looked, server_stopped
@@ -184,7 +185,7 @@ def send_prompt(m: Chat):
 @update.on((Delta, Thought, ToolCall, ToolResult, Changed, Drawn, Ask, Done, Failed, Compacted, TaskAssigned, TaskSaid,
             TaskDetached, TaskEnded, WhoIsOpen, Mailed, Traced, Planned,
             Shortened, GoalMet, LoopSaid, NewChat, ServerSeen, LookAtTerminal,
-            ArchiveChat, RenameChat, LookAtTasks, Delivered))
+            ArchiveChat, RenameChat, LookAtTasks, Delivered, WhoWorks))
 def by_run(m: Chat, msg):
     """Each message goes to the conversation whose agent sent it; one from an answer already dropped goes nowhere."""
     if msg.run == m.run:
@@ -199,7 +200,7 @@ def by_run(m: Chat, msg):
         return elsewhere(m, there, msg, update)
     if isinstance(msg, Ask):
         settle(msg)  # deny it, so the agent can finish
-    if isinstance(msg, WhoIsOpen) and not msg.future.done():
+    if isinstance(msg, (WhoIsOpen, WhoWorks)) and not msg.future.done():
         msg.future.set_result(())
     if isinstance(msg, (NewChat, LookAtTerminal, ArchiveChat, RenameChat, LookAtTasks)) and not msg.future.done():
         msg.future.set_result(None)
@@ -355,6 +356,7 @@ update.on(CommandOver)(command_over)
 update.on(ArchiveChat)(archive_wanted)
 update.on(RenameChat)(rename_wanted)
 update.on(LookAtTasks)(look_at_tasks)
+update.on(WhoWorks)(who_works)
 update.on(Reported)(reported)
 update.on(Mailed)(mailed)
 update.on(MailWaiting)(mail_waiting)
@@ -365,7 +367,7 @@ update.on(MailWaiting)(mail_waiting)
 
 @update.on(Ask)
 def on_ask(m: Chat, msg: Ask):
-    aid = m.ask_seq + 1
+    aid, msg = m.ask_seq + 1, naming_chats(m, msg)
     return m.set(ask_seq=aid, asks=m.asks + ((aid, msg),)), request_dialog(aid, msg, m.acting_mode)
 
 

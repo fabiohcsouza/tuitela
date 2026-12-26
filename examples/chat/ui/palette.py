@@ -48,7 +48,7 @@ OPTIONS = (
     )),
     ("Conversation", (
         ("new", "start another one", "ctrl+n"),
-        ("home", "always here, hands out tasks", "alt+a"),
+        ("home", "always here, does and hands out", "alt+a"),
         ("chats", "go to an open one", "ctrl+g"),
         ("previous", "go to the one above", "alt+up"),
         ("next", "go to the one below", "alt+down"),

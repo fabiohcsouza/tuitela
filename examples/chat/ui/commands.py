@@ -55,7 +55,7 @@ SHORTCUTS = (
     ("alt+i", "write your own instructions for the agent"),
     ("alt+n", "what the agent remembers"),
     ("alt+p", "open another project"),
-    ("alt+a", "the chat that is always there: it hands tasks to your projects"),
+    ("alt+a", "the chat that is always there: does the small things, hands out the long ones"),
     ("alt+e", "open a file in the editor"),
     ("alt+v", "tokens and settings the agent can use, each with when to use it"),
     ("alt+s", "MCP servers: more tools, on or off for this project"),

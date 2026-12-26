@@ -45,6 +45,7 @@ class Ask:
     many: bool = False  # the person can choose several options
     who: str = ""  # the sub-agent that asks; empty for the assistant
     preview: Preview | None = None  # of a write
+    chats: tuple[str, ...] = ()  # those whose messages the turn answers, when it is not yours
     future: asyncio.Future = field(default=None, compare=False)  # type: ignore[assignment]
 
 
@@ -174,23 +175,33 @@ class Bridge:
         self.queue.put_nowait(step)
 
     async def approve(self, request: PermissionRequest, *, mode: str, root: Path, who: str = "",
-                      closed: tuple[str, ...] = ()) -> PermissionDecision:
-        """Approver for the harness `ask_permissions` (writes and commands)."""
-        if needless(request, mode, root) or (
+                      closed: tuple[str, ...] = (), allowed: tuple[str, ...] | None = None,
+                      where: str = "", chats: tuple[str, ...] | None = None) -> PermissionDecision:
+        """Approver for the harness `ask_permissions` (writes and commands). `chats`: for Home in a turn another chat
+        started, those that wrote; then every call asks, and only for itself."""
+        once = chats is not None
+        if not once and (needless(request, mode, root) or (
                 request.action == "command" and not is_final(request)
-                and is_allowed(request.subject, root, self.allowed)):
+                and is_allowed(request.subject, root, self.allowed if allowed is None else allowed))):
             return PermissionDecision(approved=True)
         seen = None
         if request.action == "write":
             pending = {p.path: p.after for p in self.shown.values() if p.after is not None}
             seen = await asyncio.to_thread(preview, request.call.tool_name, request.call.args_as_dict(), root, closed,
                                            pending)
+        reason = " ".join(filter(None, (where and f"In {where}.", request.reason)))
         answer = await self._ask(kind="permission", title=TITLES.get(request.action, "Allow?"),
-                                 subject=request.subject, reason=request.reason or "",
-                                 options=(YES, NO) if is_final(request) else (YES, ALWAYS, NO), who=who, preview=seen)
+                                 subject=request.subject, reason=reason,
+                                 options=(YES, NO) if once or is_final(request) else (YES, ALWAYS, NO), who=who,
+                                 preview=seen, chats=chats or ())
         if answer in (YES, ALWAYS) and seen is not None and seen.path:
             self.shown[request.call.tool_call_id] = seen
         return PermissionDecision(approved=answer in (YES, ALWAYS), remember=answer == ALWAYS)
+
+    async def may_read(self, call: str, root: Path, chats: tuple[str, ...]) -> bool:
+        """Whether Home, in a turn another chat started, may make this one call that reads a project."""
+        return await self._ask(kind="permission", title="Read for another chat?", subject=call,
+                               reason=f"In {root}.", options=(YES, NO), chats=chats) == YES
 
     async def give_secrets(self, command: str, names: tuple[str, ...], *, who: str = "") -> bool:
         """Whether a command may have these secrets. No "don't ask again": the same command can run a script that
