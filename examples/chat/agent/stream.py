@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -31,6 +31,7 @@ from pydantic_ai_harness.sub_agents import TaskProgressEvent
 
 from .bridge import Bridge, Step
 from .build import build_agent, build_member
+from .config import MODES, Gate
 from .mail import from_home
 from .mailbox import Reading, as_read
 from .outbox import Outbox
@@ -223,13 +224,26 @@ def cancelled(box: Outbox | None, stopped: Failed) -> Done | Failed:
     return Done(stopped.run, box.cut_history() or stopped.history, stopped.tokens, apart=stopped.apart)
 
 
+def readable_mail(gate: Gate | None, start: str, *, home: bool) -> Callable[[PeerMessage], bool]:
+    """Which messages of other chats a turn takes. None once you gave it more than it started with: what another chat
+    writes never enters a turn that may do more than the one it was to start."""
+    names = tuple(dict(MODES))  # from the one that asks most to the one that asks least
+
+    def readable(message: PeerMessage) -> bool:
+        if gate is not None and names.index(gate.mode) > names.index(start):
+            return False
+        return not home or from_home(message)
+
+    return readable
+
+
 def ask(req: Request):
     async def stream():
         bridge = Bridge(req.run)
         await bridge.plan.set_items(list(req.plan))
         pending: set[asyncio.Future] = set()
         mine, used = req.session, RunUsage()
-        only = from_home if req.home else None
+        only = readable_mail(req.gate, req.mode, home=req.home)
         mail = Reading(req.inbox, only=only) if req.inbox is not None else None
         box, watchers = watching(req, bridge)
 
