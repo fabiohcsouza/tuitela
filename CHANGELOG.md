@@ -6,6 +6,11 @@ change in any minor version.
 ## [Unreleased]
 
 ### Added
+
+- Chat: the agents are reminded by the app of a list of steps left behind, and sub-agents that write keep one of
+  their own. The default instructions say when to keep a list, to use the file tools, to take a worktree when another
+  agent works in the project, and to say what was checked. The list no longer stands still: a step is updated by the
+  number the model sees.
 - The chat has read rules by path (deny, ask or allow) for its file tools and for the files a command names, in every
   mode and for sub-agents. `.env`, keys and `~/.ssh` are denied from the start; `.env.example` is not. The settings
   (Permissions) list them and add or remove yours.

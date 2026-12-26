@@ -5,6 +5,11 @@ One entry per work session, newest first. What each release changed for users is
 
 ## 2026-12-26
 
+- Did: the list of steps of the chat's agents stood still because the harness shows the plan without the ids its
+  update tools ask for, so an update by number was refused. Steps now get the number as id; reminders of the app after
+  6 rounds of tools without the list and once on an answer with open steps; default instructions rewritten.
+- Checked: `task check`; scripted models only, no real provider and no real conversation.
+
 - Did: review of the join, with two fixes. A project that holds the state folder of the chat (the home folder) closes
   the whole of it to the file tools: in `edit` mode `prefs.json` was written without asking. A turn of another chat
   whose mode you raise reads no more messages.
