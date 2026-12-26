@@ -3,6 +3,13 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-26
+
+- Did: review of the join, with two fixes. A project that holds the state folder of the chat (the home folder) closes
+  the whole of it to the file tools: in `edit` mode `prefs.json` was written without asking. A turn of another chat
+  whose mode you raise reads no more messages.
+- Checked: `tests/examples/test_chat_junction.py` and `task check`; esc and shift+tab over fake agents did not stall.
+
 ## 2026-12-24
 
 - Did: seven branches of the chat joined, and what depended on it: read rules in the settings, the commands you allowed

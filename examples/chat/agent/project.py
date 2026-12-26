@@ -19,12 +19,17 @@ FOR_ALL, FOR_THIS = "Instructions of the user, for every project:", "Instruction
 
 
 def own_inside(root: Path) -> tuple[str, ...]:
-    """The pattern of your files when their folder is inside the project. Raises ValueError for a project inside that
-    folder: there the file tools of the agent would write its own hooks."""
-    base, top = root.resolve(), state_dir() / OWN
+    """The pattern of the state folder of the chat when it is inside the project (the home folder): your files, the
+    settings and the conversations. Raises ValueError for a project inside that of your files: there the file tools of
+    the agent would write its own hooks."""
+    base, state = root.resolve(), state_dir()
+    top = state / OWN
     if top == base or top in base.parents:
         raise ValueError(f"{root} has your hooks and instructions: open another folder")
-    return (f"{glob.escape(top.relative_to(base).as_posix())}/**",) if base in top.parents else ()
+    if base not in top.parents:
+        return ()
+    shut = state if base in state.parents else top
+    return (f"{glob.escape(shut.relative_to(base).as_posix())}/**",)
 
 
 def own_instructions(root: Path) -> list[str]:
