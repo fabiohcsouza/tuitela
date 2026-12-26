@@ -9,6 +9,11 @@ change in any minor version.
 - Chat: Home reads, searches and edits files and runs short commands in the projects you have opened, under the
   guards of each one, and hands out only the long tasks. In a turn another chat started these are `read-only`,
   and each read of a project and every command asks you first, for that call alone.
+- Chat: a long task goes on by itself past the requests of one stretch (100), up to what a task may spend ($5.00 or 20
+  million tokens), all set in the settings. A limit keeps the conversation, says which it was and offers Continue
+  (`alt+k`); Home hears that the task did not finish. It replaces the limit of 50 requests, shared with the sub-agents.
+- Chat: a tool that fails goes back to the model with the reason, and the turn ends only when the same call keeps failing
+  the same way. `write_file` makes the folders it misses. A turn that fails keeps all it did.
 - The chat has read rules by path (deny, ask or allow) for its file tools and for the files a command names, in every
   mode and for sub-agents. `.env`, keys and `~/.ssh` are denied from the start; `.env.example` is not. The settings
   (Permissions) list them and add or remove yours.

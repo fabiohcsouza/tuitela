@@ -1286,6 +1286,11 @@ cada vez que é aberto, depois de uma resposta, e a lista espera por você no pa
 Uma conversa pode continuar pelo tempo que você quiser: antes de a janela do modelo encher, os turnos antigos viram um
 resumo. Tudo continua na tela e no disco, e o assistente pode pesquisar. `/compact` faz o mesmo a qualquer momento.
 
+Uma tarefa longa não é cortada pelo número de requisições: a cada 100 o assistente diz onde está e continua sozinho. O
+que a para é quanto uma tarefa pode gastar, US$ 5,00 (quando o preço do modelo é conhecido) ou 20 milhões de tokens, com
+os subagentes; aí `alt+k` ou a linha Continue seguem. Os três ficam nas configurações (General). Uma ferramenta que
+falha diz o motivo ao modelo e a resposta segue; ela só termina quando a mesma chamada falha do mesmo jeito cinco vezes.
+
 `/goals` deixa o assistente continuar sozinho. Você escreve uma lista de objetivos e define os limites: quantos turnos,
 quantos dólares (quando o preço do modelo é conhecido) e o modo de permissão, que termina junto com os objetivos, assim
 como o que você permitir no meio. Ele cuida de um objetivo por vez e passa ao próximo quando diz que aquele foi

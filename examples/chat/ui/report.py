@@ -50,6 +50,8 @@ def how_it_goes(t: Talk) -> str:
         return "interrupted when the app closed: it goes on in a moment"
     if t.paused == WAITS:
         return "interrupted when the app closed: it waits for the user to go on"
+    if t.limited:
+        return f"not finished, it {last_said(t, 'error')}"[:LINE_SHOWN]
     if t.status == FAILED:
         return f"failed: {last_said(t, 'error')}"[:LINE_SHOWN]
     if t.mail.left():

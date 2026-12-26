@@ -1270,6 +1270,11 @@ A conversation can go on for as long as you want: before the window of the model
 summary. All of it stays on the screen and on disk, and the assistant can search it. `/compact` does the same at any
 time.
 
+A long task is not cut short by the number of requests: after 100 of them the assistant says where it is and goes on by
+itself. What ends it is what one task may spend, $5.00 (when the price of the model is known) or 20 million tokens, with
+its sub-agents; then `alt+k` or the Continue line goes on. All three are in the settings (General). A tool that fails
+tells the model why and the answer goes on; it ends only when the same call fails the same way five times.
+
 `/goals` lets the assistant go on by itself. You write a list of goals and set the limits: how many turns, how many
 dollars (when the price of the model is known) and the permission mode, which ends with the goals, as does what you
 allow meanwhile. It takes one goal at a time and goes to the next when it says that one is met. It stops at a limit,

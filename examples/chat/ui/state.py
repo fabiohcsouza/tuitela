@@ -12,7 +12,7 @@ from pydantic_ai_harness.planning import PlanItem
 
 from tuitela import ListState, Model
 
-from ..agent.config import MODEL, MODELS, ROOT
+from ..agent.config import MODEL, MODELS, ROOT, TASK_DOLLARS, TASK_TOKENS, TURN_REQUESTS
 from ..agent.home import HOME, general_dir
 from ..agent.machine import Machine
 from ..agent.mailbox import Mailbox
@@ -163,6 +163,9 @@ class Prefs(Model):
     agents_model: str = ""  # of the sub-agents without one of their own
     handed_model: str = ""  # of the chats Home opens
     handed_mode: str = "edit"  # the most a chat that Home opens to edit starts with
+    turn_requests: int = TURN_REQUESTS  # of one stretch of a task, before it goes on by itself
+    task_dollars: float = TASK_DOLLARS  # a task may cost; 0: no limit of money
+    task_tokens: int = TASK_TOKENS
     resume: str = RESUME
 
 
@@ -229,6 +232,7 @@ class Talk(Model):
     heard: float = 0.0  # time.monotonic() of the last sign of its agent, to within HEARD_EVERY
     scroll: int = 0
     failed: bool = False  # the last turn ended in an error
+    limited: bool = False  # a limit stopped it before the end: Continue goes on
     unseen: bool = False  # it finished while another conversation was on the screen
 
     @property

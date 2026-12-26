@@ -51,6 +51,7 @@ SHORTCUTS = (
     ("/", "what acts on the conversation and the agent"),
     ("ctrl+p", "find any option, by subject and with its key"),
     ("alt+m", "switch the model"),
+    ("alt+k", "continue a task that a limit stopped (settings, General, sets the limits)"),
     ("alt+c", "add a provider and its API key, or remove one"),
     ("alt+i", "write your own instructions for the agent"),
     ("alt+n", "what the agent remembers"),
