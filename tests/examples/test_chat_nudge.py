@@ -51,6 +51,24 @@ def test_the_harness_alone_refuses_the_number_its_list_shows():
     assert "1. [ ] read it" in seen[1] and "Step with id '1' not found." in seen[2]
 
 
+def test_after_a_step_is_removed_the_numbers_shown_are_still_the_ids(root):
+    three = ("write_plan", {"items": [{"content": "a"}, {"content": "b"}, {"content": "c"}]})
+    model, seen = calls(three, ("remove_task", {"task_id": "1"}),
+                        ("update_task_status", {"task_id": "2", "status": "completed"}),
+                        ("add_task", {"content": "d"}), ("update_task_status", {"task_id": "3",
+                                                                                "status": "in_progress"}))
+    app = chat_app(root, model=model)
+    talk(app)
+    assert [(s.id, s.content, s.status.value) for s in app.model.plan] == [
+        ("1", "b", "pending"), ("2", "c", "completed"), ("3", "d", "in_progress")]
+
+
+def test_a_list_written_again_in_another_order_is_numbered_as_shown():
+    store = NumberedPlanStore()
+    asyncio.run(store.set_items([PlanItem(id="2", content="b"), PlanItem(id="1", content="a")]))
+    assert [(s.id, s.content) for s in asyncio.run(store.get_items())] == [("1", "b"), ("2", "a")]
+
+
 def test_an_id_of_the_model_stays():
     store = NumberedPlanStore()
     asyncio.run(store.set_items([PlanItem(id="tests", content="a"), PlanItem(content="b")]))

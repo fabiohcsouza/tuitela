@@ -29,7 +29,8 @@ _GUIDANCE = (
     "update_task_statuses, a step's id being its number in the list (1, 2, …). Do not end with a step open without "
     "saying why."
 )
-GUIDANCE = _GUIDANCE.format(why=", because the user follows it on the screen")
+GUIDANCE = (_GUIDANCE.format(why=", because the user follows it on the screen")
+            + " remove_task renumbers the steps after it: update by number only after you have seen the new list.")
 SUB_GUIDANCE = _GUIDANCE.format(why="")  # the list of a sub-agent is not on the screen
 SUB_TOOLS = ("write_plan", "update_task_statuses")
 QUIET = ("Reminder of the app: you made several tool calls without updating your list of steps. If it is behind, mark "
@@ -40,16 +41,26 @@ CLOSING = ("Reminder of the app: you ended with steps of your list open. Mark wh
            "rest stays open. Do not repeat your answer.")
 
 
+def _is_number(item_id: str) -> bool:
+    """Whether the id stands for a place in the list: a number, or one the harness made up."""
+    return item_id.isdigit() or _MADE_UP.fullmatch(item_id) is not None
+
+
 class NumberedPlanStore(InMemoryPlanStore):
-    """A step without an id of the model's own gets the number the model sees beside it."""
+    """A step without a name of the model's own has as id the number the model sees beside it, also after one before
+    it is removed or the list comes in another order."""
 
     async def set_items(self, items: list[PlanItem]) -> None:
-        taken = {item.id for item in items}
         for number, item in enumerate(items, 1):
-            if _MADE_UP.fullmatch(item.id) and str(number) not in taken:
-                item = items[number - 1] = item.model_copy(update={"id": str(number)})
-                taken.add(item.id)
+            if _is_number(item.id):
+                items[number - 1] = item.model_copy(update={"id": str(number)})
         await super().set_items(items)
+
+    async def remove_item(self, item_id: str) -> bool:
+        removed = await super().remove_item(item_id)
+        if removed:
+            await self.set_items(await self.get_items())
+        return removed
 
     async def add_item(self, item: PlanItem) -> PlanItem:
         taken = {other.id for other in await self.get_items()}
