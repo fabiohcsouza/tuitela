@@ -20,6 +20,7 @@ from ..agent.notes import Note
 from ..agent.outbox import Outbox, Queued
 from ..agent.prices import Limits
 from ..agent.providers import Provider, provider_of
+from ..agent.roster import SIDE
 from ..agent.servers import Server
 from ..agent.skills import Skill
 from ..agent.store import Prompt
@@ -102,6 +103,7 @@ class Task(Model):
     history: tuple | None = None  # of the sub-agent, once you went on talking with it
     run: int = 0  # of the turn you started in its chat
     token: Any = None  # and what stops it, while it goes
+    draft: Draft | None = None  # what you were writing in its chat when you closed it; None while it is open
 
 
 class Aside(Model):
@@ -303,6 +305,11 @@ class Talk(Model):
     @property
     def beside(self) -> bool:
         return self.agent is not None
+
+    @property
+    def aside_mine(self) -> bool:
+        """The window is the side chat, which you opened, not the chat of a sub-agent of the assistant."""
+        return self.agent is not None and self.agent.name == SIDE.name
 
     @property
     def covered(self) -> bool:

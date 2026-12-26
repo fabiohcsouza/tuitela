@@ -30,6 +30,8 @@ MASK = re.compile(r"\[(?:redacted:[a-z_]+|REDACTED:[\w.-]+)\]")  # of a key foun
 WRITTEN = {"write_file": "content", "edit_file": "new_text", "run_command": "command", "start_command": "command",
            "run_with_secrets": "command"}  # the tools that can write, and the argument with the text
 SHORT_LINE = 8  # characters: a shorter line of a secret is in too many other texts to be masked alone
+DRAWN = r"[\s\u2500-\u259f|>⧉]"  # what a screen has between two rows of a text: borders, marks of a quote, a button
+PIECE = 12  # characters of a secret that are masked alone in a text of the screen
 Secrets = tuple[tuple[str, str], ...]  # (name, value): two can have the same name
 KEPT_KEY = ("this text has a masked key ({mask}): the real one is in the file and would be lost. "
             "Edit only the other lines.")
@@ -41,37 +43,45 @@ def masked(text: str) -> str:
     return str(found.replacement) if found.action == "replace" else text
 
 
-def without_secrets(text: str, secrets: Secrets, *, cut: bool = False) -> str:
-    """The text without the secrets and without what has the shape of a key. `cut`: also when only the first half of
-    one shows, as in a narrow terminal. Elsewhere that half can be common text, as the start of an address."""
+def without_secrets(text: str, secrets: Secrets, *, screen: bool = False) -> str:
+    """The text without the secrets and without what has the shape of a key. `screen`: a text of the screen, where
+    a border, another column or a button can be over a part of one, so each piece of it is masked too. Elsewhere a piece
+    can be common text, as the start of an address."""
     for name, value in sorted(secrets, key=longest, reverse=True):
+        mask = f"[REDACTED:{name}]"
         for part in (value, *(line for line in value.splitlines() if len(line) >= SHORT_LINE)):
-            text = without(text, part, f"[REDACTED:{name}]", cut=cut)
+            text = without(text, part, mask, DRAWN if screen else r"\s")
+        for form in {" ".join(value.split()), "".join(value.split())} if screen else ():
+            text = without_pieces(text, form, mask)
     return masked(text)
 
 
-def without(text: str, secret: str, instead: str, *, cut: bool) -> str:
-    """The text without `secret`, also when a program broke it in lines or, with `cut`, shows only the start of it."""
+def without(text: str, secret: str, instead: str, between: str) -> str:
+    """The text without `secret`, also when a program broke it in lines."""
     whole = "".join(secret.split())
     if not whole:
         return text
-    start = whole[:max(SHORT_LINE, len(whole) // 2)] if cut else whole
-    parts, at = [], 0
-    for found in re.finditer(r"\s*".join(map(re.escape, start)), text):
-        if found.start() >= at:
-            parts += [text[at:found.start()], instead]
-            at = goes_on(text, found.end(), whole[len(start):])
-    return "".join((*parts, text[at:]))
+    # each step skips up to the next character, so there is one way to match: no slow search in a text made to be one
+    rest = "".join(f"(?:(?!{re.escape(ch)}){between})*{re.escape(ch)}" for ch in whole[1:])
+    return re.sub(re.escape(whole[0]) + rest, lambda _found: instead, text)
 
 
-def goes_on(text: str, at: int, rest: str) -> int:
-    """Where `rest`, or as much of it as is there, ends in the text."""
-    for ch in rest:
-        found = re.compile(r"\s*" + re.escape(ch)).match(text, at)
-        if found is None:
-            break
-        at = found.end()
-    return at
+def without_pieces(text: str, secret: str, instead: str) -> str:
+    """The text without what is a piece of `secret`.
+    shortcut: a shorter piece stays, as in a very narrow column; read the text of the node, not its cells, for all."""
+    size = max(SHORT_LINE, min(PIECE, len(secret) // 2))
+    pieces = {secret[i:i + size] for i in range(len(secret) - size + 1)}
+    out, at, i = [], 0, 0
+    while i <= len(text) - size:
+        if text[i:i + size] not in pieces:
+            i += 1
+            continue
+        end = i + size
+        while text[end - size + 1:end + 1] in pieces:
+            end += 1
+        out += [text[at:i], instead]
+        at = i = end
+    return "".join((*out, text[at:]))
 
 
 def each_text(value: Any, clean: Callable[[str], str]) -> Any:

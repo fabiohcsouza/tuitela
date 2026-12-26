@@ -97,6 +97,8 @@ nothing".
 | preferences | `fx.settings` with `Setting` |
 | a dialog of your own | `fx.push(model, view, on_close=fn, modal=True)` with a `Modal` |
 | a dialog that is part of the view, over a page that goes on | `Layers(page, Modal(...))`: what is under it takes no keys or clicks |
+| a window beside the page, not over its middle | `Modal(..., side="right")` |
+| actions on a text the user selects with the mouse | `App(select_menu=[("Reply", reply)])`, and `selectable=True` on the node |
 | a full screen to come back from | `fx.push` without `modal=` |
 | something slow, once | `fx.work(fn, name=, on_done=, on_error=)` |
 | something slow, with progress | the same, with a generator and `on_progress=` |

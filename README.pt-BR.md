@@ -4,8 +4,10 @@
 
 [![lint](https://github.com/oornnery/tuitela/actions/workflows/lint.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/lint.yml)
 [![test](https://github.com/oornnery/tuitela/actions/workflows/test.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/test.yml)
+[![release](https://img.shields.io/github/v/release/oornnery/tuitela)](https://github.com/oornnery/tuitela/releases/latest)
 [![PyPI](https://img.shields.io/pypi/v/tuitela.svg)](https://pypi.org/project/tuitela/)
 [![Python](https://img.shields.io/pypi/pyversions/tuitela.svg)](https://pypi.org/project/tuitela/)
+[![PyPI downloads](https://img.shields.io/pypi/dm/tuitela)](https://pypistats.org/packages/tuitela)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 [English](README.md) · Português (Brasil)
@@ -936,6 +938,9 @@ código.
   configuração do usuário, ou no arquivo que um `Path` indicar.
   `App(accessible=True)` (ou `TUITELA_ACCESSIBLE=1`): linhas simples que um leitor de tela acompanha.
   `run_inline`: um app pequeno logo abaixo do prompt.
+  `App(select=True)`: arrastar o mouse num nó `selectable` seleciona o texto e copia.
+  `App(select_menu=[("Reply", reply)])` também mostra esses botões ao lado da seleção; um clique chama
+  `reply(model, selected)`, um `Selected` com o `text` e o `path` do widget.
 - `Model`: base do estado (uma dataclass congelada com `.set`). `Field`: texto editável com cursor, seleção e
   desfazer.
 - `Update`: decoradores `key`, `on`, `every`, `fallback` e `mount`.
@@ -1200,7 +1205,8 @@ desenha; nenhum código roda. Um artefato fica na conversa, e `f9` abre o whiteb
 um. Peça uma mudança e a versão nova toma o lugar da antiga.
 
 O assistente passa trabalho a três subagentes (um explorer e um reviewer que só leem, e um worker que grava) e deixa
-comandos rodando, como um servidor de desenvolvimento. O painel da direita e `/tasks` mostram o que cada um está
+comandos rodando, como um servidor de desenvolvimento. O trabalho curto ele mesmo faz, e só passa adiante o que é longo
+ou pode seguir à parte. O painel da direita e `/tasks` mostram o que cada um está
 fazendo, com um botão para parar; os comandos param quando o chat fecha.
 
 Cada subagente é um chat. Um clique nele abre uma janela sobre a conversa com o que foi pedido a ele, o que ele pensou,
@@ -1208,6 +1214,15 @@ as ferramentas e a resposta, e um campo para escrever para ele. Enquanto ele tra
 passo; depois disso, ele continua de onde terminou, com as permissões da conversa, e o assistente não fica sabendo. Ele
 começa com a tarefa que o assistente escreveu e, quando o assistente acha que é preciso, com uma cópia da conversa.
 `esc` volta e `ctrl+c` para o subagente.
+
+Selecione um texto com o mouse, na conversa, no terminal, num arquivo ou num artefato, e dois botões aparecem ao lado.
+Reply põe o texto no campo como um marcador, depois do que você já escreveu (`[Quote from the terminal #1 +5 lines]`), e
+ele vai inteiro, com o lugar de onde veio. Ask in side chat põe o texto no campo do chat lateral.
+
+O chat lateral (`alt+q`) é uma janela à direita onde você pergunta sobre a conversa enquanto o assistente trabalha. Ele
+começa com uma cópia da conversa, com o turno em andamento, e só lê o projeto. O assistente não vê o que é dito ali.
+`esc` volta, `alt+q` abre do jeito que você deixou, e `ctrl+n` dentro dele começa outro com a conversa como está agora.
+Ele custa o que qualquer turno custa e entra na conta da conversa; acaba quando o chat fecha.
 
 Agentes de conversas diferentes escrevem um
 para o outro: uma mensagem acorda um que está parado, até cinco vezes seguidas enquanto você não escreve, e o que ele

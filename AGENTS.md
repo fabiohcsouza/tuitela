@@ -208,7 +208,8 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   that goes on alone
   (`/goals`, `/loop`) has a limit of turns, one of money when the price is known, and the questions of any turn. What
   the person writes to a sub-agent (`ui/side/`) is masked as in a message, and its turn has the guards it had with the
-  assistant.
+  assistant. The side chat (`SIDE` in `agent/roster.py`) has no tool that writes or runs, in any mode, and a text
+  selected on the screen reaches a field only by a click on its button, and is masked when sent.
 - Subprocesses take argv lists, never a shell string. No secrets in code, tests or snapshots.
 
 ## Commits and docs

@@ -29,7 +29,7 @@ from ..agent.stream import compact
 from .bench.update import unsaved
 from .changes import cmd_changes
 from .chats import autosave, cmd_close, cmd_new, dropped, new_run, stop_asides
-from .config import NO_PROVIDER
+from .config import NO_PROVIDER, SIDE_CHAT_KEY
 from .connect import use_model
 from .goals import cmd_goals
 from .loop import cmd_loop
@@ -58,6 +58,7 @@ SHORTCUTS = (
     ("alt+n", "what the agent remembers"),
     ("alt+p", "open another project"),
     ("alt+a", "the chat that is always there: does the small things, hands out the long ones"),
+    (SIDE_CHAT_KEY, "the side chat: ask about the conversation while the assistant works (it hears nothing of it)"),
     ("alt+e", "open a file in the editor"),
     ("alt+v", "tokens and settings the agent can use, each with when to use it"),
     ("alt+s", "MCP servers: more tools, on or off for this project"),

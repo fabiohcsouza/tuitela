@@ -13,21 +13,24 @@ from tuitela import Click, Update, fx
 from tuitela.layout.overlay import BACKDROP
 
 from ...agent.build import resolve_model
-from ...agent.copied import repaired
+from ...agent.copied import lent, repaired
 from ...agent.prices import Limits
 from ...agent.request import Request
+from ...agent.roster import SIDE
 from ...agent.stream import SAID, Done, Failed, ask
 from ...agent.stream import STOPPED as ENDED_BY_YOU
 from ..chats import autosave
 from ..commands import toggle_entry, toggle_raw
 from ..config import HOME_KEY
-from ..draft import Message, message
+from ..draft import Message, cleaner, message
 from ..entries import joined, latest
 from ..home import cmd_home
 from ..state import BROKEN, DONE, RUNNING, STOPPED, Chat, Entry, Task
 from ..tasks import change_task, stop_task
+from ..turns import said as spoken
 from ..turns import task_limits
 from ..usage import charge
+from .talk import new_side
 
 side = Update()
 
@@ -35,10 +38,12 @@ side = Update()
 @side.key("esc", help="back to the conversation")
 @side.on(Click, target=BACKDROP)
 def close_side(m: Chat):
-    return m.set(aside=None), fx.focus_back()
+    """What you were writing stays for when you open it again."""
+    return change_task(m, m.aside.id, draft=m.aside.draft).set(aside=None), fx.focus_back()
 
 
 side.key(HOME_KEY, help="home")(cmd_home)
+side.key("ctrl+n", when="aside_mine")(new_side)
 
 
 @side.key("ctrl+c", when="agent_running")
@@ -78,7 +83,7 @@ def write(m: Chat, text: str):
 def sent(m: Chat, task: Task, said: Message) -> Chat:
     lines = [Entry("read", name, part) for name, part in said.read]
     wrote = Entry("user", said.shown, received=said.received)
-    m = change_task(m, task.id, entries=(*task.entries, wrote, *lines))
+    m = change_task(m, task.id, entries=(*task.entries, wrote, *lines), title=task.title or said.shown)
     return m.set(aside=m.aside.set(draft=m.aside.draft.clear()))
 
 
@@ -90,7 +95,9 @@ def model_for(m: Chat, task: Task):
 def follow(m: Chat, task_id: str, prompt: str):
     """A turn of the sub-agent alone, with the permissions of the conversation: you are the one who asks."""
     task = next(t for t in m.tasks if t.id == task_id)
-    history = task.history if task.history is not None else past(task)
+    history = task.history
+    if history is None:
+        history = lent(m.history, turn_so_far(m)) if task.name == SIDE.name else past(task)
     run = 1 + max(m.run_seq, m.run)
     req = Request(resolve_model(model_for(m, task), m.providers), prompt, history, run, CancellationToken(), m.effort,
                   m.mode, m.remembered, m.root, f"{m.session}-{task.id}", member=task.name,
@@ -103,6 +110,14 @@ def follow(m: Chat, task_id: str, prompt: str):
 def past(task: Task) -> tuple:
     """What it did for the assistant, ready to go on from."""
     return repaired(task.team.history(task.id)) if task.team is not None else ()
+
+
+def turn_so_far(m: Chat) -> str:
+    """What was said since you last wrote, while the assistant works."""
+    if not m.busy:
+        return ""
+    since = latest(m.entries, "user") or 0
+    return cleaner()("\n\n".join(f"{who}: {text}" for who, text in spoken(m.entries[since:])))
 
 
 # ---------------------------------------------------------------- what comes from it

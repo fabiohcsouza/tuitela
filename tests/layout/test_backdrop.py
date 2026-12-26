@@ -1,6 +1,8 @@
 """A layer with `backdrop=True`: what it darkens is only drawn, and the layer alone takes focus, keys and clicks."""
 
-from tuitela import Align, App, Button, Click, Layers, Modal, Model, Update
+import pytest
+
+from tuitela import Align, App, Button, Click, Layers, Modal, Model, Text, Update, render_to_string
 from tuitela.testing import Tester
 
 
@@ -50,3 +52,10 @@ def test_a_click_outside_the_window_is_of_the_backdrop():
     t = Tester(App(Page(), update, view), (40, 12))
     t.click((1, 0))  # where the button under it is
     assert t.model.pressed == ("backdrop",)
+
+
+@pytest.mark.parametrize(("side", "left"), [("left", 1), ("center", 15), ("right", 29)])
+def test_a_modal_goes_to_the_side_asked(side, left):
+    screen = render_to_string(Modal(Text("hi"), width=10, side=side, shadow=False), 40, 7)
+    row = next(line for line in screen.split("\n") if "hi" in line)
+    assert len(row) - len(row.lstrip()) == left

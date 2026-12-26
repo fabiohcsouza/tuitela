@@ -29,9 +29,11 @@ def make_tester(cmds=False, **kw):
 
 
 def shown(t):
-    """What an option can change. The panes hold objects of their own (a shell, a clock), so only whether they show."""
+    """What an option can change. The panes hold objects of their own (a shell, a clock), so only whether they show.
+    A task has the time it began."""
     m = t.model
-    return m.set(term=None, benches=()), m.term_open, m.bench_open, type(t.dialog)
+    tasks = tuple(task.set(started=0.0, ended=0.0) for task in m.tasks)
+    return m.set(term=None, benches=(), tasks=tasks), m.term_open, m.bench_open, type(t.dialog)
 
 
 def test_every_command_is_in_the_list_once_and_what_is_not_one_has_a_key():

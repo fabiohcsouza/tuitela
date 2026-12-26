@@ -39,6 +39,7 @@ from chat.ui import closing
 from chat.ui.commands import exit_question
 from chat.ui.home import at_home, home_talk
 from chat.ui.manual import app_help
+from chat.ui.quote import SELECT_MENU
 from chat.ui.state import Chat, Entry, Prefs
 from chat.ui.tools import known_servers
 from chat.ui.update import update
@@ -64,8 +65,8 @@ def main() -> None:
     init = [archive_project(ROOT, archived=False), see_open(shelf), load_libraries, look_now,
             *map(fetch_models, providers)]
     app = App(at_home(model), update, view, init=init,
-              keys=AppKeys(quit=("ctrl+c",)), confirm_quit=exit_question, hover=True, select=True, border="square",
-              settings=state_dir() / "look.json")
+              keys=AppKeys(quit=("ctrl+c",)), confirm_quit=exit_question, hover=True, select_menu=SELECT_MENU,
+              border="square", settings=state_dir() / "look.json")
     closing.run(app)
 
 

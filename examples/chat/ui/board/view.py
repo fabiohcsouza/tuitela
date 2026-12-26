@@ -69,4 +69,4 @@ def board_view(m: Chat):
         return
     picked = shown[at - 1:at] if at else shown
     yield Viewport(Col(*(lazy(titled, e, key=(BOARD, e.text)) for e in picked), gap=2), key=(BOARD, m.number, at),
-                   focusable=True, grow=1)
+                   focusable=True, selectable=True, grow=1)

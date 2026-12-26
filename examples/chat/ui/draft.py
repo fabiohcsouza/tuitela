@@ -1,4 +1,5 @@
-"""The field you write in. A big paste shows there as a marker, `[Pasted text #1 +120 lines]`, and is sent whole."""
+"""The field you write in. A big paste shows there as a marker, `[Pasted text #1 +120 lines]`, and is sent whole.
+So does what you selected with the mouse to reply to: `[Quote from the terminal #2 +5 lines]`."""
 
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ from .mentions import attach_files
 
 BIG_LINES = 3  # a paste of more lines than this, or of more characters, shows as a marker
 BIG_CHARS = 800
+PASTED, QUOTE = "Pasted text", "Quote from "  # how a marker begins
 DELETES = ("backspace", "delete", "ctrl+w", "ctrl+backspace", "alt+backspace", "ctrl+delete", "ctrl+u")
 
 
@@ -48,10 +50,16 @@ class Draft(Field):
         start, end = self._around(after.cursor, after.cursor + cut)
         return after if end - start == cut else self.set(anchor=start, cursor=end).cut()[0]
 
+    def quote(self, origin: str, text: str) -> Draft:
+        """A text selected in the chat, at the end of what is written, as a marker with where it was."""
+        kept, marker = self.set(cursor=len(self.value), anchor=None)._keep(text, QUOTE + origin)
+        space = "" if not self.value or self.value[-1].isspace() else " "
+        return super(Draft, kept).paste(f"{space}{marker} ")
+
     def whole(self, text: str) -> str:
-        """`text`, a part of this field, with each marker replaced by what was pasted."""
+        """`text`, a part of this field, with each marker replaced by what was pasted, or by the quote."""
         texts = dict(self.pasted)
-        return _markers(texts).sub(lambda found: texts[found[0]], text) if texts else text
+        return _markers(texts).sub(lambda found: _sent(found[0], texts[found[0]]), text) if texts else text
 
     def prompt(self, text: str, clean: Callable[[str], str]) -> str | Prompt:
         """`text` for the history of the field, with the pastes it has. No key goes there."""
@@ -64,17 +72,17 @@ class Draft(Field):
             return self.set_text(prompt)
         out, here = self, {}
         for marker, text in prompt.pasted:
-            known = next((mine for mine, its in out.pasted if its == text), None)
-            out, here[marker] = (out, known) if known else out._keep(text)
+            known = next((mine for mine, its in out.pasted if (_label(mine), its) == (_label(marker), text)), None)
+            out, here[marker] = (out, known) if known else out._keep(text, _label(marker))
         return out.set_text(_markers(here).sub(lambda found: here[found[0]], prompt.text))
 
-    def _keep(self, text: str) -> tuple[Draft, str]:
+    def _keep(self, text: str, label: str = PASTED) -> tuple[Draft, str]:
         """(the field with the paste, its marker): one that is not in the text, where you can have typed it."""
         lines, number = len(text.splitlines()), self.last + 1
         size = f"{lines:,} lines" if lines > 1 else f"{len(text):,} characters"
-        while f"[Pasted text #{number} +{size}]" in self.value:
+        while f"[{label} #{number} +{size}]" in self.value:
             number += 1
-        marker = f"[Pasted text #{number} +{size}]"
+        marker = f"[{label} #{number} +{size}]"
         return self.set(pasted=(*self.pasted, (marker, text)), last=number), marker
 
     def _around(self, start: int, end: int) -> tuple[int, int]:
@@ -96,6 +104,19 @@ class Draft(Field):
 
 def _markers(texts: dict[str, str]) -> re.Pattern[str]:
     return re.compile("|".join(map(re.escape, texts)))
+
+
+def _label(marker: str) -> str:
+    return marker[1:].rpartition(" #")[0]
+
+
+def _sent(marker: str, text: str) -> str:
+    """What goes in the place of a marker: a paste as it is, a quote with where it came from."""
+    label = _label(marker)
+    if not label.startswith(QUOTE):
+        return text
+    quoted = "\n".join(f"> {line}".rstrip() for line in text.splitlines())
+    return f"\n\nThe user selected this in {label.removeprefix(QUOTE)}:\n{quoted}\n\n"
 
 
 class Message(NamedTuple):
@@ -126,9 +147,9 @@ def message(root: Path, draft: Draft, text: str) -> Message:
     return Message(shown, clean(draft.whole(text)), clean(full.removeprefix(shown)), read)
 
 
-def cleaner() -> Callable[[str], str]:
-    """Takes out the keys, and your secrets by their value."""
+def cleaner(*, screen: bool = False) -> Callable[[str], str]:
+    """Takes out the keys, and your secrets by their value; `screen` as in `without_secrets`."""
     try:
-        return partial(without_secrets, secrets=secrets_of())
+        return partial(without_secrets, secrets=secrets_of(), screen=screen)
     except (OSError, ValueError):  # no agent starts while they cannot be read, and the answer says so
         return masked

@@ -24,7 +24,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, MutableSet
+from collections.abc import Callable, MutableSet, Sequence
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -93,7 +93,7 @@ from .nudge import NumberedPlanStore, PlanReminders, planning
 from .project import own_inside, own_instructions
 from .providers import ANTHROPIC_API, NO_KEY_NEEDED, PRESETS, Provider, provider_of, split_model
 from .reads import ReadRules, file_tools
-from .roster import ASSISTANT, HOME_CHAT, main_text, roster
+from .roster import ASSISTANT, HOME_CHAT, SIDE, Member, main_text, roster
 from .shell import RUN, secret_tools, shell
 from .skills import Known, skills_for
 from .team import members, team
@@ -223,24 +223,26 @@ def told(mine: list[str], about_env: str, skills: Known, commands: bool) -> list
     return [text for text in (DATA, VERIFIED, *mine, *more) if text]
 
 
-def staff(ask_first: Callable[[str], list], more: list, bridge: Bridge, root: Path, crew: Crew,
-          skills: Known) -> list[Agent]:
-    """The sub-agents. `more`: the capabilities that go on them as on the assistant."""
+def staff(ask_first: Callable[[str], list], more: list, bridge: Bridge, root: Path, crew: Crew, skills: Known,
+          who: Sequence[Member]) -> list[Agent]:
+    """The sub-agents, `who` they are. `more`: the capabilities that go on them as on the assistant."""
     known = in_effect(variables(root))
     instructed = partial(told, own_instructions(root), env_text(known), skills)
     files = partial(file_tools, ReadRules(root), denied=closed(root))
     return members(ask_first, partial(watch, bridge, root, [*more, *skills.ability]), instructed, partial(shell, known),
-                   partial(secret_tools, known, bridge), files, crew, bridge.models, roster(root))
+                   partial(secret_tools, known, bridge), files, crew, bridge.models, who)
 
 
 def build_member(name: str, bridge: Bridge, *, mode: str | Gate, remembered: MutableSet, root: Path,
                  limits: TaskLimits = DEFAULT_LIMITS) -> Agent:
-    """A sub-agent alone, for you to go on talking with it after the work the assistant gave it."""
+    """A sub-agent alone, for you to go on talking with it after the work the assistant gave it; or the one of the side
+    chat."""
     ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered, root=root)
     # the folder comes from the assistant, when it is the one that starts it
     skills = skills_for(root)
     more = [ProjectWorkspace(root, shown=skills.folders), *load_hooks(root, partial(hook_said, bridge))]
-    crowd = staff(ask_first, [*more, Ceiling(limits, bridge)], bridge, root, NO_CHOICE, skills)
+    who = (SIDE,) if name == SIDE.name else roster(root)
+    crowd = staff(ask_first, [*more, Ceiling(limits, bridge)], bridge, root, NO_CHOICE, skills, who)
     bridge.allowed = allowed_commands(root)  # you are the one who talks with it
     found = next((agent for agent in crowd if agent.name == name), None)
     if found is None:
@@ -305,7 +307,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
                  shell(known)]
         bridge.models = crew.models(resolve_model)
         guest, waiting = False, None
-        crowd = staff(ask_first, [*hooks, *purse], bridge, root, crew, skills)
+        crowd = staff(ask_first, [*hooks, *purse], bridge, root, crew, skills, roster(root))
         helpers = [*([Lends(), team(crowd, crew, bridge.models)] if crowd else []), RepoContext()]
     else:
         main = (main_text(HOME_CHAT), COMMANDS, projects_text(projects), menu_text(crew.menu), skills.told)

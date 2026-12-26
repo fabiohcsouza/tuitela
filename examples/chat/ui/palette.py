@@ -8,7 +8,7 @@ from tuitela import ListGroup, fx
 
 from .archive import cmd_archive, cmd_archived
 from .commands import ANYTIME, BY_NAME, cmd_exit, cmd_help, pick_option
-from .config import BOARD_KEY, DEBUG_KEY, FILES_KEY, FOCUS_KEY, TERMINAL_KEY
+from .config import BOARD_KEY, DEBUG_KEY, FILES_KEY, FOCUS_KEY, SIDE_CHAT_KEY, TERMINAL_KEY
 from .settings.rows import cmd_theme
 from .state import Chat
 
@@ -49,6 +49,7 @@ OPTIONS = (
     ("Conversation", (
         ("new", "start another one", "ctrl+n"),
         ("home", "always here, does and hands out", "alt+a"),
+        ("side chat", "ask while the assistant works", SIDE_CHAT_KEY),
         ("chats", "go to an open one", "ctrl+g"),
         ("previous", "go to the one above", "alt+up"),
         ("next", "go to the one below", "alt+down"),

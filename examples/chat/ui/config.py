@@ -4,6 +4,7 @@ from __future__ import annotations
 
 TERMINAL_KEY = "f3"  # opens and hides the terminal pane; it is never sent to the shell
 HOME_KEY = "alt+a"  # goes to the home chat from anywhere
+SIDE_CHAT_KEY = "alt+q"  # opens the side chat, a question while the assistant works
 FILES_KEY = "f6"  # shows and hides the files of the project
 FOCUS_KEY = "f7"  # focus mode: only the conversation
 DEBUG_KEY = "f8"  # shows and hides the steps of the agents

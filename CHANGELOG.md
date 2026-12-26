@@ -6,6 +6,13 @@ change in any minor version.
 ## [Unreleased]
 
 ### Added
+- `App(select_menu=[("Reply", reply)])` shows buttons beside a text selected with the mouse; each calls
+  `reply(model, selected)`, with the text and the path of its widget (`Selected`). A drag also selects in the editor.
+- `Modal(side="right")` puts the window at an edge.
+- Chat: a text selected in the conversation, the terminal, a file or an artifact has two buttons. Reply puts it in the
+  field as a marker that says where it came from; Ask in side chat asks about it apart.
+- Chat: the side chat (`alt+q`) answers about the conversation while the assistant works. It only reads, and the
+  assistant does not see it.
 - Chat: `/usage` reports tokens and cost by day, week, month, conversation, project, model and block of five hours, and
   the side panel shows the totals of today and of the open block. It takes the place of `/tokens`.
 - Chat: `/tidy` also reads the conversation of Home, and goes on in a long conversation from where it stopped.
@@ -127,6 +134,7 @@ change in any minor version.
   comes from the cache of a provider counts at its own price.
 
 ### Changed
+- Chat: the assistant and Home do the short work themselves, and hand out only what is long or can go on apart.
 - The widgets under a `Modal`, or an `Align(backdrop=True)`, take no focus, keys or clicks while it is there, without
   `fx.push`.
 - In a `Modal`, the arrows, pgup, pgdn, home and end that nothing else takes scroll its `Viewport`.

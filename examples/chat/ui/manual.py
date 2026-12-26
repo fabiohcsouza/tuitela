@@ -20,6 +20,7 @@ from ..agent.store import state_dir
 from ..agent.vault import AUTH_FILE
 from .bench.view import FILE_KEYS
 from .commands import COMMANDS, MENU_KEYS, SHORTCUTS
+from .config import SIDE_CHAT_KEY
 from .env import KEYS as FORM_KEYS
 from .fetched import KEYS as FETCHED_KEYS
 from .palette import OPTIONS
@@ -27,7 +28,8 @@ from .question import MANY_KEYS, ONE_KEYS
 from .settings.page import PROVIDERS, SECTIONS, TOOLS, Config, read_again
 from .settings.rows import BUILD, Line
 from .settings.update import settings
-from .side.view import KEYS as SIDE_KEYS
+from .side.view import KEYS as AGENT_KEYS
+from .side.view import SIDE_KEYS
 from .state import Chat
 from .tidy import KEYS as TIDY_KEYS
 from .update import update
@@ -50,7 +52,10 @@ PLACES = (
     ("the skills of a repository", FETCHED_KEYS),
     ("the usage report (/usage)", USAGE_KEYS),
 )
-HINTS = (("the chat of a sub-agent", SIDE_KEYS), ("a form, such as that of a variable (alt+v)", FORM_KEYS))
+SELECTED = "it is copied, and has two buttons: Reply quotes it in the field, Ask in side chat asks about it apart"
+HINTS = (("the chat of a sub-agent", AGENT_KEYS), (f"the side chat ({SIDE_CHAT_KEY})", SIDE_KEYS),
+         ("a form, such as that of a variable (alt+v)", FORM_KEYS),
+         ("any text selected with the mouse", SELECTED))
 ARROWS = {"↑": "up", "↓": "down", "←": "left", "→": "right"}
 
 

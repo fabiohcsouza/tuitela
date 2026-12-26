@@ -126,6 +126,7 @@ Text selection: drag inside a panel to select its text; it is copied when you re
 
 ```python
 App(model, update, view, select=True)               # turns mouse selection on
+App(m, update, view, select_menu=[("Reply", reply)])  # and buttons beside it
 Panel(text, title="notes", selectable=True)      # the selection stays in this panel
 Viewport(lines, m.scroll, selectable=True)          # selectable text that scrolls
 area_text(app._last, rect)                          # plain text of a whole area

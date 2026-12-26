@@ -71,7 +71,16 @@ from .commands import (
     toggle_entry,
     toggle_raw,
 )
-from .config import BOARD_KEY, CONTINUE_KEY, DEBUG_KEY, FILES_KEY, FOCUS_KEY, MENU_ROWS, TERMINAL_KEY
+from .config import (
+    BOARD_KEY,
+    CONTINUE_KEY,
+    DEBUG_KEY,
+    FILES_KEY,
+    FOCUS_KEY,
+    MENU_ROWS,
+    SIDE_CHAT_KEY,
+    TERMINAL_KEY,
+)
 from .connect import models_failed, models_loaded, need_model, unsaved
 from .crew import short_model
 from .debug import cmd_debug, traced
@@ -104,6 +113,7 @@ from .settings.page import (
 )
 from .settings.rows import cmd_look
 from .settings.update import settings
+from .side.talk import cmd_side
 from .side.update import follow_up, side
 from .state import HEARD_EVERY, Chat, Edit, Entry, Talk, Task
 from .tasks import (
@@ -495,6 +505,7 @@ update.key("ctrl+p")(open_palette)  # instead of the App's own, which knows only
 update.key("ctrl+n")(cmd_new)
 update.key("ctrl+g")(cmd_chats)
 update.key("alt+a")(cmd_home)
+update.key(SIDE_CHAT_KEY)(cmd_side)
 update.key(SEND_KEY)(send_now)
 update.key("alt+l")(cmd_look)
 update.key(CONTINUE_KEY)(keep_going)

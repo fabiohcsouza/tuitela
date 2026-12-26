@@ -341,8 +341,8 @@ def test_a_secret_never_reaches_it():
 
 @pytest.mark.parametrize("shown", ["hunter2-\nhunter2", "hunter2-  \n  hunter2", "hunter2-hunt", "hunter2-hunter2"])
 def test_a_secret_broken_in_lines_or_cut_is_hidden(shown):
-    assert without_secrets(f"a {shown} b", (("TOKEN", "hunter2-hunter2"),), cut=True) == "a [REDACTED:TOKEN] b"
-    assert without_secrets("a hunter b", (("TOKEN", "hunter2-hunter2"),), cut=True) == "a hunter b"
+    assert without_secrets(f"a {shown} b", (("TOKEN", "hunter2-hunter2"),), screen=True) == "a [REDACTED:TOKEN] b"
+    assert without_secrets("a hunter b", (("TOKEN", "hunter2-hunter2"),), screen=True) == "a hunter b"
 
 
 def test_every_secret_there_is_is_hidden(tmp_path):

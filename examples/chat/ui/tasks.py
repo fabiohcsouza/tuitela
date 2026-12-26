@@ -19,6 +19,7 @@ from ..agent.tasks import DELEGATE, TaskAssigned, TaskDetached, TaskEnded, TaskS
 from .chats import switch
 from .crew import model_of, short_model
 from .debug import traced
+from .draft import Draft
 from .entries import joined, latest
 from .roles import AGENTS_MODEL, role_model
 from .state import BROKEN, DONE, RUNNING, STOPPED, Aside, Chat, Entry, Task, lasted
@@ -209,6 +210,15 @@ def tally(tasks: Sequence[Task]) -> str:
     return " · ".join(f"{n} {name}" for n, name in counted if n)
 
 
+def opened(m: Chat, task: Task) -> Chat:
+    """With its chat over the conversation, and what you were writing there. One that is open already stays as it is."""
+    if m.aside is not None and m.aside.id == task.id:
+        return m
+    if m.aside is not None:
+        m = change_task(m, m.aside.id, draft=m.aside.draft)
+    return change_task(m, task.id, draft=None).set(aside=Aside(task.id, task.draft or Draft()))
+
+
 def open_task(m: Chat, task_id: str):
     """The chat of a sub-agent; of a command, a dialog with it as it is now. One still running can be stopped
     there, and shows only the end of what it printed, so the buttons stay in sight."""
@@ -216,7 +226,7 @@ def open_task(m: Chat, task_id: str):
     if task is None:
         return m
     if not task.command:
-        return m.set(aside=Aside(task.id)), fx.focus(("aside", "draft"))
+        return opened(m, task), fx.focus(("aside", "draft"))
     last = LAST_LINES if task.state == RUNNING else None
     lines: list = [Text(first_line(task.title) if last else task.title), Text("")]
     if task.output:

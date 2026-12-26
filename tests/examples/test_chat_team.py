@@ -39,6 +39,7 @@ from tuitela.testing import Tester
 COMMAND_ID = "ab" * 16
 STARTED = f"Started background command: 'npm run dev'\nID: {COMMAND_ID}"
 SOON = 20.0  # seconds a scripted conversation may take
+OPENS = 60.0  # seconds a new process has to load the libraries of the agent and talk, on a busy machine
 
 
 @pytest.fixture(autouse=True)
@@ -293,7 +294,7 @@ def test_a_command_does_not_outlive_an_app_closed_by_a_signal(tmp_path, name):
     app = subprocess.Popen([sys.executable, "-c", code], cwd=tmp_path)
     started = tmp_path / "started"
     try:
-        end = time.monotonic() + SOON
+        end = time.monotonic() + OPENS
         while not (started.exists() and started.read_text()):
             assert app.poll() is None and time.monotonic() < end
             time.sleep(0.05)

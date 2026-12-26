@@ -27,6 +27,10 @@ ABOUT = ("Give it a copy of this conversation, besides the task. Use it when the
          "found here; leave it out when the task says all it needs.")
 NOTE = ("[Above is a copy of the conversation of the assistant with the user, for you to know the context. It is not "
         "yours to go on with: your work is only the task that follows.]")
+SIDE_NOTE = ("[Above is a copy of the conversation of the assistant with the user, for you to know the context. It is "
+             "not yours to go on with: what follows is the side chat.]")
+WORKING = "[The assistant is working now. This is its turn so far, for you to know and not to go on with:]"
+NOW_CHARS = 30_000  # of the turn going on, its end
 
 COPIED: ContextVar[tuple[ModelMessage, ...]] = ContextVar("COPIED", default=())
 
@@ -43,6 +47,12 @@ def without_thinking(messages: Iterable[ModelMessage]) -> Iterator[ModelMessage]
 def repaired(messages: Iterable[ModelMessage]) -> tuple[ModelMessage, ...]:
     """A history another run left, ready for a new one: a call it had no time to answer gets an answer."""
     return tuple(repair_messages(list(without_thinking(messages))))
+
+
+def lent(messages: Iterable[ModelMessage], now: str) -> tuple[ModelMessage, ...]:
+    """The conversation for the side chat to start with. `now`: the turn going on, which the history does not have."""
+    note = f"{SIDE_NOTE}\n\n{WORKING}\n\n{now[-NOW_CHARS:]}" if now else SIDE_NOTE
+    return *repaired(messages), ModelRequest(parts=[UserPromptPart(content=note)])
 
 
 def read_args(args: Any) -> dict[str, Any] | None:

@@ -74,7 +74,7 @@ def terminal_tool(bridge: Bridge, secrets: Secrets) -> Tool:
         if seen is None:
             return CLOSED
         # masked before it is cut: half a key has no shape
-        text = without_secrets(seen.text, secrets, cut=True).split("\n")[-min(max(lines, 1), MAX_LINES):]
+        text = without_secrets(seen.text, secrets, screen=True).split("\n")[-min(max(lines, 1), MAX_LINES):]
         return "\n".join(text)[-MAX_CHARS:] + f"\n{RUNNING if seen.busy else PROMPT}"
 
     return Tool(read_terminal)

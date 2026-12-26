@@ -4,8 +4,10 @@
 
 [![lint](https://github.com/oornnery/tuitela/actions/workflows/lint.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/lint.yml)
 [![test](https://github.com/oornnery/tuitela/actions/workflows/test.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/test.yml)
+[![release](https://img.shields.io/github/v/release/oornnery/tuitela)](https://github.com/oornnery/tuitela/releases/latest)
 [![PyPI](https://img.shields.io/pypi/v/tuitela.svg)](https://pypi.org/project/tuitela/)
 [![Python](https://img.shields.io/pypi/pyversions/tuitela.svg)](https://pypi.org/project/tuitela/)
+[![PyPI downloads](https://img.shields.io/pypi/dm/tuitela)](https://pypistats.org/packages/tuitela)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 English · [Português (Brasil)](README.pt-BR.md)
@@ -931,6 +933,9 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
   folder, or in the file a `Path` names.
   `App(accessible=True)` (or `TUITELA_ACCESSIBLE=1`): plain lines a screen reader can follow. `run_inline`: a
   small app below the prompt.
+  `App(select=True)`: a drag in a `selectable` node selects its text and copies it. `App(select_menu=[("Reply", reply)])`
+  also shows those buttons beside the selection; a click calls `reply(model, selected)`, a `Selected` with the `text` and
+  the `path` of its widget.
 - `Model`: base of the state (a frozen dataclass with `.set`). `Field`: editable text with cursor, selection
   and undo.
 - `Update`: decorators `key`, `on`, `every`, `fallback` and `mount`.
@@ -1188,7 +1193,8 @@ code runs. An artifact stays in the conversation, and `f9` opens the whiteboard 
 each one. Ask for a change and the new version takes the place of the old.
 
 The assistant hands work to three sub-agents (an explorer and a reviewer that only read, and a worker that writes),
-and leaves commands such as a development server running. The panel on the right and `/tasks` show what each
+and leaves commands such as a development server running. It does the short work itself, and hands out only what is long
+or can go on apart. The panel on the right and `/tasks` show what each
 one is doing, with a button to stop it; the commands stop when the chat closes.
 
 Each sub-agent is a chat. A click on it opens a window over the conversation with what it was asked, its thinking, its
@@ -1196,6 +1202,15 @@ tools and its answer, and a field to write to it. While it works, your message r
 it goes on from where it ended, with the permissions of the conversation, and the assistant is not told. It starts with
 the task the assistant wrote and, when the assistant finds that it needs it, with a copy of the conversation. `esc`
 goes back and `ctrl+c` stops it.
+
+Select a text with the mouse, in the conversation, the terminal, a file or an artifact, and two buttons show beside it.
+Reply puts it in the field as a marker, after what you already wrote (`[Quote from the terminal #1 +5 lines]`), and it
+is sent whole, with where it came from. Ask in side chat puts it in the field of the side chat.
+
+The side chat (`alt+q`) is a window at the right where you ask about the conversation while the assistant works. It
+starts with a copy of the conversation, with the turn going on, and only reads the project. The assistant does not see
+what is said there. `esc` goes back, `alt+q` opens it as you left it, and `ctrl+n` in it starts another one with the
+conversation as it is now. It costs what any turn costs, and counts in the conversation; it ends when the chat closes.
 
 Agents of different conversations
 write to each other: a message wakes an idle one, up to five times in a row until you write again, and what it does

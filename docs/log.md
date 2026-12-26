@@ -3,6 +3,22 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-26 (reply to a selection, side chat)
+
+- Did: `App(select_menu=)` draws buttons beside a finished selection and calls the option with a `Selected`. The chat
+  uses it for Reply and Ask in side chat (`ui/quote.py`); a quote is a marker of the field, like a big paste.
+- Bug: a secret that took two rows of the screen was quoted whole: `> ` between its halves hid it from the mask → a text
+  is masked before it is changed → `test_a_secret_that_takes_two_rows_of_the_screen_is_masked_in_the_quote`.
+- Did: the side chat (`ui/side/talk.py`) is a task of the window of the sub-agents, with a member of its own (`SIDE`) that
+  only reads. It gets a copy of the history and the text of the turn going on, which the history does not have yet.
+- Did: the instructions of the assistant and of Home say to do the short work and hand out only the long.
+- Bug: after a click on an option, a drag from the same cell counted as a double click → the click on the option was not
+  in the series → `_menu_pick` starts the series again → `test_selecting_the_same_text_again_after_an_option_is_a_new_drag`.
+- Did: the tests that close the chat by a signal give a new process 60 s to open. On a busy machine loading the
+  libraries alone took 12 s of the 20.
+- Checked: `task check` in parts, over scripted models. The side chat was seen by eye at 150x34 and 80x24. The time of a
+  frame with `select=True` did not change.
+
 ## 2026-12-26 (usage report, secrets by value, /tidy reads on, fast opening)
 
 - Did: `/usage` (`agent/usage.py`, `ui/usage.py`) over a ledger, `usage.jsonl`, in the state folder. It is seeded once

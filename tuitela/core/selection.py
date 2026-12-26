@@ -6,6 +6,7 @@ between), clipped to that area; on release the App copies it. A double click sel
 the pointer and a triple click the whole line (clipped to the area), copied the same way. Nested
 areas: the innermost one under the press wins. A press on a click target drawn inside the area (a list
 row, a slider) leaves the drag, and the double click, to that widget.
+`App(select_menu=(("Reply", reply),))` puts buttons beside what was selected: a click calls `reply(model, selected)`.
 
     Panel(log_text, title="Log", selectable=True)
     App(model, update, view, select=True)
@@ -15,18 +16,21 @@ row, a slider) leaves the drag, and the double click, to that widget.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Hashable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from ..render.buffer import CONT, Buffer
 from ..render.geometry import Rect
 from ..render.style import CellStyle, as_style
+from ..render.text import str_width
 from .keys import Click, Key, MouseMove, Release, Scroll
 
 HIGHLIGHT = "$bg on $primary"
+MENU_STYLE = "bold $primary on $surface"
 CLICK_SERIES_SECONDS = 0.4  # clicks on the same cell closer than this make a double or triple click
 SERIES_LENGTH = 3  # a fourth click starts over as a single click
+NO_CLICK = (0.0, -1, -1, 0)  # (time, x, y, place in the series) of the last left press, before any
 WORD = re.compile(r"\w")
 Point = tuple[int, int]
 
@@ -38,6 +42,14 @@ class TextRange:
     area: Rect
     start: Point
     end: Point
+
+
+@dataclass(frozen=True, slots=True)
+class Selected:
+    """What an option of `App(select_menu=)` receives: the text, and the key path of the widget it is in, if any."""
+
+    text: str
+    path: tuple[Hashable, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,6 +124,29 @@ def highlight(buf: Buffer, rng: TextRange) -> None:
 
     for y, x0, x1 in _rows(buf, rng):
         buf.recolor(Rect(x0, y, x1 - x0, 1), paint)
+
+
+def menu_buttons(buf: Buffer, rng: TextRange, labels: Sequence[str]) -> list[tuple[str, Rect]]:
+    """Where each option goes: under the last row selected, or over the first one at the bottom of the screen."""
+    first, last = sorted((rng.start, rng.end), key=lambda p: (p[1], p[0]))
+    row = last[1] + 1 if last[1] + 1 < buf.h else max(0, first[1] - 1)
+    texts = [f" {label} " for label in labels]
+    x = max(0, min(last[0], buf.w - sum(map(str_width, texts)) - len(texts) + 1))
+    placed = []
+    for text in texts:
+        placed.append((text, Rect(x, row, str_width(text), 1)))
+        x += str_width(text) + 1
+    return placed
+
+
+def draw_menu(buf: Buffer, rng: TextRange, labels: Sequence[str]) -> None:
+    for text, rect in menu_buttons(buf, rng, labels):
+        buf.put(rect.x, rect.y, text, as_style(MENU_STYLE).cell)
+
+
+def path_at(buf: Buffer, area: Rect) -> tuple[Hashable, ...]:
+    """The key path of the innermost widget that has the whole area."""
+    return next((key for key, _, rect, _ in reversed(buf.widgets) if _covers(rect, area)), ())
 
 
 def _clamp(area: Rect, x: int, y: int) -> Point:

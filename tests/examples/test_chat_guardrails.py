@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -268,3 +269,10 @@ def test_a_goal_and_a_note_have_no_secret_of_yours(root):
     assert HIDDEN not in str((begun.quest, begun.entries)) and "[REDACTED:DB_PASSWORD]" in begun.quest.goals[0]
     notes.added(m, f"db login {HIDDEN}", general=False)
     assert "db login [REDACTED:DB_PASSWORD]" in read_note(root, Note(FIRST, False, False))
+
+
+def test_a_text_made_to_be_slow_is_masked_at_once():
+    """A secret of the characters that borders have, in a text full of them."""
+    start = time.perf_counter()
+    without_secrets("|" * 5_000 + "x", (("BARS", "|" * 40 + "y"),), screen=True)
+    assert time.perf_counter() - start < 5

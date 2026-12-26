@@ -18,6 +18,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .core.keys import Click, FocusIn, FocusOut, Key, MouseMove, Paste, Release, Scroll
     from .core.pilot import Pilot, Tour
     from .core.routing import AppKeys
+    from .core.selection import Selected
     from .core.state import Field, Model, approach, clamp, insert_at, move, remove_at, set_at
     from .core.update import Update
     from .graphics.canvas import Canvas
@@ -132,6 +133,7 @@ _SOURCES = {
     "AppKeys": "core.routing",
     "Quit": "core.app",
     "Resize": "core.app",
+    "Selected": "core.selection",
     "run_inline": "core.app",
     "Drag": "core.drag",
     "drag_ghost": "core.drag",
@@ -383,6 +385,7 @@ __all__ = [
     "Scroll",
     "Select",
     "SelectState",
+    "Selected",
     "Sequence",
     "SequenceView",
     "SetLook",
