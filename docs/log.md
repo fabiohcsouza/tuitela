@@ -3,6 +3,21 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-26 (other agents over ACP; allowed commands in a turn of another chat)
+
+- Bug: `Reading.only` came to be set in every turn another chat starts, and `listed` took it for the mark of a message
+  of Home → a mark of its own, `of_home` → `test_a_whole_turn_another_chat_started_asks_before_what_you_allowed`, which
+  runs the turn instead of giving the inbox by hand.
+- Did: `agent/acp/`, a client of the Agent Client Protocol with nothing new to install: `client.py` (JSON-RPC over the
+  program), `session.py`, `permits.py` (what it asks, through the same dialog, modes and rules) and `turn.py` (its answer
+  as the messages of the screen). The agent is always put in its mode that asks; one without it is refused.
+- Did: what an agent says of the account and its limits is neither shown nor saved. Only known messages are read.
+- Did: the keyring is reached through `xdg-dbus-proxy`, with one name open: the whole bus of the session would let a
+  program start another outside the sandbox.
+- Bug: `./bash -c ls` was judged as `ls`, an edit skipped the read rules, and `rm` ran in `auto`, where the assistant has
+  no `rm` → what a request says of itself is trusted only for what is wholly known → `test_what_asks_even_in_full`.
+- Checked: `task check` in parts, with a small agent as a real program; and one real turn of Codex, a command and an edit.
+
 ## 2026-12-26 (what you wrote for Claude Code)
 
 - Did: `agent/mine.py` reads the agents, skills and rules of `~/.claude` and `~/.agents` into the window that reviews a

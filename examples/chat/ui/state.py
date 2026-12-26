@@ -19,12 +19,13 @@ from ..agent.mailbox import Mailbox
 from ..agent.notes import Note
 from ..agent.outbox import Outbox, Queued
 from ..agent.prices import Limits
-from ..agent.providers import Provider, provider_of
+from ..agent.providers import Provider, is_agent, provider_of
 from ..agent.roster import SIDE
 from ..agent.servers import Server
 from ..agent.skills import Skill
 from ..agent.store import Prompt
 from ..agent.usage import UsedNow
+from .config import NO_PROVIDER, OTHER_AGENT
 from .draft import Draft
 
 WORKING = "Working"
@@ -456,12 +457,17 @@ class Chat(Talk):
 
     @property
     def ready(self) -> bool:
-        """Can we chat?"""
-        return self.can_use(self.model)
+        """Can we chat? Home needs the tools of the chat, which another agent does not have."""
+        return not self.lack(self.model) if self.home else self.can_use(self.model)
 
     def can_use(self, model: Any) -> bool:
         """A name needs its provider; a ready Model does not."""
         return not isinstance(model, str) or provider_of(model, self.providers) is not None
+
+    def lack(self, model: Any) -> str:
+        """Why it cannot do a work of the chat itself, with the tools and the limits of the chat; empty when it can."""
+        return "" if self.can_use(model) and not is_agent(model, self.providers) else (
+            OTHER_AGENT if self.can_use(model) else NO_PROVIDER)
 
     @property
     def playing_intro(self) -> bool:

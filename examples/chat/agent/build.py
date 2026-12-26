@@ -53,6 +53,7 @@ from pydantic_ai_harness.peers import Peers
 from pydantic_ai_harness.permissions import PermissionRule, ask_permissions
 
 from .about import help_tool
+from .acp.session import Chosen
 from .board import show_tool
 from .bridge import FOR_EVERY_PROJECT, Bridge, Traced
 from .config import (
@@ -124,6 +125,8 @@ def resolve_model(model: Any, providers: tuple[Provider, ...]) -> Any:
     of, name = provider_of(model, providers), split_model(model)[1]
     if of is None:
         raise ValueError(f"no provider for {model}")
+    if of.is_agent:
+        return Chosen(of, name)
     key = of.key or NO_KEY_NEEDED
     if of.api == ANTHROPIC_API:
         return _anthropic(name, of, key)

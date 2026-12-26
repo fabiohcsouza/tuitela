@@ -3,13 +3,11 @@ you turn it on for that project. A repository cannot bring one: nothing here rea
 
 from __future__ import annotations
 
-import os
-import shlex
 from dataclasses import asdict, dataclass, replace
 from functools import partial
 from pathlib import Path
 
-from .providers import url_error
+from .providers import command_words, url_error
 from .vault import AUTH_FILE, change_part, read_part
 
 PART = "servers"  # of the vault
@@ -35,10 +33,6 @@ def target_error(target: str) -> str | None:
         return None if command_words(target) else "a command or an address"
     except ValueError as e:
         return f"not a command line: {e}"
-
-
-def command_words(target: str) -> list[str]:
-    return shlex.split(target, posix=os.name == "posix")  # a Windows path keeps its backslashes
 
 
 def _parse(saved: list) -> list[Server]:

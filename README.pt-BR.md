@@ -1147,6 +1147,15 @@ provedor, em qualquer endereço compatível com a API da OpenAI ou da Anthropic.
 `/model` lista então os modelos de todos os provedores adicionados, e o próximo chat começa com o último que você
 escolheu.
 
+Outro agente também pode responder em um chat, pelo [Agent Client Protocol](https://agentclientprotocol.com): Codex
+(`codex-acp`), Antigravity (`agy acp`) ou qualquer programa que fale esse protocolo. Instale, entre na sua conta por ele
+e adicione em `alt+c` com o comando que o inicia. Ele trabalha com as ferramentas e o modelo dele, na pasta do projeto:
+antes de gravar ou executar, pede, e o modo do chat decide, com a mudança na tela. Ele lê arquivos por conta própria,
+então as suas regras de leitura valem só para o que ele pede. Suas skills, hooks, servidores MCP e subagentes ficam fora
+dos chats dele, e Home, `/goals`, `/loop`, `/compact`, `/tidy` e o chat lateral precisam de um modelo de provedor. A
+pasta de estado do chat fica fora do alcance dele no Linux com bubblewrap. Um agente com o login no chaveiro do sistema
+precisa de uma opção ligada no formulário, porque lá pode haver outras senhas.
+
 Várias conversas rodam ao mesmo tempo, cada uma no seu projeto: `ctrl+n` abre uma enquanto as outras continuam,
 `alt+↑` e `alt+↓` passam de uma para outra, `ctrl+g` acha uma e `alt+p` abre outra pasta. Cada uma é uma aba em cima da
 conversa, com `×` para fechar e `+` para uma nova. A lista à esquerda (a partir de 134 colunas) diz o que cada agente

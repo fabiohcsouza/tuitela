@@ -4,7 +4,7 @@ file tools stop it, the keys are masked, and the edits are applied by the functi
 from __future__ import annotations
 
 import difflib
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -50,6 +50,16 @@ def digest(path: Path) -> str:
         return ABSENT
 
 
+def writable(path: str, root: Path, closed: tuple[str, ...]) -> Path:
+    """Where an agent may write `path`; ValueError or PermissionError outside the project and for what is protected."""
+    root = root.resolve()
+    found = (root / path).resolve()
+    patterns = FileSystem(denied_patterns=closed)
+    AccessPatterns((), tuple(patterns.denied_patterns), tuple(patterns.read_only_patterns)).check(
+        found.relative_to(root).as_posix(), write=True)
+    return found
+
+
 def preview(tool: str, args: dict[str, Any], root: Path, closed: tuple[str, ...],
             pending: Mapping[str, bytes]) -> Preview:
     """`closed`: the files no agent opens. `pending`: what calls already allowed, and not yet run, will leave in each
@@ -57,11 +67,7 @@ def preview(tool: str, args: dict[str, Any], root: Path, closed: tuple[str, ...]
     if tool == "create_directory":
         return Preview(summary="new folder")
     try:
-        root = root.resolve()
-        path = (root / str(args.get("path", ""))).resolve()
-        name = path.relative_to(root).as_posix()
-        patterns = FileSystem(denied_patterns=closed)
-        AccessPatterns((), tuple(patterns.denied_patterns), tuple(patterns.read_only_patterns)).check(name, write=True)
+        path = writable(str(args.get("path", "")), root, closed)
     except (ValueError, PermissionError):
         return Preview(note="No diff: the file tools refuse this path (outside the project, or protected).")
     try:
@@ -114,6 +120,17 @@ def _compared(tool: str, args: dict[str, Any], path: str, old: bytes | None) -> 
     added, removed = (sum(sign == s for sign, _ in lines) for s in "+-")
     summary = f"{'new file · ' if old is None else ''}+{added} -{removed}"
     return Preview(summary=summary, note=_unseen(old, new, lines), lines=_cut(lines), **kept)
+
+
+def told(changes: Iterable[tuple[str, str | None, str]]) -> Preview:
+    """The changes (path, old text, new text) another agent says it will make, the keys in them masked."""
+    rows: list[tuple[str, str]] = []
+    for path, old, new in changes:
+        rows.append(("@", path if old is not None else f"{path} (new file)"))
+        rows += _numbered(_lines(masked(old or "")), _lines(masked(new)))
+    added, removed = (sum(sign == s for sign, _ in rows) for s in "+-")
+    return Preview(summary=f"+{added} -{removed}", lines=_cut(rows)) if rows else Preview(
+        note="No diff: the agent did not say what it changes.")
 
 
 def _lines(text: str) -> list[str]:

@@ -10,6 +10,7 @@
   copied   the copy of the conversation a sub-agent can start with
   mail     conversations that write to each other
   stream   runs one question and delivers events and requests as messages
+  acp/     another agent that answers instead of a model (Codex, Antigravity), by the Agent Client Protocol
   models   list of OpenRouter models
   store    prompt history and conversations on disk
 """

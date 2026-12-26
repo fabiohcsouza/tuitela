@@ -69,7 +69,7 @@ def picked_model(m: Chat, msg: TaskAssigned) -> str:
 def unpicked_model(m: Chat, who: str) -> str:
     """That of the file of the agent, else that of the settings; one no provider answers for does not count."""
     filed = dict(models_of(m.root)).get(who, "")
-    return filed if filed and m.can_use(filed) else role_model(m, AGENTS_MODEL)
+    return filed if filed and not m.lack(filed) else role_model(m, AGENTS_MODEL)
 
 
 def agent_said(m: Chat, msg: TaskSaid) -> Chat:

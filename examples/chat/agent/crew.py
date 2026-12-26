@@ -75,6 +75,7 @@ def crew(models: Iterable[tuple[str, str]], providers: tuple[Provider, ...], lim
     """Those you picked, those the conversation names, the ones the chat knows and the newest of your providers.
     `said`: all you wrote in the conversation, so the menu grows but does not change at each message, which would
     throw away what the service keeps in its cache."""
+    providers = tuple(p for p in providers if not p.is_agent)  # another agent does not work under this one
     about = {name: text for name, text in (*MODELS, *models) if provider_of(name, providers)}
     own = tuple((who, name) for who, name in own if provider_of(name, providers))
     # shortcut: OpenRouter has hundreds and no order among them, so only the known ones; add favorites if asked

@@ -12,7 +12,6 @@ from ..agent.fetched import readable
 from ..agent.home import HOME
 from ..agent.upkeep import Proposal, Reviewed, left_out, review, settle
 from .changes import COLORS
-from .config import NO_PROVIDER
 from .notes import changed
 from .roles import FAST, role_model
 from .state import Chat, Entry, counted
@@ -67,8 +66,8 @@ def cmd_tidy(m: Chat, _arg: str = ""):
         return show(m)
     if m.tidying:
         return m, fx.toast("still reading the conversations")
-    if not m.ready:
-        return m.add(Entry("error", NO_PROVIDER))
+    if why := m.lack(role_model(m, FAST) or m.model):
+        return m.add(Entry("error", why))
     m = m.set(tidying=True).add(Entry("info", "reading the conversations that ended…"))
     return m, look_back(m)
 
@@ -90,7 +89,8 @@ def goes_on(more: int) -> str:
 
 def tend(m: Chat):
     """(model, cmd) after an answer: with the setting on, once per project while the chat is open."""
-    if not m.prefs.upkeep or not m.ready or m.tidying or m.reviewed is not None or m.root in m.tended:
+    if not m.prefs.upkeep or m.tidying or m.reviewed is not None or m.root in m.tended or m.lack(
+            role_model(m, FAST) or m.model):
         return m, None
     return m.set(tidying=True, tended=m.tended | {m.root}), look_back(m, least=ENOUGH)
 

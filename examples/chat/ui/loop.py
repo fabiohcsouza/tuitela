@@ -38,8 +38,8 @@ def cmd_loop(m: Chat, arg: str = ""):
         return m.add(Entry("info", USAGE))
     if prompt.startswith("/"):
         return m.add(Entry("error", "a loop runs a prompt, not a / command"))
-    if not m.ready:
-        return m.add(Entry("error", "choose a provider first: alt+c"))
+    if why := m.lack(m.model):
+        return m.add(Entry("error", why))
     if m.loop and m.loop.running:
         return m, fx.toast("a turn of the loop is going: stop it first with /loop stop", "warning")
     m = ended(m, "another one takes its place")
@@ -62,8 +62,8 @@ def look_at_loops(m: Chat):
 
 
 def run(m: Chat):
-    if not m.ready:  # removed with alt+c meanwhile
-        return ended(m, "the model has no provider now"), None
+    if why := m.lack(m.model):  # removed with alt+c meanwhile, or another took its place
+        return ended(m, why), None
     if m.loop.dollars is not None and not m.known.priced:
         return ended(m, "the model has no price here now, so its limit of money cannot hold"), None
     p = m.loop.set(used=m.loop.used + 1, running=True, wait=None, why="", cost_before=m.cost)

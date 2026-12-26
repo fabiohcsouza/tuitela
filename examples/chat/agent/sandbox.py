@@ -71,6 +71,16 @@ def without_state(*, ends: bool = False, shown: tuple[Path, ...] = ()) -> tuple[
     return (_prefix(state_dir(), (*more, *ENDS)) if ends else ()) or _prefix(state_dir(), more) or _prefix(state_dir())
 
 
+def session_bus() -> Path:
+    """Where the programs of the desktop, the keyring among them, are talked to."""
+    return SESSIONS / str(os.getuid()) / "bus"
+
+
+def with_bus(prefix: tuple[str, ...], socket: Path) -> tuple[str, ...]:
+    """The prefix, with `socket` in the place of the hidden bus of the session."""
+    return (*prefix[:-1], "--ro-bind", str(socket), str(session_bus()), prefix[-1])
+
+
 def state_problem() -> str:
     """Why the chat cannot keep its state where it is told to; empty when it can. Only the state folder itself is out of
     the reach of commands: through a link they could change your hooks, or read your keys."""

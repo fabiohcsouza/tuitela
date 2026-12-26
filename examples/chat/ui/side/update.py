@@ -25,6 +25,7 @@ from ..config import HOME_KEY
 from ..draft import Message, cleaner, message
 from ..entries import joined, latest
 from ..home import cmd_home
+from ..roles import AGENTS_MODEL, role_model
 from ..state import BROKEN, DONE, RUNNING, STOPPED, Chat, Entry, Task
 from ..tasks import change_task, stop_task
 from ..turns import said as spoken
@@ -74,8 +75,11 @@ def write(m: Chat, text: str):
         if task.team is None or not task.team.steer(task.id, full):
             return m, fx.toast("it is ending: enter again in a moment")
         return sent(m, task, said)
-    if not m.can_use(model_for(m, task)):
-        return m, fx.toast(f"no provider for {task.model}: alt+c in the conversation adds one", "warning")
+    if m.lack(model_for(m, task)) and (spare := role_model(m, AGENTS_MODEL)):
+        m = change_task(m, task.id, model=spare)
+        task = m.agent
+    if why := m.lack(model_for(m, task)):
+        return m, fx.toast(why, "warning")
     m, answer = follow(sent(m, task, said), task.id, full)
     return m, answer
 

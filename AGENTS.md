@@ -165,8 +165,14 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   masks it in the output. No other command gets it, nor one left running: the logs in `.pydantic-ai-harness` are not
   masked, and are closed to the file tools and to mentions. Where bubblewrap runs, commands do not see the state
   folder nor the sockets of the session and of tmux, and the chat does not start with a link on the way to that folder
-  or in it: a command could change what is behind one (`agent/sandbox.py`). An MCP server (`agent/servers.py`) is on
-  only for the projects where the person turned it on, never from a file of the project, and gets only the variables
+  or in it: a command could change what is behind one (`agent/sandbox.py`). Another agent (`agent/acp/`) is a program
+  the person added, in the same sandbox, always in its mode that asks. What it asks goes through the dialog, the modes
+  and the read rules, one answer at a time, by the command and the paths it gives, never by its title; what is not
+  understood asks, and so does, in every mode, a command with a program the assistant could not run (`rm`). It reads
+  files without asking. The keyring is only for one the person let use it, through a bus with nothing else. It has none
+  of the tools of the chat, and Home, sub-agents, `/goals` and `/loop` do not take it. An MCP server
+  (`agent/servers.py`) is on only for the projects where the person turned it on, never from a file of the project, and
+  gets only the variables
   named in its form. What holds in every mode is in `agent/guardrails.py`: keys masked before the model reads them (by
   shape, and by value for the keys and secrets the person keeps, also in what they write and attach), no
   masked key written back, what cannot be undone asks (`IRREVERSIBLE`, rules of the harness, never with "don't ask

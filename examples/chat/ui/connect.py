@@ -10,6 +10,7 @@ from tuitela import Form, FormItem, FormState, Modal, Model, Viewport, fx
 
 from ..agent.models import ModelsFailed, ModelsLoaded, fetch_models
 from ..agent.providers import (
+    ACP,
     ANTHROPIC_API,
     ENV_KEY,
     KEYS_AT,
@@ -18,10 +19,11 @@ from ..agent.providers import (
     PART,
     PRESETS,
     Provider,
+    command_error,
     forget_provider,
+    is_agent,
     join_model,
     provider_id,
-    provider_of,
     save_provider,
     split_model,
     url_error,
@@ -34,8 +36,11 @@ from .state import Chat, Entry, counted
 FORM_WIDTH = 66
 MAX_NAME = 30
 KEY_CHARS = r"[!-~]"  # a key has no spaces: the line break that comes with a paste stays out
-OTHER = "other"
+OTHER, OTHER_ACP = "other", "other agent"  # the space: no provider has this id
 CHANGE, REMOVE, LEAVE = "Change", "Remove", "Close"
+HOME_NEEDS = "Home needs the tools of the chat, which another agent has not: open a chat with ctrl+n"
+AGENT_NOTE = ("another agent answers here, with its own tools: it asks before it writes and runs, as the mode of the "
+              "chat says, and reads files by itself. The skills, hooks, MCP servers and sub-agents here stay out")
 KEYS = "tab next field · enter connect · esc cancel"
 
 
@@ -60,40 +65,51 @@ def name_error(name: str, *, taken: tuple[str, ...]) -> str | None:
     return "there is already one with this name" if key in taken else None
 
 
-def items(m: Chat, p: Provider | None) -> tuple[FormItem, ...]:
-    """What to ask: the key of a known service, the address of a local one, everything of another (`p` None: a new
-    one). The address and the name start as they are; the key never shows again."""
-    preset = p is not None and p.id in KEYS_AT
-    hint = "empty keeps the one saved" if p is not None and p.key else "empty when the service asks for none"
+def items(m: Chat, p: Provider) -> tuple[FormItem, ...]:
+    """What to ask: the key of a known service, the address of a local one, the command of an agent, everything of
+    another (without an id: a new one). The address and the name start as they are; the key never shows again."""
+    taken = (*PRESETS, OTHER, *(o.id for o in m.providers))
+    name = FormItem("name", "Name", required=True, max_length=MAX_NAME, placeholder="My gateway",
+                    validate=partial(name_error, taken=taken))
+    asked = agent_items(p) if p.is_agent else service_items(p)
+    return asked if p.id else (name, *asked)
+
+
+def agent_items(p: Provider) -> tuple[FormItem, ...]:
+    return (FormItem("url", "Command", required=True, validate=command_error, value=p.url, placeholder="codex-acp",
+                     hint="starts a program that speaks ACP; install it and sign in to it first"),
+            FormItem("keyring", "Let it use the keyring of the system", "switch", value=p.keyring,
+                     hint="its login may be there, and so may other passwords of yours"))
+
+
+def service_items(p: Provider) -> tuple[FormItem, ...]:
+    preset = p.id in KEYS_AT
+    hint = "empty keeps the one saved" if p.key else "empty when the service asks for none"
     key = FormItem("key", "API key", password=True, allowed=KEY_CHARS, required=preset,
                    hint=f"get one at {KEYS_AT[p.id]}" if preset else hint)
-    url = FormItem("url", "Address", required=True, validate=url_error, value=p.url if p else "",
+    url = FormItem("url", "Address", required=True, validate=url_error, value=p.url,
                    placeholder="https://example.com/v1", hint="of its API")
     api = FormItem("api", "Compatible with", "choice", options=(OPENAI_API, ANTHROPIC_API),
-                   value=p.api if p else OPENAI_API)
-    if p is None:
-        taken = (*PRESETS, OTHER, *(o.id for o in m.providers))
-        name = FormItem("name", "Name", required=True, max_length=MAX_NAME, placeholder="My gateway",
-                        validate=partial(name_error, taken=taken))
-        return name, api, url, key
+                   value=p.api)
     if p.id in KEYS_AT:
         return (key,)
     return (url,) if p.id == OLLAMA else (api, url, key)
 
 
-def open_form(m: Chat, p: Provider | None = None):
+def open_form(m: Chat, p: Provider):
     form = FormState(items(m, p), submit="Connect")
-    return m, [fx.push(ConnectForm(f"Connect {p.name if p else 'another provider'}", form), form_view,
+    name = p.name or ("another agent" if p.is_agent else "another provider")
+    return m, [fx.push(ConnectForm(f"Connect {name}", form), form_view,
                        on_close=partial(connected, p=p), modal=True), fx.focus("form")]
 
 
-def connected(m: Chat, values: dict | None = None, *, p: Provider | None):
+def connected(m: Chat, values: dict | None = None, *, p: Provider):
     """The form closed: without values it was cancelled."""
     if values is None:
         return m
-    p = p or Provider(provider_id(values["name"]), values["name"].strip(), "")
+    p = p if p.id else replace(p, id=provider_id(values["name"]), name=values["name"].strip())
     p = replace(p, url=values.get("url", p.url).strip(), key=values.get("key") or p.key, api=values.get("api", p.api),
-                from_env=False)
+                keyring=values.get("keyring", p.keyring), from_env=False)
     others = tuple(o for o in m.providers if o.id != p.id)
     return m.set(providers=(*others, p), connecting=p.id), [save_provider(p), fetch_models(p)]
 
@@ -109,8 +125,8 @@ def note(m: Chat, p: Provider) -> str:
 
 
 def pick_provider(m: Chat, key: str):
-    if key == OTHER:
-        return open_form(m)
+    if key in (OTHER, OTHER_ACP):
+        return open_form(m, Provider("", "", "", api=ACP if key == OTHER_ACP else OPENAI_API))
     mine = next((p for p in m.providers if p.id == key), None)
     if mine is None or mine.from_env:
         return open_form(m, PRESETS[key])
@@ -121,7 +137,8 @@ def manage(m: Chat, option: str, *, p: Provider):
     if option == CHANGE:
         return open_form(m, p)
     if option == REMOVE:
-        return m, fx.confirm(f"Remove {p.name} and its key from this computer?", title="Remove the provider",
+        what = p.name if p.is_agent else f"{p.name} and its key"
+        return m, fx.confirm(f"Remove {what} from this computer?", title="Remove the provider",
                              yes="Remove", danger=True, on_yes=partial(removed, p=p))
     return m
 
@@ -153,21 +170,29 @@ def pick_model(rows: tuple[tuple[str, str], ...]):
     return fx.find([(name, name, about) for name, about in rows], title="Model", on_pick=use_model)
 
 
-def usable(m: Chat) -> tuple[tuple[str, str], ...]:
-    """(name, about) of the models that a provider you added answers for."""
-    return tuple(row for row in m.models if provider_of(row[0], m.providers))
+def usable(m: Chat, *, own: bool = False) -> tuple[tuple[str, str], ...]:
+    """(name, about) of the models that a provider you added answers for. `own`: without the other agents, for a work
+    of the chat itself."""
+    return tuple(row for row in m.models if (not m.lack(row[0]) if own else m.can_use(row[0])))
 
 
 def need_model(m: Chat):
     """Nobody answers for the model of the conversation: pick another, or connect the first provider."""
-    rows = usable(m)
+    rows = usable(m, own=m.home)
     return (m, pick_model(rows)) if rows else open_settings(m, section=PROVIDERS)
 
 
 def use_model(m: Chat, name: str):
-    """The chat that is always there opens with the app, maybe before any provider: a model it cannot use gives way."""
-    others = tuple(t.set(model=name) if t.home and not m.can_use(t.model) else t for t in m.others)
-    return m.set(model=name, others=others).add(Entry("info", f"model: `{name}`")), save_model(name)
+    """The chat that is always there opens with the app, maybe before any provider: a model it cannot use gives way.
+    Another agent is not what the app opens with while there is a provider: Home could not answer."""
+    agent = is_agent(name, m.providers)
+    if m.home and agent:
+        return m.add(Entry("error", HOME_NEEDS))
+    others = tuple(t.set(model=name) if t.home and not agent and m.lack(t.model) else t for t in m.others)
+    m = m.set(model=name, others=others).add(Entry("info", f"model: `{name}`"))
+    if agent:
+        m = m.add(Entry("info", AGENT_NOTE))
+    return m, None if agent and not all(p.is_agent for p in m.providers) else save_model(name)
 
 
 def models_failed(m: Chat, msg: ModelsFailed):

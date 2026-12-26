@@ -24,7 +24,8 @@ SAME = "same as the chat"
 def role_model(m: Chat, role: str) -> str:
     """The model picked for this work; empty without one, or when no provider answers for it now."""
     name = getattr(m.prefs, role)
-    return name if isinstance(name, str) and name and m.can_use(name) else ""
+    serves = isinstance(name, str) and name and (m.can_use(name) if role == HANDED_MODEL else not m.lack(name))
+    return name if serves else ""
 
 
 def role_problem(m: Chat, role: str) -> str:
@@ -38,7 +39,8 @@ def role_problem(m: Chat, role: str) -> str:
 
 def pick_role(m: Chat, *, role: str):
     label = next(label for key, label, _ in ROLES if key == role)
-    rows = [("Same as the chat", "", "as without this setting"), *((name, name, about) for name, about in usable(m))]
+    rows = [("Same as the chat", "", "as without this setting"),
+            *((name, name, about) for name, about in usable(m, own=role != HANDED_MODEL))]
     return m, fx.find(rows, title=label, on_pick=partial(role_picked, role=role))
 
 

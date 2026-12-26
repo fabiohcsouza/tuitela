@@ -25,7 +25,7 @@ def model_of(m: Chat, who: str) -> str:
 
 def member_model(m: Chat, *, who: str):
     rows = [("The assistant chooses", ANY, "its own model, or the one you name in the conversation"),
-            *((name, name, about) for name, about in usable(m))]
+            *((name, name, about) for name, about in usable(m, own=True))]
     return m, fx.find(rows, title=f"Model of the {who}", on_pick=partial(picked, who=who))
 
 

@@ -1135,6 +1135,15 @@ at any address compatible with the API of OpenAI or of Anthropic. A form asks fo
 `~/.local/state/tuitela-chat/auth.json`, which only your user can read; `OPENROUTER_API_KEY` in the environment works
 too. `/model` then lists the models of every provider you added, and the next chat starts with the one you picked last.
 
+Another agent can also answer in a chat, over the [Agent Client Protocol](https://agentclientprotocol.com): Codex
+(`codex-acp`), Antigravity (`agy acp`) or any program that speaks it. Install it and sign in to it, then add it in
+`alt+c` with the command that starts it. It works with its own tools and model, in the folder of the project: before it
+writes or runs, it asks, and the mode of the chat decides, with the change on the screen. It reads files by itself, so
+your read rules hold only for what it asks. Your skills, hooks, MCP servers and sub-agents stay out of its chats, and
+Home, `/goals`, `/loop`, `/compact`, `/tidy` and the side chat need a model of a provider. The state folder of the chat
+is out of its reach on Linux with bubblewrap. An agent whose login is in the keyring of the system needs a switch in its
+form, since other passwords may be there.
+
 Several conversations run at once, each in its own project: `ctrl+n` opens one while the others go on, `alt+↑` and
 `alt+↓` move between them, `ctrl+g` finds one and `alt+p` opens another folder. Each one is a tab over the conversation,
 with `×` to close it and `+` for a new one. The list on the left (from 134 columns) says what each agent is doing,

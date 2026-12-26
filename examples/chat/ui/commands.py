@@ -29,7 +29,7 @@ from ..agent.stream import compact
 from .bench.update import unsaved
 from .changes import cmd_changes
 from .chats import autosave, cmd_close, cmd_new, dropped, new_run, stop_asides
-from .config import NO_PROVIDER, SIDE_CHAT_KEY
+from .config import SIDE_CHAT_KEY
 from .connect import use_model
 from .goals import cmd_goals
 from .loop import cmd_loop
@@ -181,11 +181,11 @@ def cmd_compact(m: Chat, _arg: str = ""):
     """/compact: replace the history sent to the model by a summary written by the model."""
     if not m.history:
         return m.add(Entry("info", "nothing to compact yet"))
-    if not m.ready:
-        return m.add(Entry("error", NO_PROVIDER))
+    by = role_model(m, FAST)
+    if why := m.lack(by or m.model):
+        return m.add(Entry("error", why))
     m = new_run(m).set(busy=True, failed=False, started=time.monotonic(), token=None, scroll=0,
                        edits=tuple(e.set(seen=True) for e in m.edits))
-    by = role_model(m, FAST)
     return m, compact(resolve_model(by or m.model, m.providers), m.history, m.run, by)
 
 

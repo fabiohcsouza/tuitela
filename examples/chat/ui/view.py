@@ -53,7 +53,6 @@ from .config import (
     ICON_ROOM,
     LOGO,
     MENU_ROWS,
-    NO_PROVIDER,
     RAW_ICON,
     RESULT,
     THINK_PREVIEW,
@@ -97,7 +96,7 @@ def welcome(m: Chat):
             yield markup("ctrl+p [$muted]every option ·[/] / [$muted]chat and agent ·[/] ? [$muted]help")
             yield Text(HOME_WELCOME if m.home else f"folder: {m.root}", style="$muted")
             if not m.ready:
-                yield Text(NO_PROVIDER, style="$warning")
+                yield Text(m.lack(m.model), style="$warning")
 
 
 def thinking_view(e: Entry, i: int, live: bool):

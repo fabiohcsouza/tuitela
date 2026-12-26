@@ -10,6 +10,8 @@ change in any minor version.
   again there; only a turn that a message of Home starts in a chat it opened has them, as before.
 
 ### Added
+- Chat: another agent can answer in a chat, over the Agent Client Protocol: Codex, Antigravity or any program that
+  speaks it, added in `alt+c`. It asks before it writes and runs, and the mode of the chat decides.
 - `App(select_menu=[("Reply", reply)])` shows buttons beside a text selected with the mouse; each calls
   `reply(model, selected)`, with the text and the path of its widget (`Selected`). A drag also selects in the editor.
 - `Modal(side="right")` puts the window at an edge.

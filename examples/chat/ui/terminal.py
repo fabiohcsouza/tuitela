@@ -219,7 +219,7 @@ def wake(m: Chat):
     if not m.over or not m.idle or m.limited:  # after a limit, only you give the task more
         return m, None
     command, m = m.over, m.set(over="")
-    if TERMINAL in m.off or not m.ready:
+    if TERMINAL in m.off or m.lack(m.model):  # another agent has no tool to look at it
         return m, None
     m, answer = begin(m, ENDED.format(command=command))
     first = masked(command).strip().split("\n")[0]

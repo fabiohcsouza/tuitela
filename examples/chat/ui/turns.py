@@ -8,6 +8,8 @@ from functools import partial
 from pydantic_ai import CancellationToken
 from pydantic_ai.messages import ModelRequest, UserPromptPart
 
+from ..agent.acp.session import Chosen
+from ..agent.acp.turn import ask as ask_agent
 from ..agent.build import resolve_model
 from ..agent.checkpoint import Checkpoint
 from ..agent.config import TASK_DOLLARS, TASK_TOKENS, TURN_REQUESTS, Gate, TaskLimits
@@ -81,4 +83,4 @@ def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None
               token=req.token, team=req.tasks, failed=False, limited=False,
               wrote=(0, 0.0),
               edits=tuple(e.set(seen=True) for e in m.edits))  # going on means they were seen
-    return m, ask(req)
+    return m, (ask_agent if isinstance(req.model, Chosen) else ask)(req)

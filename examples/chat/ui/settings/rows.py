@@ -21,7 +21,7 @@ from ...agent.roster import ASSISTANT, HOME_CHAT
 from ...agent.servers import Server, save_server, switched
 from ..bench.update import cmd_edit
 from ..commands import PREFS, cmd_rename, setting_changed
-from ..connect import OTHER, note, pick_model, pick_provider, usable
+from ..connect import OTHER, OTHER_ACP, note, pick_model, pick_provider, usable
 from ..crew import model_of, short_model
 from ..env import manage_variable, new_variable
 from ..fetched import ask_address, bring_mine
@@ -196,7 +196,7 @@ def read_rules(m: Chat) -> Iterator[Group]:
 
 
 def change_model(m: Chat):
-    rows = usable(m)
+    rows = usable(m, own=m.home)
     return (m, pick_model(rows)) if rows else open_settings(m, section=PROVIDERS)
 
 
@@ -222,6 +222,8 @@ def providers(m: Chat) -> Iterator[Group]:
                   button="Edit" if key in mine else "Connect") for key, p in known.items()]
     lines.append(Line(OTHER, "Another provider", "any service compatible with OpenAI or Anthropic",
                       partial(pick_provider, key=OTHER), button="Connect"))
+    lines.append(Line(OTHER_ACP, "Another agent", "any program that speaks ACP, the Agent Client Protocol",
+                      partial(pick_provider, key=OTHER_ACP), button="Connect"))
     yield Group("Who answers", tuple(lines))
 
 

@@ -65,8 +65,8 @@ def submitted(c: GoalsForm, values: dict):
 
 def cmd_goals(m: Chat, _arg: str = ""):
     """/goals: what to do, and how far it may go alone."""
-    if not m.ready:
-        return m.add(Entry("error", "choose a provider first: alt+c"))
+    if why := m.lack(m.model):
+        return m.add(Entry("error", why))
     form = GoalsForm(FormState(items(m), submit="Start"), m.known.priced)
     return m, [fx.push(form, form_view, on_close=start, modal=True), fx.focus("form")]
 
@@ -98,8 +98,8 @@ def after_turn(m: Chat):
         return None
     if not q.left:
         return ended(m, "all goals are met")
-    if not m.ready:  # removed with alt+c meanwhile
-        return ended(m, "the model has no provider now")
+    if why := m.lack(m.model):  # removed with alt+c meanwhile, or another took its place
+        return ended(m, why)
     if q.used >= q.turns:
         return ended(m, f"{counted(q.turns, 'turn')} used")
     if q.dollars is not None and q.spent(m.cost) >= q.dollars:

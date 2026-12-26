@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Any
 
+from .acp.client import AgentError
+from .acp.session import models as models_of_agent
 from .prices import PER_MILLION, Limits, anthropic_limits
 from .providers import ANTHROPIC_API, OPENROUTER, Provider, join_model, url_error, without_key
 
@@ -90,6 +93,10 @@ def _list(provider: Provider) -> ModelsLoaded:
     """OpenRouter tells what each model can do and costs, so those without tools stay out; Anthropic tells the window
     (its prices are in prices.py), and the others give only names. OpenRouter lists its models without looking at the
     key, so the key is asked about first."""
+    if provider.is_agent:
+        found = asyncio.run(models_of_agent(provider))
+        return ModelsLoaded(provider.id, tuple((join_model(provider.id, value), f"{provider.name} · {name}")
+                                               for value, name in found))
     if provider.id == OPENROUTER:
         _get(f"{provider.url}/key", provider.key)
     data = _answer(provider)
@@ -114,6 +121,8 @@ def fetch_models(provider: Provider):
         except urllib.error.HTTPError as e:
             refused = e.code in REFUSED
             return ModelsFailed(provider.id, "the key was refused" if refused else f"HTTP {e.code}", refused)
+        except AgentError as e:
+            return ModelsFailed(provider.id, str(e))
         except Exception as e:  # noqa: BLE001 - whatever failed, the names can still be typed in /model
             return ModelsFailed(provider.id, without_key(f"{type(e).__name__}: {e}", provider.key))
         return loaded if loaded.models else ModelsFailed(provider.id, "it gave no models")

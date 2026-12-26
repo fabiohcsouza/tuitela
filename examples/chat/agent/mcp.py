@@ -22,9 +22,9 @@ from .config import Gate
 from .env import Variable
 from .guardrails import each_text, without_secrets
 from .hands import senders
-from .providers import provider_id
+from .providers import command_words, provider_id
 from .sandbox import without_state
-from .servers import PROJECT, Server, command_words, servers
+from .servers import PROJECT, Server, servers
 
 START_SECONDS = 30.0  # the first time, uvx and npx download the server
 DENIED = "The user denied this call, so it did not run."

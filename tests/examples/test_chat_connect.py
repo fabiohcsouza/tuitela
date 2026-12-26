@@ -124,7 +124,7 @@ def test_a_message_without_a_provider_opens_the_list_and_stays_in_the_field():
     t = chat()
     assert "alt+c" in t.screen()  # on the welcome card
     t.type("hello").press("enter")
-    assert "Another provider" in t.screen() and t.model.draft.value == "hello" and t.model.entries == ()
+    assert "OpenRouter" in t.screen() and t.model.draft.value == "hello" and t.model.entries == ()
 
 
 def test_a_message_with_other_providers_asks_for_a_model():
@@ -222,7 +222,7 @@ def test_each_provider_gets_its_own_key_and_address(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "of-anthropic")
     monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "of-anthropic")
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://elsewhere.example.com")
-    mine = tuple(replace(p, key=f"key-{p.id}") for p in PRESETS.values())
+    mine = tuple(replace(p, key=f"key-{p.id}") for p in PRESETS.values() if not p.is_agent)
     for p in (*mine, GATEWAY):
         client = build.resolve_model(f"{p.id}:m" if p.id != "openrouter" else "x/y", (*mine, GATEWAY)).client
         assert client.api_key == p.key and str(client.base_url).rstrip("/") == p.url

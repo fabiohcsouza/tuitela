@@ -1,4 +1,5 @@
-"""Who answers: OpenRouter, another service that speaks the OpenAI or Anthropic protocol, or a model on your machine.
+"""Who answers: OpenRouter, another service that speaks the OpenAI or Anthropic protocol, a model on your machine, or
+another agent, a program on it that speaks the Agent Client Protocol (`acp/`).
 
 A model is named `provider:model` ("deepseek:deepseek-flash"); without a provider it is of OpenRouter, whose names have
 a slash. The providers you add, with their keys, are in `auth.json` in the chat's own folder, which only your user can
@@ -10,6 +11,7 @@ from __future__ import annotations
 import ipaddress
 import os
 import re
+import shlex
 from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Any
@@ -21,17 +23,22 @@ PART = "providers"  # of the vault
 NO_KEY_NEEDED = "none"  # without a key the OpenAI client would take OPENAI_API_KEY and send it to another service
 ENV_KEY = "OPENROUTER_API_KEY"  # used when no key of OpenRouter was saved
 OPENROUTER, DEEPSEEK, OLLAMA = "openrouter", "deepseek", "ollama"
-OPENAI_API, ANTHROPIC_API = "OpenAI", "Anthropic"  # the protocols
+OPENAI_API, ANTHROPIC_API, ACP = "OpenAI", "Anthropic", "ACP"  # the protocols
 
 
 @dataclass(frozen=True)
 class Provider:
     id: str
     name: str
-    url: str
+    url: str  # of an agent, the command that starts it
     key: str = field(default="", repr=False)
     from_env: bool = False  # the key is of the environment: never written to the disk
     api: str = OPENAI_API
+    keyring: bool = False  # an agent that may read the passwords the system keeps, where its login is
+
+    @property
+    def is_agent(self) -> bool:
+        return self.api == ACP
 
     @property
     def base(self) -> str:
@@ -47,6 +54,8 @@ PRESETS = {p.id: p for p in (
     Provider(DEEPSEEK, "DeepSeek", "https://api.deepseek.com"),
     Provider("groq", "Groq", "https://api.groq.com/openai/v1"),
     Provider(OLLAMA, "Ollama", "http://localhost:11434/v1"),
+    Provider("codex", "Codex", "codex-acp", api=ACP),
+    Provider("antigravity", "Antigravity", "agy acp", api=ACP, keyring=True),
 )}
 KEYS_AT = {OPENROUTER: "openrouter.ai/settings/keys", "anthropic": "platform.claude.com/settings/keys",
            "openai": "platform.openai.com/api-keys", DEEPSEEK: "platform.deepseek.com/api_keys",
@@ -70,6 +79,12 @@ def provider_of(model: str, providers: tuple[Provider, ...]) -> Provider | None:
     """The provider that answers for this model; None when it was not added."""
     wanted = split_model(model)[0]
     return next((p for p in providers if p.id == wanted), None)
+
+
+def is_agent(model: Any, providers: tuple[Provider, ...]) -> bool:
+    """Whether another agent answers for this name: it has its own tools, and none of the chat."""
+    found = provider_of(model, providers) if isinstance(model, str) else None
+    return found is not None and found.is_agent
 
 
 def provider_id(name: str) -> str:
@@ -117,13 +132,28 @@ def url_error(url: str) -> str | None:
     return None
 
 
+def command_words(command: str) -> list[str]:
+    return shlex.split(command, posix=os.name == "posix")  # a Windows path keeps its backslashes
+
+
+def command_error(command: str) -> str | None:
+    try:
+        return None if command_words(command) else "a command, like codex-acp"
+    except ValueError as e:
+        return f"not a command line: {e}"
+
+
+def _usable(p: Provider) -> bool:
+    return (command_error if p.is_agent else url_error)(p.url) is None
+
+
 # ---------------------------------------------------------------- disk
 
 
 def _parse(saved: list) -> dict[str, Provider]:
     try:
         kept = [Provider(str(p["id"]), str(p["name"]), str(p["url"]), clean_key(str(p["key"])),
-                         api=str(p.get("api", OPENAI_API))) for p in saved]
+                         api=str(p.get("api", OPENAI_API)), keyring=p.get("keyring") is True) for p in saved]
     except (KeyError, TypeError) as e:
         raise ValueError(f"{AUTH_FILE} is not a list of providers") from e
     return {p.id: p for p in kept}
@@ -138,7 +168,7 @@ def load_providers() -> tuple[tuple[Provider, ...], str]:
     key = clean_key(os.environ.get(ENV_KEY, ""))
     if key and OPENROUTER not in found:
         found[OPENROUTER] = replace(PRESETS[OPENROUTER], key=key, from_env=True)
-    return tuple(p for p in found.values() if url_error(p.url) is None), error
+    return tuple(p for p in found.values() if _usable(p)), error
 
 
 def _put(saved: list, *, key: str, provider: Provider | None) -> list:
@@ -146,7 +176,8 @@ def _put(saved: list, *, key: str, provider: Provider | None) -> list:
     kept.pop(key, None)
     if provider is not None:
         kept[key] = provider
-    return [{"id": p.id, "name": p.name, "url": p.url, "key": p.key, "api": p.api} for p in kept.values()]
+    return [{"id": p.id, "name": p.name, "url": p.url, "key": p.key, "api": p.api, "keyring": p.keyring}
+            for p in kept.values()]
 
 
 def save_provider(provider: Provider):
