@@ -210,11 +210,13 @@ class Bridge:
                                reason=f"It reads {', '.join(names)} and can send it anywhere.", options=(YES, NO),
                                who=who) == YES
 
-    async def allow_tool(self, tool: str, args: dict[str, Any], server: str) -> tuple[bool, bool]:
-        """Whether a tool of an MCP server may run, and whether to stop asking about it."""
+    async def allow_tool(self, tool: str, args: dict[str, Any], server: str,
+                         chats: tuple[str, ...] | None = None) -> tuple[bool, bool]:
+        """Whether a tool of an MCP server may run, and whether to stop asking about it. `chats`: as in `approve`."""
         text = ", ".join(f"{k}={v!r}" for k, v in args.items())
         answer = await self._ask(kind="permission", title="Allow tool?", subject=f"{tool}({text})",
-                                 reason=f"From the MCP server {server}.", options=(YES, ALWAYS, NO))
+                                 reason=f"From the MCP server {server}.",
+                                 options=(YES, ALWAYS, NO) if chats is None else (YES, NO), chats=chats or ())
         return answer in (YES, ALWAYS), answer == ALWAYS
 
     async def approve_other(self, ctx: RunContext, requests: DeferredToolRequests) -> DeferredToolResults:

@@ -323,7 +323,8 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
         tools=[*([] if WEB in off else [search_tool()]), past_tool(said), show_tool(bridge), *tools,
                *([terminal_tool(bridge, secrets_of(root))] if sees else []),
                *([work_tool(work, bridge)] if work else [])],
-        toolsets=server_tools(root, known, bridge, mode=mode, remembered=remembered, off=off),
+        toolsets=server_tools(root, known, bridge, mode=mode, remembered=remembered, off=off,
+                              guest=projects is not None and inbox is not None),
         capabilities=[
             *hands,
             CurrentTime(),

@@ -20,6 +20,7 @@ from .bridge import Bridge, ServerSeen
 from .config import Gate
 from .env import Variable
 from .guardrails import masked
+from .hands import senders
 from .providers import provider_id
 from .sandbox import without_state
 from .servers import PROJECT, Server, command_words, servers
@@ -38,6 +39,7 @@ class Guarded(WrapperToolset[Any]):
     gate: Gate
     remembered: MutableSet[Any]
     secrets: tuple[Variable, ...] = field(default=(), repr=False)
+    guest: bool = False  # Home in a turn another chat started: every call asks, and only for itself, as its reads
 
     def clean(self, value: Any) -> Any:
         match value:
@@ -67,8 +69,9 @@ class Guarded(WrapperToolset[Any]):
     async def call_tool(self, name: str, tool_args: dict[str, Any], ctx: RunContext[Any],
                         tool: ToolsetTool[Any]) -> Any:
         known = (self.server.target, name)  # another command under the same name asks again
-        if self.gate.mode != "full" and known not in self.remembered:
-            allowed, always = await self.bridge.allow_tool(name, tool_args, self.server.name)
+        chats = senders(ctx.messages, ctx.run_id) if self.guest else None
+        if chats is not None or (self.gate.mode != "full" and known not in self.remembered):
+            allowed, always = await self.bridge.allow_tool(name, tool_args, self.server.name, chats)
             if not allowed:
                 return DENIED
             if always:
@@ -96,7 +99,7 @@ def _connect(server: Server, given: Iterable[Variable], root: Path) -> MCPToolse
 
 
 def server_tools(root: Path, known: tuple[Variable, ...], bridge: Bridge, *, mode: str | Gate,
-                 remembered: MutableSet[Any], off: tuple[str, ...] = ()) -> list[Guarded]:
+                 remembered: MutableSet[Any], off: tuple[str, ...] = (), guest: bool = False) -> list[Guarded]:
     """The tools of the servers that are on for this project, but for those the conversation has `off`."""
     gate = mode if isinstance(mode, Gate) else Gate(mode)
     found = []
@@ -108,5 +111,5 @@ def server_tools(root: Path, known: tuple[Variable, ...], bridge: Bridge, *, mod
         if missing:
             raise ValueError(f"the MCP server {server.name} needs {', '.join(sorted(missing))}: alt+v adds it")
         tools = _connect(server, given, root).prefixed(f"mcp_{provider_id(server.name).replace('-', '_')}")
-        found.append(Guarded(tools, server, bridge, gate, remembered, tuple(v for v in given if v.hidden)))
+        found.append(Guarded(tools, server, bridge, gate, remembered, tuple(v for v in given if v.hidden), guest))
     return found
