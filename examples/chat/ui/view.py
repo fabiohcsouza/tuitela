@@ -205,7 +205,7 @@ def body(text: str, markdown: bool, run: bool = False):
 
 def header(m: Chat, wide: bool):
     """The rows around the field have what is in effect."""
-    return Header(f"{LOGO} tuitela chat", m.root.name, busy=m.busy, clock=True if wide else "%H:%M")
+    return Header(f"{LOGO} tuitela chat", m.base.name, busy=m.busy, clock=True if wide else "%H:%M")
 
 
 def status(m: Chat):

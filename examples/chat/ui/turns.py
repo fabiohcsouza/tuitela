@@ -15,9 +15,12 @@ from ..agent.checkpoint import Checkpoint
 from ..agent.config import TASK_DOLLARS, TASK_TOKENS, TURN_REQUESTS, Gate, TaskLimits
 from ..agent.crew import crew
 from ..agent.goals import Work
+from ..agent.project import look
 from ..agent.request import Request
 from ..agent.roster import models_of
 from ..agent.stream import ask
+from ..agent.tree.make import in_tree
+from ..agent.tree.place import tree_of
 from .chats import new_run, projects
 from .draft import cleaner
 from .roles import AGENTS_MODEL, FAST, role_model
@@ -62,6 +65,8 @@ def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None
     read the messages: one that came in the middle of your own turn would act with the permissions you gave it. With
     `work`, it goes on alone towards a goal, in the mode you chose for that. `home`, with `guest`: the mode of a turn
     that a message of Home starts, which reads no other message. `handed`: the task Home opened this chat with."""
+    if tree_of(m.root) is not None and not m.root.is_dir():
+        m = m.set(root=m.base, **look(m.base)).add(Entry("info", f"its worktree is gone: it works in {m.base} again"))
     mode, remembered = (home or "read-only", set()) if guest else (m.acting_mode, m.allowed)
     gate = Gate(mode)
     m, prompt = new_run(m), cleaner()(prompt)
@@ -83,4 +88,15 @@ def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None
               token=req.token, team=req.tasks, failed=False, limited=False,
               wrote=(0, 0.0),
               edits=tuple(e.set(seen=True) for e in m.edits))  # going on means they were seen
-    return m, (ask_agent if isinstance(req.model, Chosen) else ask)(req)
+    answer = ask_agent if isinstance(req.model, Chosen) else ask
+    return m, in_tree(req, answer) if mode != "read-only" and beside(m) else answer(req)
+
+
+def beside(m: Chat) -> bool:
+    """Whether another chat is at work in this folder, and git can give this one a worktree.
+
+    shortcut: seen as the turn starts, among the chats of this window. What stays in the folder: a turn that goes from
+    read-only to another mode or whose writes you allow one by one, one beside another window, and what this chat left
+    running before it moved. A lock in the folder would tell of all of them.
+    """
+    return bool(not m.home and m.branch and tree_of(m.root) is None and any(t.works_in(m.root) for t in m.others))

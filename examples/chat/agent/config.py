@@ -57,7 +57,8 @@ INSTRUCTIONS = (
     "a sub-agent only what is long and independent, or several parts that can go on at the same time, and never what "
     "a few calls of yours settle. Stop the servers and watchers no longer needed. Before you edit a project "
     "another agent is working in, make a git worktree and branch of your own inside the project folder, so neither "
-    "overwrites the other; reading needs none. When you finish, say what you checked and how, and what you did not."
+    "overwrites the other, unless you are told that you already work in one; reading needs none. "
+    "When you finish, say what you checked and how, and what you did not."
 )
 # to every sub-agent, whose answer is all the assistant sees of its work
 VERIFIED = "In your answer, say what you checked and how, and what you did not check."

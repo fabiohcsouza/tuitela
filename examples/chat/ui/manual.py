@@ -17,6 +17,7 @@ from ..agent.hooks import HOOKS_FILE
 from ..agent.library import OWN, SKILL_FILE, SWITCHES
 from ..agent.project import INSTRUCTION_FILES, OWN_INSTRUCTIONS
 from ..agent.store import state_dir
+from ..agent.tree.place import trees_dir
 from ..agent.vault import AUTH_FILE
 from .bench.view import FILE_KEYS
 from .commands import COMMANDS, MENU_KEYS, SHORTCUTS
@@ -142,6 +143,8 @@ def files(m: Chat) -> list[str]:
         (f"- {own}: {OWN_INSTRUCTIONS} and {HOOKS_FILE} of every project, {SWITCHES}, agents/, rules/, "
          f"skills/<name>/{SKILL_FILE}"),
         f"- {general_dir()}: the project for what belongs to none",
+        (f"- {trees_dir()}: the git worktrees of chats that edit a project where another chat works; one with work in "
+         "it stays when its chat closes, and `git worktree remove` in the project takes it away"),
         f"- in a project: {' or '.join(INSTRUCTION_FILES)}, which the agents follow (now: {m.instructions or 'none'})",
     ]
 

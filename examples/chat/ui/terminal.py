@@ -27,6 +27,7 @@ from .turns import begin
 NOT_HERE = "the terminal pane needs Linux, macOS or Windows 10 1809 or newer"
 HIDDEN = "not run: it has characters that do not show. Copy it to an editor to see them."
 BUSY = "the terminal is not at its prompt: end what runs there, or copy the command"
+ELSEWHERE = "your terminal opened in {there}, and this chat works in {here}: type exit in it, then click ▶ again"
 PENDING = "the command you ran before did not end yet"
 SLOW = "the shell did not start in time: click ▶ again"
 CLEAR_LINE = "\x03"  # ctrl+c: what you had typed at the prompt, or a quote left open, stays out of the command
@@ -56,7 +57,7 @@ def opened(m: Chat):
     """The pane shows, with a shell in the project folder: (model, cmd), None when the shell was already there."""
     if m.term is not None and m.term.running:
         return m.set(term_open=True), None
-    term = TerminalState(id=f"chat-terminal-{m.number}", cwd=str(m.project), escape=(TERMINAL_KEY, HOME_KEY))
+    term = TerminalState(id=f"chat-terminal-{m.number}", cwd=str(m.folder), escape=(TERMINAL_KEY, HOME_KEY))
     return m.set(term=term, term_open=True), term.start()
 
 
@@ -138,11 +139,18 @@ def run_here(m: Chat, command: str):
     return play(m, command=command)
 
 
+def elsewhere(m: Chat) -> bool:
+    """The chat went on in a worktree after its shell started: a command there would act on the work of another."""
+    return m.term.cwd is not None and m.term.cwd != str(m.folder)
+
+
 def play(m: Chat, *, command: str):
     """One command at a time: a second click on the same ▶ does not run it again."""
     if m.played:
         return m, fx.toast(PENDING, "warning")
     if m.term is not None and m.term.running:
+        if elsewhere(m):
+            return m, fx.toast(ELSEWHERE.format(there=m.term.cwd, here=m.folder), "warning")
         if not at_prompt(m.term):
             return m, fx.toast(BUSY, "warning")
         return m.set(term_open=True, played=command), partial(when_clear, m.number, m.term, command)
@@ -165,6 +173,8 @@ def same_shell(m: Chat, msg: ShellReady | CommandOver) -> bool:
 
 def typed(m: Chat, command: str, *, late: bool):
     """Side effect on purpose: writes to the shell, as the keys do."""
+    if elsewhere(m):  # it moved while the shell started
+        return m.set(played=""), fx.toast(ELSEWHERE.format(there=m.term.cwd, here=m.folder), "warning")
     if late or not at_prompt(m.term):
         return m.set(played=""), fx.toast(SLOW if late else BUSY, "warning")
     prompts, shown = m.term.screen.prompts, m.term.screen.text()

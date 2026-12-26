@@ -15,6 +15,7 @@ from ..agent.mailbox import Mailbox
 from ..agent.project import look
 from ..agent.resume import Left, OpenLoaded, OpenSeen, Seen, load_open
 from ..agent.store import HOME_SESSION
+from ..agent.tree.place import project_of
 from .chats import TALK_FIELDS, WAITING, read_whole, shown_again, switch
 from .queue import synced
 from .state import ASK, GOING, MAIL, OFF, WAITS, Chat, Entry, Talk, counted
@@ -135,7 +136,9 @@ def back(m: Chat, left: Left) -> Chat:
 
 
 def folder_of(record: dict) -> Path:
-    return Path(str(record.get("root", "")))
+    """Where it worked; its project, when that was a worktree that is gone."""
+    root = Path(str(record.get("root", "")))
+    return root if root.is_dir() else project_of(root)
 
 
 def joined(m: Chat, session: str, record: dict) -> Chat:

@@ -10,6 +10,8 @@ change in any minor version.
   again there; only a turn that a message of Home starts in a chat it opened has them, as before.
 
 ### Added
+- Chat: a chat that edits a project where another one is working goes on in a git worktree of its own, with the changes
+  that were not committed. Closing the chat removes it when there is nothing new in it.
 - Chat: another agent can answer in a chat, over the Agent Client Protocol: Codex, Antigravity or any program that
   speaks it, added in `alt+c`. It asks before it writes and runs, and the mode of the chat decides.
 - `App(select_menu=[("Reply", reply)])` shows buttons beside a text selected with the mouse; each calls

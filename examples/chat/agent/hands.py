@@ -30,7 +30,7 @@ from .bridge import Bridge
 
 GIT_LOOKS = ("status", "diff", "log", "show")  # what tells how the work of another chat goes, and changes nothing
 BUSY = ("not done: {chats} is working in {root}. Wait for it to end, or give the task to a chat with start_chat, "
-        "telling it to work in a git worktree of its own. Tell the user.")
+        "which gets a git worktree of its own. Tell the user.")
 # their own dialog asks; the others only read, and ask here in a turn another chat started
 ASKS_ITSELF = ("write_file", "edit_file", "create_directory", "run_command")
 RESUMED_PROMPTS = 2  # the prompt that resumed a turn, and the one of the turn that was cut

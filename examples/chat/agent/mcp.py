@@ -25,6 +25,7 @@ from .hands import senders
 from .providers import command_words, provider_id
 from .sandbox import without_state
 from .servers import PROJECT, Server, servers
+from .tree.place import project_of
 
 START_SECONDS = 30.0  # the first time, uvx and npx download the server
 DENIED = "The user denied this call, so it did not run."
@@ -95,7 +96,7 @@ def server_tools(root: Path, known: tuple[Variable, ...], bridge: Bridge, *, mod
     gate = mode if isinstance(mode, Gate) else Gate(mode)
     found = []
     for server in servers():
-        if str(root) not in server.projects or server.name in off:
+        if str(project_of(root)) not in server.projects or server.name in off:
             continue
         given = tuple(v for v in known if v.name in server.uses)
         missing = set(server.uses) - {v.name for v in given}

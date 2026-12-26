@@ -212,11 +212,14 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   chat's mode and that one, and its turn reads no other message (`from_home` in `agent/mail.py`). Only the person changes a mode (`ui/mode.py`), and a turn the person did not start asks before each chat. It archives only
   chats it opened, never one at work or with a draft, and asks in such a turn too. Agents know a
   chat by the name of its file, never by its number, which another chat has the next time (`agent/mail.py`). An agent
-  that goes on alone
-  (`/goals`, `/loop`) has a limit of turns, one of money when the price is known, and the questions of any turn. What
+  that goes on alone (`/goals`, `/loop`) has a limit of turns, one of money when the price is known, and the questions of any turn. What
   the person writes to a sub-agent (`ui/side/`) is masked as in a message, and its turn has the guards it had with the
   assistant. The side chat (`SIDE` in `agent/roster.py`) has no tool that writes or runs, in any mode, and a text
   selected on the screen reaches a field only by a click on its button, and is masked when sent.
+  The worktree of a chat (`agent/tree/`) has the grants, read rules, variables, servers and notes of its project, by a
+  record in the state folder and never by a file of the worktree. What the read rules do not let be read is not copied
+  to it, git runs there without your keys, the state folder in sight (where bubblewrap runs) or hooks, and it is removed
+  only when it is as it was made.
 - Subprocesses take argv lists, never a shell string. No secrets in code, tests or snapshots.
 
 ## Commits and docs

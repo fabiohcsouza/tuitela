@@ -20,11 +20,12 @@ from ..agent.store import (
     list_sessions,
     load_session,
 )
-from .chats import autosave, close_tab, moved_to, open_project, projects
+from .chats import autosave, close_tab, moved_to, open_project, projects, unsaved_in
 from .state import Chat, Talk
 
 CHAT, PROJECT = "chat:", "project:"  # what a row of the lists stands for
 WORKING = "is working: stop it, or wait for it, then archive it"
+UNSAVED = "has a file open with changes you did not save: save it, then archive it"
 
 
 def rows(chats: list[tuple[str, str]], folders: tuple[Path, ...]) -> list:
@@ -64,7 +65,7 @@ def put_away(m: Chat, what: str):
         title = dict(list_sessions()).get(session, session)
         return put_off(m, [t for t in m.talks if t.session == session], archive_session, session, title)
     root = Path(what.removeprefix(PROJECT))
-    there = [t for t in m.talks if t.root == root and not t.home]
+    there = [t for t in m.talks if t.base == root and not t.home]
     if not there:
         return m, archive_project(root)
     return m, fx.confirm("Its open chats close, saved. Your files stay as they are.", title=f"Archive {root.name}?",
@@ -72,13 +73,15 @@ def put_away(m: Chat, what: str):
 
 
 def put_project_away(m: Chat, *, root: Path):
-    m, effects = put_off(m, [t for t in m.talks if t.root == root and not t.home], archive_project, root)
+    after, effects = put_off(m, [t for t in m.talks if t.base == root and not t.home], archive_project, root)
+    if after is m:  # refused: the chat stays where what stopped it is
+        return m, effects
     # with no other chat open, closing the last one leaves an empty one in the same folder
-    return (moved_to(m, general_dir()) if m.root == root and not m.home else m), effects
+    return (moved_to(after, general_dir()) if after.base == root and not after.home else after), effects
 
 
 def working(t: Talk) -> bool:
-    return bool(not t.idle or t.commands or t.turns_aside or t.loop or t.running_tasks)
+    return bool(not t.idle or t.commands or t.turns_aside or t.loop or t.running_tasks or t.queued)
 
 
 def put_off(m: Chat, open_ones: list[Talk], archive, *what):
@@ -86,6 +89,10 @@ def put_off(m: Chat, open_ones: list[Talk], archive, *what):
     busy = next((t for t in open_ones if working(t)), None)
     if busy is not None:
         return m, fx.toast(f"{busy.name} {WORKING}", "warning")
+    leaving = tuple(t.number for t in open_ones)
+    typed = next((t for t in open_ones if unsaved_in(m, t, leaving)), None)
+    if typed is not None:
+        return m, fx.toast(f"{typed.name} {UNSAVED}", "warning")
     saves, effects = [autosave(t) for t in open_ones if t.entries or t.history], []
     for talk in open_ones:
         closed = close_tab(m, next(i for i, t in enumerate(m.talks) if t.number == talk.number))
@@ -111,7 +118,7 @@ def archive_wanted(m: Chat, msg: ArchiveChat):
     problem = "" if session else "it is not a chat you opened"
     if any(working(t) or t.mail.left() for t in there):
         problem = "it did not end its task"
-    elif any(t.draft.value for t in there):
+    elif any(t.draft.value or unsaved_in(m, t) for t in there):
         problem = "the user is writing in it"
     if problem:
         msg.future.set_result(problem)

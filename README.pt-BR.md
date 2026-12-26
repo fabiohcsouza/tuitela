@@ -1162,6 +1162,13 @@ conversa, com `×` para fechar e `+` para uma nova. A lista à esquerda (a parti
 está fazendo, com os subagentes dele embaixo. No fim da lista está quantas conversas há em cada estado, e um clique vai
 para a próxima: Needs input, Working, Ready for review, Idle ou Failed.
 
+Quando um chat que pode editar começa um turno num projeto em que outro chat da janela está trabalhando, ele ganha um
+worktree do git só dele, e assim um não sobrescreve o outro. O worktree começa com o último commit e as suas mudanças
+sem commit, numa branch que a conversa informa, e o que você configurou para o projeto vale nele. Os arquivos que o git
+ignora ficam de fora, assim como os que as regras de leitura não deixam o agente ler. O trabalho fica na branch até você
+fazer o merge. Quando o chat fecha, um worktree sem nada novo é removido, e um com trabalho fica em
+`~/.local/share/tuitela-chat/worktrees`.
+
 "archive" no `ctrl+p` tira das listas os chats e projetos que você já terminou. Um projeto vai com os chats dele, e o
 Home não passa mais tarefas a ele. Nada é apagado, nenhum arquivo do projeto é tocado, e "bring back" lista os
 arquivados: abrir um o traz de volta, assim como abrir a pasta dele.

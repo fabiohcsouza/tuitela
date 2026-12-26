@@ -24,6 +24,7 @@ from ..providers import error_text
 from ..request import Request
 from ..stream import STOPPED, Delta, Done, Failed, Planned, Thought, ToolCall, ToolResult, cancelled, readable_mail
 from ..trace import hunks
+from ..tree.place import about, tree_of
 from .client import AgentError, Client, started
 from .permits import CANCELLED, Call, Permits
 from .session import EFFORT, MODEL, OWN_MODEL, Session, greeted, listed, opened
@@ -113,7 +114,7 @@ class Turn:
             can = await greeted(client)
             session, knows = await opened(client, req.root, can, session_of(req.history, self.provider.id))
             await self.settings(session)
-            before = [] if knows else self.before()
+            before = self.moved() if knows else self.before()
             said = without_secrets("\n\n".join((*before, *mail, req.prompt)), self.secrets)
             self.session = session  # only now: what a session tells as it opens is of older turns
             result = await client.call("session/prompt", seconds=None, sessionId=session.id,
@@ -136,6 +137,11 @@ class Turn:
         """What a new session has to know: your instructions, and what was said."""
         past = past_text(self.req.history)
         return [*own_instructions(self.req.root), *([f"{PAST}\n\n{past}\n\n[Now:]"] if past else [])]
+
+    def moved(self) -> list[str]:
+        """What a session that goes on has to know."""
+        tree = tree_of(self.req.root) if self.req.moved else None
+        return [about(tree)] if tree else []
 
     async def letters(self) -> list[str]:
         """What other chats wrote, in a turn they started."""

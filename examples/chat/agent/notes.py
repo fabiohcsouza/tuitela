@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from .store import project_key, state_dir
+from .tree.place import project_of
 
 NOTEBOOK, ARCHIVE = "main", "archive"  # folders: the first is where the harness keeps the notes of an agent
 GENERAL = "general"  # the folder of the general notebook, and how its tools begin
@@ -36,7 +37,7 @@ class Note:
 
 
 def memory_dir(root: Path, *, general: bool = False) -> Path:
-    return state_dir() / "memory" / (GENERAL if general else project_key(root))
+    return state_dir() / "memory" / (GENERAL if general else project_key(project_of(root)))
 
 
 def note_path(root: Path, note: Note) -> Path:

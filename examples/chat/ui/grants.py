@@ -48,7 +48,7 @@ def submitted(c: GrantForm, values: dict):
 
 
 def new_grant(m: Chat):
-    form = GrantForm(FormState(items(), submit="Allow"), str(m.root))
+    form = GrantForm(FormState(items(), submit="Allow"), str(m.base))
     return m, [fx.push(form, form_view, on_close=closed, modal=True), fx.focus("form")]
 
 
@@ -74,7 +74,7 @@ def rule_submitted(c: GrantForm, values: dict):
 
 
 def new_read_rule(m: Chat):
-    form = GrantForm(FormState(rule_items(), submit="Add"), str(m.root))
+    form = GrantForm(FormState(rule_items(), submit="Add"), str(m.base))
     return m, [fx.push(form, rule_view, on_close=closed, modal=True), fx.focus("form")]
 
 

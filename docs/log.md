@@ -3,6 +3,26 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-26 (a worktree for a chat that edits beside another)
+
+- Did: `agent/tree/` makes a git worktree when a turn that may edit starts in a project where another chat of the window
+  is at work, and brings what was not committed. Two agents in one folder wrote over each other.
+- Did: what the person set for a project (grants, read rules, variables, servers, notes, switches) is looked up by
+  `project_of`, from a record in the state folder: a file of the worktree could be written by the agent.
+- Did: closing the chat removes the worktree only when its commit, branch, index and files are as they were made.
+- Bug: a file kept in git under `node_modules` was taken for a cache, and what was only staged was not looked at: the
+  worktree went away with them → a cache is only what git ignores → `test_one_with_work_in_it_stays`.
+- Bug: closing lost what was typed in the editor in a file of the worktree → it asks, and archiving refuses →
+  `test_closing_asks_before_it_loses_what_you_typed_in_a_file_of_it`.
+- Bug: a project that could not be archived still moved the chat to the general folder →
+  `test_archiving_the_project_leaves_the_chat_in_its_place_when_it_is_refused`.
+- Bug: ▶ ran in the terminal opened before the chat moved, in the folder of the other chat → it compares the folders →
+  `test_a_command_of_the_agent_does_not_run_in_the_terminal_of_the_other_folder`.
+- Bug: a folder replaced by a link, or a link by a folder, stopped the worktree from being made →
+  `test_a_folder_that_became_a_link_to_another_of_the_project_comes_as_the_link`.
+- Checked: `task check` in parts; and the chat in a terminal (tmux) with two conversations over a scripted model: the
+  file it wrote was in the worktree only, the one with work stayed after closing and the one without went away.
+
 ## 2026-12-26 (other agents over ACP; allowed commands in a turn of another chat)
 
 - Bug: `Reading.only` came to be set in every turn another chat starts, and `listed` took it for the mark of a message

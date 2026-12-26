@@ -83,8 +83,8 @@ def chat_list(m: Chat):
         talks = tuple(t for t in m.talks if not t.home)
         home = [Col(*with_agents(t, t.number == m.number)) for t in m.talks if t.home]
         groups = [Col(Box(Text(root.name or str(root), style="$muted", wrap=False), padding=PAD),
-                      *(row for t in talks if t.root == root for row in with_agents(t, t.number == m.number)))
-                  for root in dict.fromkeys(map(attrgetter("root"), talks))]
+                      *(row for t in talks if t.base == root for row in with_agents(t, t.number == m.number)))
+                  for root in dict.fromkeys(map(attrgetter("base"), talks))]
         yield Viewport(Col(*home, *groups, gap=1), grow=1)
         states = Counter(t.status for t in m.talks)
         yield Col(Box(Text("Status", style="bold"), padding=PAD), *(state_row(s, states[s]) for s in STATES))

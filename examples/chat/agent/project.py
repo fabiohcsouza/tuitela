@@ -12,6 +12,7 @@ from .library import OWN, own_path, own_text, rules_of
 from .notes import notes_of
 from .skills import commands_of
 from .store import state_dir
+from .tree.place import about, tree_of
 
 INSTRUCTION_FILES = ("AGENTS.md", "CLAUDE.md")  # the harness RepoContext loads the first one that exists
 OWN_INSTRUCTIONS = "instructions.md"
@@ -33,11 +34,13 @@ def own_inside(root: Path) -> tuple[str, ...]:
 
 
 def own_instructions(root: Path) -> list[str]:
-    """Your instructions for the agents, those for every project first, and your rules. Raises OSError or ValueError
-    when they cannot be read."""
+    """Your instructions for the agents, those for every project first, your rules, and what to know of a worktree.
+    Raises OSError or ValueError when they cannot be read."""
+    tree = tree_of(root)
     found = [(title, own_path(at, OWN_INSTRUCTIONS)) for title, at in ((FOR_ALL, None), (FOR_THIS, root))]
     texts = [(title, (own_text(path) or "").strip()) for title, path in found]
-    return [*(f"{title}\n\n{text}" for title, text in texts if text), *rules_of(root)]
+    return [*(f"{title}\n\n{text}" for title, text in texts if text), *rules_of(root),
+            *([about(tree)] if tree else [])]
 
 
 def instructions_of(root: Path) -> str:

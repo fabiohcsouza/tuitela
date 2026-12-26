@@ -74,7 +74,7 @@ def cmd_tidy(m: Chat, _arg: str = ""):
 
 def look_back(m: Chat, *, least: int = 0):
     by = role_model(m, FAST)
-    return review(resolve_model(by or m.model, m.providers), m.root, still_going(m),
+    return review(resolve_model(by or m.model, m.providers), m.base, still_going(m),
                   least=least, by=by)
 
 
@@ -89,10 +89,10 @@ def goes_on(more: int) -> str:
 
 def tend(m: Chat):
     """(model, cmd) after an answer: with the setting on, once per project while the chat is open."""
-    if not m.prefs.upkeep or m.tidying or m.reviewed is not None or m.root in m.tended or m.lack(
+    if not m.prefs.upkeep or m.tidying or m.reviewed is not None or m.base in m.tended or m.lack(
             role_model(m, FAST) or m.model):
         return m, None
-    return m.set(tidying=True, tended=m.tended | {m.root}), look_back(m, least=ENOUGH)
+    return m.set(tidying=True, tended=m.tended | {m.base}), look_back(m, least=ENOUGH)
 
 
 def show(m: Chat):

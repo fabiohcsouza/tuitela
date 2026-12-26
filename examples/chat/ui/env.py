@@ -55,7 +55,7 @@ def submitted(c: VariableForm, values: dict):
 
 
 def open_form(m: Chat, known: tuple[Variable, ...], old: Variable | None = None):
-    form = VariableForm(FormState(items(old), submit="Save"), str(m.root), known, old)
+    form = VariableForm(FormState(items(old), submit="Save"), str(m.base), known, old)
     return m, [fx.push(form, form_view, on_close=partial(closed, old=old), modal=True), fx.focus("form")]
 
 

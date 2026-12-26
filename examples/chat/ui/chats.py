@@ -26,6 +26,8 @@ from ..agent.store import (
     session_saved,
 )
 from ..agent.stream import Compacted, Done, Failed
+from ..agent.tree.make import leave
+from ..agent.tree.place import TreeKept, TreeMade
 from .report import answer_for, cut
 from .requests import request_dialog, settle
 from .state import FAILED, NEEDS_INPUT, Chat, Entry, Talk, counted
@@ -34,6 +36,7 @@ TALK_FIELDS = tuple(f.name for f in fields(Talk))
 TOAST_KINDS = {NEEDS_INPUT: "warning", FAILED: "error"}
 SAVED_FIELDS = ("role", "text", "detail", "open", "received", "foot")  # what a resumed message brings back
 WAITING = "messages from other chats wait here: the agent reads them after it answers your next message"
+KEPT_SECONDS = 12.0  # to read where the work of a chat that closed is
 OTHER_FOLDER = ""  # the row of the project picker that opens a field for a path
 
 
@@ -42,8 +45,10 @@ def autosave(m: Talk):
         return None
     usage = {"tokens": list(m.tokens), "context": m.context, "cost": m.cost, "worked": m.worked}
     setup = {"effort": m.effort, "crew": dict(m.crew), "off": list(m.off)}
+    if m.root != m.base:
+        setup["tree"] = str(m.root)
     return save_session(m.session, m.model_name, [asdict(e) for e in m.entries], m.history, m.title, usage,
-                        str(m.root), m.plan, m.handed, setup)
+                        str(m.base), m.plan, m.handed, setup)
 
 
 def switch(m: Chat, number: int) -> Chat:
@@ -179,7 +184,7 @@ def setup(m: Chat, saved: SessionLoaded) -> dict[str, Any]:
 
 def blank(m: Chat) -> bool:
     """Nothing said yet: the conversation can become another one."""
-    return m.idle and not m.entries and not m.history and not m.home
+    return m.idle and not m.entries and not m.history and not m.home and m.root == m.base
 
 
 def cmd_new(m: Chat, _arg: str = ""):
@@ -192,7 +197,7 @@ def cmd_new(m: Chat, _arg: str = ""):
 
 def cmd_chats(m: Chat):
     """find a chat"""
-    rows = [(t.name, str(t.number), f"{'every project' if t.home else t.root.name} · {t.status}") for t in m.talks]
+    rows = [(t.name, str(t.number), f"{'every project' if t.home else t.base.name} · {t.status}") for t in m.talks]
     return m, fx.find(rows, title="Chats", on_pick=picked_chat)
 
 
@@ -204,7 +209,8 @@ def cmd_close(m: Chat, _arg: str = ""):
     """/close: take the conversation off the list. It stays saved; what still runs in it is stopped, so it asks."""
     if m.home:
         return m, fx.toast("this chat is always here: /clear empties it")
-    if m.idle and not m.commands and not m.turns_aside and not m.loop and not m.queued:
+    typed = unsaved_in(m, m)
+    if m.idle and not m.commands and not m.turns_aside and not m.loop and not m.queued and not typed:
         return close(m)
     lost = [] if m.idle and not m.turns_aside else ["The answer being written stops there."]
     if m.commands:
@@ -213,6 +219,8 @@ def cmd_close(m: Chat, _arg: str = ""):
         lost.append("Its loop ends.")
     if m.queued:
         lost.append(f"{counted(len(m.queued), 'waiting message')} will be lost.")
+    if typed:
+        lost.append(f"What you did not save in {', '.join(typed)} will be lost.")
     return m, fx.confirm(" ".join([*lost, "The rest stays saved in /resume."]), title="Close the chat?",
                          yes="Stop and close", danger=True, on_yes=close)
 
@@ -221,7 +229,7 @@ def close_tab(m: Chat, i: int):
     """The × of a tab. One that is not on the screen and has nothing going on leaves without being shown."""
     there = m.talks[i]
     if there.number == m.number or there.home or not there.idle or there.commands or there.turns_aside or there.loop\
-            or there.owes or there.queued:
+            or there.owes or there.queued or unsaved_in(m, there):
         moved = open_chat(m, there.number)
         if not isinstance(moved, tuple):
             return cmd_close(m)
@@ -232,7 +240,33 @@ def close_tab(m: Chat, i: int):
     if there.term is not None and there.term.running:
         there.term.hangup()
     forget(m, there.session)
-    return m.set(others=tuple(t for t in m.others if t is not there))
+    tree = left_behind(m, there)
+    return without_files(m, there).set(others=tuple(t for t in m.others if t is not there)), [tree]
+
+
+def last_in_tree(m: Chat, t: Talk, leaving: tuple[int, ...] = ()) -> bool:
+    """Whether it works in a worktree, and no other open chat does there. `leaving`: those that close with it."""
+    return t.root != t.base and not any(o.root == t.root for o in m.talks if o.number not in (t.number, *leaving))
+
+
+def unsaved_in(m: Chat, t: Talk, leaving: tuple[int, ...] = ()) -> list[str]:
+    """The files of the worktree of this chat with changes in the editor: no other chat shows them after it closes."""
+    if not last_in_tree(m, t, leaving):
+        return []
+    return [b.name for bench in m.benches if bench.root == t.root for b in bench.editor.dirty]
+
+
+def without_files(m: Chat, t: Talk) -> Chat:
+    """The open files of its worktree leave with it. Those of the project stay for its other chats."""
+    return m.set(benches=tuple(b for b in m.benches if b.root != t.root)) if last_in_tree(m, t) else m
+
+
+def left_behind(m: Chat, t: Talk):
+    """Cmd: the worktree of a chat that closes goes away, unless there is work in it."""
+    if not last_in_tree(m, t):
+        return None
+    ran = not t.idle or t.running_tasks or t.turns_aside or (t.term is not None and t.term.running)
+    return leave(t.root, quiet=not ran)
 
 
 def forget(m: Chat, session: str) -> None:
@@ -260,17 +294,36 @@ def close(m: Chat):
     left, told = answer_for(m, cut(m), "The user closed the chat before it ended the task.")
     save = autosave(left) if m.busy else None
     forget(m, m.session)
-    m = dropped(m)
+    tree = left_behind(m, m)
+    m = without_files(dropped(m), m)
     stop_asides(m)
     if m.term is not None and m.term.running:
         m.term.hangup()
     stop = [command_tool(c.root, STOP, c.id) for c in m.commands]
     number = m.number
     before = [t.number for t in m.talks if t.number < number] or [t.number for t in m.others]
-    m = switch(m, before[-1] if before[-1] < number else before[0]) if before else new_talk(m, m.root)
+    m = switch(m, before[-1] if before[-1] < number else before[0]) if before else new_talk(m, m.base)
     m = m.set(others=tuple(t for t in m.others if t.number != number), unseen=False)
     again = (request_dialog(aid, request, m.acting_mode) for aid, request in m.asks)
-    return m, [save, told, *stop, fx.focus("draft"), *again]
+    return m, [save, told, *stop, tree, fx.focus("draft"), *again]
+
+
+# ---------------------------------------------------------------- a worktree of its own
+
+
+def tree_made(m: Chat, msg: TreeMade) -> Chat:
+    """The chat goes on in it, in this turn and the next ones."""
+    if msg.problem:
+        return m.add(Entry("info", f"another chat works in this folder too: no worktree was made ({msg.problem})"))
+    left = f" Not copied: {', '.join(msg.left)}." if msg.left else ""
+    note = (f"another chat works in this project, so this one goes on in a git worktree, on the branch `{msg.branch}`, "
+            f"with the changes that were not committed.{left}\n\n`{msg.root}`")
+    return m.set(root=msg.root, **look(msg.root)).add(Entry("info", note))
+
+
+def tree_kept(m: Chat, msg: TreeKept):
+    return m, fx.toast(f"the work of the chat is on the branch {msg.branch}, in {msg.root}", title="Worktree kept",
+                       seconds=KEPT_SECONDS)
 
 
 # ---------------------------------------------------------------- projects
@@ -278,7 +331,7 @@ def close(m: Chat):
 
 def projects(m: Chat) -> tuple[Path, ...]:
     """The folders of the open conversations, then those of the saved ones, and the one for what belongs to none."""
-    return tuple(dict.fromkeys((*(t.root for t in m.talks if not t.home), *saved_projects(), general_dir())))
+    return tuple(dict.fromkeys((*(t.base for t in m.talks if not t.home), *saved_projects(), general_dir())))
 
 
 def moved_to(m: Chat, root: Path) -> Chat:

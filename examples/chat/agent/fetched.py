@@ -107,18 +107,18 @@ def copy_of(url: str, folder: Path) -> None:
     git("-C", str(folder), "checkout", "--quiet", "HEAD", env=env)
 
 
-def git(*words: str, env: dict[str, str]) -> str:
-    """What it printed. Raises OSError with what it said when it fails."""
-    argv = ["git", "-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false", *words]
+def git(*words: str, env: dict[str, str], before: tuple[str, ...] = (), errors: str = "replace") -> str:
+    """What it printed. Raises OSError with what it said when it fails. `before`: what goes before the command."""
+    argv = [*before, "git", "-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false", *words]
     try:
-        done = subprocess.run(argv, capture_output=True, text=True, errors="replace", check=False,  # noqa: S603
+        done = subprocess.run(argv, capture_output=True, text=True, errors=errors, check=False,  # noqa: S603
                               stdin=subprocess.DEVNULL, timeout=SECONDS, env=env)
     except subprocess.TimeoutExpired as e:
         raise OSError(f"it took more than {SECONDS} seconds") from e
     if done.returncode:
         said = done.stderr.strip().splitlines()
         why = next((line for line in said if line.startswith("fatal:")), said[-1] if said else "")
-        raise OSError(why or f"git ended with {done.returncode}")
+        raise OSError(why.encode(errors="replace").decode() or f"git ended with {done.returncode}")
     return done.stdout
 
 

@@ -10,6 +10,7 @@ from functools import partial
 from pathlib import Path
 
 from .providers import load_providers
+from .tree.place import project_of
 from .vault import AUTH_FILE, change_part, read_part
 
 PART = "variables"  # of the vault
@@ -52,7 +53,7 @@ def _parse(saved: list) -> list[Variable]:
 
 def variables(root: Path) -> tuple[Variable, ...]:
     """Those of every project and those of this one. Raises OSError or ValueError when they cannot be read."""
-    return tuple(v for v in _parse(read_part(PART)) if v.project in ("", str(root)))
+    return tuple(v for v in _parse(read_part(PART)) if v.project in ("", str(project_of(root))))
 
 
 def in_effect(found: tuple[Variable, ...]) -> tuple[Variable, ...]:

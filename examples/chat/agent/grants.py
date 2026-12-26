@@ -19,6 +19,7 @@ from .basic import CHANGE_FOLDER, folder_in, given_variables, is_of_the_system, 
 from .guardrails import IRREVERSIBLE
 from .library import OWN
 from .store import state_dir
+from .tree.place import project_of
 
 COMMAND, ALLOW = "command", "allow"
 # A closed list: what is not on it cannot be allowed, and asks. Tests and builds run the code of the project, which the
@@ -85,7 +86,7 @@ def allowed_commands(root: Path) -> tuple[str, ...]:
     except (OSError, ValueError):
         return ()
     return tuple(g.pattern for g in kept
-                 if g.kind == COMMAND and g.verdict == ALLOW and g.project in ("", str(root)))
+                 if g.kind == COMMAND and g.verdict == ALLOW and g.project in ("", str(project_of(root))))
 
 
 def _undoable(words: list[str]) -> bool:

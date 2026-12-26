@@ -1150,6 +1150,12 @@ with `×` to close it and `+` for a new one. The list on the left (from 134 colu
 with its sub-agents under it. Under the list is how many conversations are in each state, and a click goes to the next
 one: Needs input, Working, Ready for review, Idle or Failed.
 
+When a chat that may edit starts a turn in a project where another chat of the window is working, it gets a git worktree
+of its own, so neither overwrites the other. It begins with the last commit and your uncommitted changes, on a branch
+named in the conversation, and what you set for the project holds in it. Files that git ignores stay behind, and so do
+those the read rules do not let the agent read. The work stays on the branch until you merge it. When the chat closes, a
+worktree with nothing new is removed, and one with work is kept in `~/.local/share/tuitela-chat/worktrees`.
+
 "archive" in `ctrl+p` takes chats and projects you are done with off the lists. A project goes with its chats, and Home
 no longer hands it tasks. Nothing is deleted, no file of the project is touched, and "bring back" lists them: opening one
 brings it back, as opening its folder does.

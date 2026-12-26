@@ -167,7 +167,7 @@ def grant_line(grant: Grant) -> Line:
 
 
 def permissions(m: Chat) -> Iterator[Group]:
-    mine = (g for g in m.config.grants if g.kind == COMMAND and g.project in ("", str(m.root)))
+    mine = (g for g in m.config.grants if g.kind == COMMAND and g.project in ("", str(m.base)))
     yield Group("Tests, builds, git status and git log that run without asking", (
         Line("new command", "Allow a command", "such as uv run pytest; anything else keeps asking", new_grant,
              button="Add"),
@@ -182,7 +182,7 @@ def rule_line(rule: Grant) -> Line:
 
 
 def read_rules(m: Chat) -> Iterator[Group]:
-    mine = (g for g in m.config.grants if g.kind == READ and g.project in ("", str(m.root)))
+    mine = (g for g in m.config.grants if g.kind == READ and g.project in ("", str(m.base)))
     yield Group("What the agents may read, in every mode, from your next message on", (
         Line("new read rule", "New read rule", "deny, ask or allow reading a path or a name", new_read_rule,
              button="Add"),
@@ -284,14 +284,14 @@ def skills(m: Chat) -> Iterator[Group]:
 
 
 def switch_server(m: Chat, *, server: Server):
-    new = switched(server, m.root, on=str(m.root) not in server.projects)
+    new = switched(server, m.base, on=str(m.base) not in server.projects)
     known = tuple(new if s == server else s for s in m.config.servers)  # at once: the disk answers later
     return m.set(config=m.config.set(servers=known)), save_server(new, server)
 
 
 def server_line(m: Chat, server: Server) -> Line:
     return Line(f"server {server.name}", server.name, server.target, partial(switch_server, server=server),
-                on=str(m.root) in server.projects, more=partial(manage_server, old=server, known=m.config.servers))
+                on=str(m.base) in server.projects, more=partial(manage_server, old=server, known=m.config.servers))
 
 
 def tools(m: Chat) -> Iterator[Group]:

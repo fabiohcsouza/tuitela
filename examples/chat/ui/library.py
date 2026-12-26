@@ -149,7 +149,7 @@ def managed(m: Chat, option: str, *, kind: str, name: str, switch: Switch):
                                 placeholder="references/style.md", on_submit=partial(file_named, name=name))
         case _ if option in (ONLY_HERE, EVERYWHERE):
             everywhere = option == EVERYWHERE
-            new = Switch(everywhere, () if everywhere else (str(m.root),), switch.source)
+            new = Switch(everywhere, () if everywhere else (str(m.base),), switch.source)
             return changed(m, partial(set_switch, kind, name, new), f"the {ONE[kind]}")
     question = (f"Remove {name} from every project?" if option == REMOVE else f"Go back to the original {name}?")
     return m, fx.confirm(f"{question} Its text goes to the archive, in the folder of the chat.", title=name,

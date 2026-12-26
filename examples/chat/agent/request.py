@@ -29,7 +29,7 @@ class Request:
     effort: str = "off"
     mode: str = "read-only"
     remembered: MutableSet | None = None
-    root: Path = ROOT
+    root: Path = ROOT  # the folder it works in
     session: str = "new"  # the conversation
     inbox: Any = None  # what other conversations wrote to this one, when this answer is to read it
     plan: tuple[PlanItem, ...] = ()  # as the last answer left it
@@ -48,3 +48,4 @@ class Request:
     home: bool = False  # a message of Home to a chat it opened started it: it reads those alone
     checkpoint: Any = None  # the `Checkpoint` that writes the turn at each step, for it to go on after a restart
     limits: TaskLimits = TaskLimits()
+    moved: bool = False  # `root` is a worktree made for this turn: what was said before was about another folder

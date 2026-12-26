@@ -21,4 +21,4 @@ def known_servers() -> tuple[Server, ...]:
 
 def on_here(m: Chat) -> tuple[Server, ...]:
     """The servers that are on for the project of the conversation."""
-    return () if m.home else tuple(s for s in m.servers if str(m.root) in s.projects)
+    return () if m.home else tuple(s for s in m.servers if str(m.base) in s.projects)

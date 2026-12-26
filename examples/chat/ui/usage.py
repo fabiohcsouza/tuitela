@@ -230,7 +230,7 @@ def charge(m: Chat, name: str, tokens: tuple[int, ...], apart: Apart = ()):
     """(model, cmd): the conversation pays for the tokens of the model `name`, and they go to the reports."""
     shares = shared_out(name, tokens, m.limits.get(name, Limits()), apart, m.limits)
     m = m.set(cost=m.cost + sum(share.cost for share in shares))
-    return m, record(m.session, str(m.root), shares) if m.session and shares else None
+    return m, record(m.session, str(m.base), shares) if m.session and shares else None
 
 
 def used(m: Chat, msg: UsedNow) -> Chat:

@@ -105,7 +105,7 @@ def under_field(m: Chat):
 
 def row(m: Chat, *, roomy: bool):
     """While the agent answers, what would change its turn does not open."""
-    yield part(m.root.name or str(m.root), "folder", "open another project (alt+p)", cmd_project)
+    yield part(m.base.name or str(m.base), "folder", "open another project (alt+p)", cmd_project)
     where = [PLACE] * roomy + [m.branch] * bool(m.branch and not m.home)
     yield Text("".join(f" · {text}" for text in where), style="$muted", wrap=False, grow=1)
     names = [WEB, TERMINAL, *(s.name for s in on_here(m))]

@@ -26,6 +26,8 @@ from ..agent.store import Archived, NotSaved, SessionFailed, SessionLoaded, save
 from ..agent.stream import STOPPED, Compacted, Delta, Done, Failed, Planned, Thought, ToolCall, ToolResult, WentOn
 from ..agent.tasks import TaskAssigned, TaskDetached, TaskEnded, TaskSaid
 from ..agent.terminal import LookAtTerminal
+from ..agent.tree.make import leave
+from ..agent.tree.place import TreeKept, TreeMade, project_of
 from ..agent.upkeep import Reviewed
 from ..agent.usage import UsageLoaded, UsedNow
 from ..agent.vault import Saved, Unsaved
@@ -57,6 +59,8 @@ from .chats import (
     open_chat,
     previous_chat,
     restored,
+    tree_kept,
+    tree_made,
 )
 from .commands import (
     autosave,
@@ -198,7 +202,7 @@ def send_prompt(m: Chat):
 @update.on((Delta, Thought, ToolCall, ToolResult, Changed, Drawn, Ask, Done, Failed, Compacted, TaskAssigned, TaskSaid,
             TaskDetached, TaskEnded, WhoIsOpen, Mailed, Traced, Planned,
             Shortened, GoalMet, LoopSaid, NewChat, ServerSeen, LookAtTerminal,
-            ArchiveChat, RenameChat, LookAtTasks, Delivered, WhoWorks, WentOn))
+            ArchiveChat, RenameChat, LookAtTasks, Delivered, WhoWorks, WentOn, TreeMade))
 def by_run(m: Chat, msg):
     """Each message goes to the conversation whose agent sent it; one from an answer already dropped goes nowhere."""
     if msg.run == m.run:
@@ -217,6 +221,8 @@ def by_run(m: Chat, msg):
         msg.future.set_result(())
     if isinstance(msg, (NewChat, LookAtTerminal, ArchiveChat, RenameChat, LookAtTasks)) and not msg.future.done():
         msg.future.set_result(None)
+    if isinstance(msg, TreeMade) and not msg.problem:  # its chat closed meanwhile
+        return m, leave(msg.root)
     return m
 
 
@@ -416,6 +422,8 @@ def session_loaded(m: Chat, msg: SessionLoaded):
     if m.shelf is not None and not m.shelf.claim(msg.id):
         return m.add(Entry("error", "this conversation is open in another window"))
     root = Path(msg.root) if msg.root and Path(msg.root).is_dir() else m.project
+    tree = Path(str(msg.setup.get("tree", "")))
+    root = tree if project_of(tree) == root and tree.is_dir() else root
     m = moved_to(m, root) if blank(m) else new_talk(m, root)
     note = Entry("info", f"conversation `{msg.id}` resumed ({len(msg.entries)} messages)")
     return m.set(**restored(m, msg)).add(note)
@@ -426,6 +434,8 @@ def session_failed(m: Chat, msg: SessionFailed) -> Chat:
     return m.add(Entry("error", f"could not open the conversation: {msg.error}"))
 
 
+update.on(TreeMade)(tree_made)
+update.on(TreeKept)(tree_kept)
 update.on(Archived)(archived)
 update.on(NotSaved)(not_saved)
 update.on(UsageLoaded)(usage_loaded)

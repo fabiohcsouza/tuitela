@@ -24,6 +24,7 @@ from pydantic_ai.tools import ToolDefinition, ToolDenied
 from pydantic_ai_harness import FileSystem
 
 from .grants import load_grants
+from .tree.place import project_of
 
 READ, DENY, ASK, ALLOW = "read", "deny", "ask", "allow"
 _SEVERITY = {ALLOW: 0, ASK: 1, DENY: 2}
@@ -76,12 +77,15 @@ class ReadRules:
 
     def __init__(self, root: Path) -> None:
         self.root = root.resolve()
+        project = project_of(self.root)
+        self.project = project.resolve()  # another folder when `root` is a worktree
         self.unreadable = False
         try:
             kept = load_grants()
         except (OSError, ValueError):
             kept, self.unreadable = (), True
-        self.yours = tuple(g for g in kept if g.kind == READ and g.project in ("", str(root), str(self.root)))
+        mine = ("", str(root), str(project), str(self.project))
+        self.yours = tuple(g for g in kept if g.kind == READ and g.project in mine)
 
     def verdict(self, name: str, here: Path | None = None) -> Verdict:
         """For a path as a tool was given it: the strictest of how it is written and where its links lead."""
@@ -95,12 +99,20 @@ class ReadRules:
 
     def _of(self, path: Path) -> Verdict:
         mine = [Verdict(g.verdict if g.verdict in _SEVERITY else DENY, f"`{g.pattern}` (yours)")
-                for g in self.yours if _matches(path, self.root, g.pattern)]
+                for g in self.yours if any(_matches(place, top, g.pattern) for place, top in self._places(path))]
         if mine:
             return max(mine, key=lambda v: _SEVERITY[v.verdict])
         if any(_matches(path, self.root, pattern) for pattern in TEMPLATES) and not self._in_home_secrets(path):
             return Verdict()
         return next((Verdict(DENY, f"`{p}` (default)") for p in SECRETS if _matches(path, self.root, p)), Verdict())
+
+    def _places(self, path: Path) -> Iterator[tuple[Path, Path]]:
+        """(path, the project it is seen from): a rule about a file of the project holds for the one of its worktree,
+        and one about the worktree for that of the project."""
+        yield path, self.root
+        if self.project != self.root:
+            inside = path.is_relative_to(self.root)
+            yield (self.project / path.relative_to(self.root) if inside else path), self.project
 
     def _in_home_secrets(self, path: Path) -> bool:
         return any(_matches(path, self.root, p) for p in SECRETS if p.startswith("~"))

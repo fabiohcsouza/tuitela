@@ -24,6 +24,7 @@ from ..agent.roster import SIDE
 from ..agent.servers import Server
 from ..agent.skills import Skill
 from ..agent.store import Prompt
+from ..agent.tree.place import project_of
 from ..agent.usage import UsedNow
 from .config import NO_PROVIDER, OTHER_AGENT
 from .draft import Draft
@@ -185,7 +186,7 @@ class Talk(Model):
     """One conversation: its folder, its agent and what was said. `Chat` is the one on the screen."""
 
     number: int = 1  # names the conversation while the app is open
-    root: Path = ROOT  # the project: the agent's tools work only inside it
+    root: Path = ROOT  # the project, or a worktree of it: the agent's tools work only inside it
     branch: str = ""
     instructions: str = ""  # the file of the project the agent follows (AGENTS.md or CLAUDE.md)
     notes: tuple[Note, ...] = ()  # what the agent remembers, of the project and in general
@@ -264,8 +265,24 @@ class Talk(Model):
 
     @property
     def project(self) -> Path:
-        """Where what you open from here starts; from home, the folder for what belongs to no project."""
+        """Where a new chat starts from here; from home, the folder for what belongs to no project."""
+        return general_dir() if self.home else self.base
+
+    @property
+    def base(self) -> Path:
+        """The project the folder is of: what you set for it holds in its worktrees."""
+        return project_of(self.root)
+
+    @property
+    def folder(self) -> Path:
+        """Where the files and the terminal you open from here are."""
         return general_dir() if self.home else self.root
+
+    def works_in(self, folder: Path) -> bool:
+        """Whether its agents are at work there, over it or under it."""
+        going = not self.idle or self.running_tasks or self.turns_aside or self.loop or self.paused == GOING
+        return bool(not self.home and going
+                    and (self.root.is_relative_to(folder) or folder.is_relative_to(self.root)))
 
     @property
     def acting_mode(self) -> str:
@@ -402,7 +419,7 @@ class Chat(Talk):
     @property
     def bench_at(self) -> int:
         """Where in `benches` the one of this conversation's project is; -1 without one."""
-        return next((i for i, b in enumerate(self.benches) if b.root == self.project), -1)
+        return next((i for i, b in enumerate(self.benches) if b.root == self.folder), -1)
 
     @property
     def bench(self) -> Any:

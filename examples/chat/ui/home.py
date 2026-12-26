@@ -166,7 +166,5 @@ def who_works(m: Chat, msg: WhoWorks) -> Chat:
     """
     if not msg.future.done():
         msg.future.set_result(tuple(
-            t.name for t in m.talks
-            if not t.home and (not t.idle or t.running_tasks or t.turns_aside or t.loop or t.paused == GOING)
-            and (t.root.is_relative_to(msg.root) or msg.root.is_relative_to(t.root))))
+            t.name for t in m.talks if t.works_in(msg.root)))
     return m

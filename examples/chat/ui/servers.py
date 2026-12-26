@@ -72,7 +72,7 @@ def submitted(c: ServerForm, values: dict):
 
 
 def open_form(m: Chat, known: tuple[Server, ...], old: Server | None = None, like: Server | None = None):
-    form = ServerForm(FormState(items(old, m.root, like), submit="Save"), m.root, known, old)
+    form = ServerForm(FormState(items(old, m.base, like), submit="Save"), m.base, known, old)
     return m, [fx.push(form, form_view, on_close=partial(closed, old=old), modal=True), fx.focus("form")]
 
 

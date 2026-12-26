@@ -16,6 +16,7 @@ from typing import Any
 import yaml
 
 from .store import project_key, state_dir
+from .tree.place import project_of
 
 OWN = "tuitela-own"  # the folder of all of it
 AGENTS, SKILLS, RULES = "agents", "skills", "rules"  # the shelves
@@ -30,7 +31,7 @@ FENCE = "---"  # around the fields at the start of a file
 def own_path(root: Path | None, name: str) -> Path:
     """A file you write for one project, or for every one (`root` None)."""
     folder = state_dir() / OWN
-    return folder / f"general-{name}" if root is None else folder / project_key(root) / name
+    return folder / f"general-{name}" if root is None else folder / project_key(project_of(root)) / name
 
 
 def own_text(path: Path) -> str | None:
@@ -134,11 +135,11 @@ class Switch:
     source: str = ""  # the repository it came from
 
     def on(self, root: Path) -> bool:
-        return self.every != (str(root) in self.but)
+        return self.every != (str(project_of(root)) in self.but)
 
     def flipped(self, root: Path) -> Switch:
         """The other way in this project."""
-        here = str(root)
+        here = str(project_of(root))
         rest = tuple(p for p in self.but if p != here)
         return replace(self, but=rest if here in self.but else (*rest, here))
 
