@@ -258,7 +258,7 @@ def home_hand(root: Path, model: Any, tool: str, chats: tuple[str, ...] | None, 
     allowed in the settings does."""
     guest = chats is not None
     gate: str | Gate = Gate("read-only") if guest else mode
-    hooks = load_hooks(root, partial(hook_said, bridge))
+    hooks = load_hooks(root, partial(hook_said, bridge), general=False)  # those of every project ran in Home
     return Agent(model, capabilities=[
         ProjectWorkspace(root), *file_tools(ReadRules(root), denied=closed(root)),
         *([shell(in_effect(variables(root)), tools=(RUN,))] if tool == RUN else []),

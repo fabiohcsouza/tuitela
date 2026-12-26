@@ -9,6 +9,8 @@ One entry per work session, newest first. What each release changed for users is
   the project and the call, for that call alone (user's decision: such a turn could read any open project and answer
   with it). `tests/examples/test_chat_guest.py`.
 - Checked: those tests, failing before, and `task check`. Not tried by hand in a terminal.
+- Also: hooks of every project ran twice in a call of Home; its Changes panel cut the file name off a whole path
+  (`tests/examples/test_chat_home_review.py`).
 
 ## 2026-12-26 (Home with files and commands)
 
