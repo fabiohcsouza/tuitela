@@ -1213,7 +1213,8 @@ in the mode of Home (`read-only` unless you change it). In a turn another chat s
 mode, and what you allowed does not count. In such a turn it also asks you before each read of a project (a file, a
 search, a listing) and before every command, also `ls` or `git status`: the request names the chat that wrote, the
 project and the path or command, a yes is for that call alone, and the turn waits for you. It does not change a project where another chat is working. It reads its
-terminal (`f3`) as the others do. An MCP server works there once you turn it on for Home. It
+terminal (`f3`) as the others do. An MCP server works there once you turn it on for Home, and in a turn another chat
+started each call of its tools asks you too, for that call alone. It
 only opens chats in projects you have opened before, or in `~/.config/tuitela-chat/general` for what belongs to no
 project, up to five in one answer. A task that only reads starts in `read-only`; one that changes files starts in the
 mode you chose in the settings (`f2`, "Chats that Home opens"): `edit` unless you say otherwise, which writes the files
@@ -1272,8 +1273,14 @@ time.
 
 A long task is not cut short by the number of requests: after 100 of them the assistant says where it is and goes on by
 itself. What ends it is what one task may spend, $5.00 (when the price of the model is known) or 20 million tokens, with
-its sub-agents; then `alt+k` or the Continue line goes on. All three are in the settings (General). A tool that fails
-tells the model why and the answer goes on; it ends only when the same call fails the same way five times.
+its sub-agents; then `alt+k` or the Continue line goes on, with the whole limit again. Only you give it that: until you
+do, or write there, a message of another chat waits and the end of a command starts nothing. All three limits are in the
+settings (General). A tool that fails tells the model why and the answer goes on; it ends only when the same call fails
+the same way five times.
+
+Work of more than one step has a list of steps, and the app reminds the agent of it: after several calls without
+touching it, and once when it ends with steps open. Home is not reminded while a chat it gave a task to has not answered,
+and no agent is after a limit. A reminder answers no request and changes no mode.
 
 `/goals` lets the assistant go on by itself. You write a list of goals and set the limits: how many turns, how many
 dollars (when the price of the model is known) and the permission mode, which ends with the goals, as does what you

@@ -18,6 +18,10 @@ change in any minor version.
   their own. The default instructions say when to keep a list, to use the file tools, to take a worktree when another
   agent works in the project, and to say what was checked. The list no longer stands still: a step is updated by the
   number the model sees.
+- Chat: that reminder waits while Home waits for a chat it opened, and does not come after a limit. The numbers of the
+  list stay the ids after a step is removed. In a turn another chat started, each call of Home to an MCP server asks
+  first. After a limit, only you give the task another one: messages of other chats and the end of a command wait. A
+  sub-agent you write to has the limits of the settings.
 - The chat has read rules by path (deny, ask or allow) for its file tools and for the files a command names, in every
   mode and for sub-agents. `.env`, keys and `~/.ssh` are denied from the start; `.env.example` is not. The settings
   (Permissions) list them and add or remove yours.

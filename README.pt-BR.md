@@ -1228,7 +1228,8 @@ leitura de projeto (um arquivo, uma busca, uma listagem) e antes de todo comando
 diz o chat que escreveu, o projeto e o caminho ou comando, um sim vale só para aquela chamada, e o turno espera por
 você. Não muda um projeto em que outro chat está
 trabalhando. Lê o terminal dele (`f3`) como os outros. Um servidor MCP funciona lá depois que você o
-liga para o Home. Só abre chats em projetos que você já abriu, ou em `~/.config/tuitela-chat/general` para o que não é
+liga para o Home, e num turno iniciado por outro chat cada chamada de uma ferramenta dele também pergunta, só para
+aquela chamada. Só abre chats em projetos que você já abriu, ou em `~/.config/tuitela-chat/general` para o que não é
 de nenhum projeto, até cinco por resposta. Uma tarefa que só lê começa em `read-only`; uma que muda arquivos começa no
 modo que você escolheu nas configurações (`f2`, "Chats that Home opens"): `edit` se você não disser outro, que escreve os
 arquivos do projeto sem perguntar e continua perguntando antes dos comandos. O agente do Home não pode pedir mais. Esse
@@ -1288,8 +1289,14 @@ resumo. Tudo continua na tela e no disco, e o assistente pode pesquisar. `/compa
 
 Uma tarefa longa não é cortada pelo número de requisições: a cada 100 o assistente diz onde está e continua sozinho. O
 que a para é quanto uma tarefa pode gastar, US$ 5,00 (quando o preço do modelo é conhecido) ou 20 milhões de tokens, com
-os subagentes; aí `alt+k` ou a linha Continue seguem. Os três ficam nas configurações (General). Uma ferramenta que
-falha diz o motivo ao modelo e a resposta segue; ela só termina quando a mesma chamada falha do mesmo jeito cinco vezes.
+os subagentes; aí `alt+k` ou a linha Continue seguem, com o limite inteiro de novo. Só você dá isso: até lá, ou até você
+escrever ali, a mensagem de outro chat espera e o fim de um comando não começa nada. Os três limites ficam nas
+configurações (General). Uma ferramenta que falha diz o motivo ao modelo e a resposta segue; ela só termina quando a
+mesma chamada falha do mesmo jeito cinco vezes.
+
+Um trabalho de mais de um passo tem uma lista de passos, e o app lembra o agente dela: depois de várias chamadas sem
+mexer nela, e uma vez quando ele termina com passos abertos. O Home não é lembrado enquanto um chat a que deu uma tarefa
+não respondeu, e nenhum agente é depois de um limite. Um lembrete não responde a nenhum pedido nem muda o modo.
 
 `/goals` deixa o assistente continuar sozinho. Você escreve uma lista de objetivos e define os limites: quantos turnos,
 quantos dólares (quando o preço do modelo é conhecido) e o modo de permissão, que termina junto com os objetivos, assim

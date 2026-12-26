@@ -3,6 +3,17 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-26 (join of Home's tools, task limits and prompts)
+
+- Did: merged `feat/chat-home-tools`, `feat/chat-run-limits` and `feat/chat-prompts`, then fixed what only shows
+  together: the closing reminder could ask for one more request after a limit (turning a whole answer into a failure) and
+  came while Home waited for a chat; ids drifted after `remove_task`; an MCP tool of Home, for another chat, asked once
+  only; a message of another chat or the end of a command gave a stopped task a whole new limit; a sub-agent written to
+  ignored the limits of the settings.
+- Checked: `task check`, over scripted models only.
+- Known limits: a turn resumed after a restart starts its limit anew; the summaries of old turns are not checked against
+  it; `remove_task` renumbers, so two calls by number in one response can hit the wrong step.
+
 ## 2026-12-26 (Home asks before each read for another chat)
 
 - Did: in a turn another chat started, each read of a project and every command of Home asks first, naming the chat,
