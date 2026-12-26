@@ -46,7 +46,6 @@ from pydantic_ai_harness import (
     AskUser,
     CurrentTime,
     Permissions,
-    Planning,
     RepoContext,
     WrapUpAtLimits,
 )
@@ -65,6 +64,7 @@ from .config import (
     MEMORY,
     SEARCH_RESULTS,
     TERMINAL,
+    VERIFIED,
     WEB,
     Gate,
 )
@@ -84,6 +84,7 @@ from .mail import Office
 from .mcp import server_tools
 from .notebook import memories
 from .notes import GENERAL_WRITES, MEMORY_WRITES
+from .nudge import NumberedPlanStore, PlanReminders, planning
 from .project import own_inside, own_instructions
 from .providers import ANTHROPIC_API, NO_KEY_NEEDED, PRESETS, Provider, provider_of, split_model
 from .reads import ReadRules, file_tools
@@ -200,14 +201,15 @@ def hook_said(bridge: Bridge, text: str) -> None:
 def watch(bridge: Bridge, root: Path, more: list, who: str) -> list:
     """What goes on a sub-agent as on the assistant: the record of what it does, the guardrails and `more`, your hooks
     and the limit of money."""
-    return [*more, *guardrails(), Trace(bridge, root, who)]
+    store = NumberedPlanStore()  # its own list, one for the agent built here
+    return [*more, *guardrails(), planning(store, sub=True), PlanReminders(store), Trace(bridge, root, who)]
 
 
 def told(mine: list[str], about_env: str, skills: Known, commands: bool) -> list[str]:
     """What a sub-agent is told besides its own part: your instructions and skills, and the variables when it runs
     commands."""
     more = (COMMANDS, skills.for_commands, about_env) if commands else (skills.told,)
-    return [text for text in (DATA, *mine, *more) if text]
+    return [text for text in (DATA, VERIFIED, *mine, *more) if text]
 
 
 def staff(ask_first: Callable[[str], list], more: list, bridge: Bridge, root: Path, crew: Crew,
@@ -302,7 +304,8 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
             *purse,
             WrapUpAtLimits(),  # an answer, not an error, when a turn makes too many requests
             *memories(root),
-            Planning(store=bridge.plan),
+            planning(bridge.plan),
+            PlanReminders(bridge.plan),
             Trace(bridge, root),
             Peers(office, inbox=inbox),
         ],
