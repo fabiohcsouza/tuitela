@@ -249,7 +249,7 @@ def test_a_secret_that_does_not_exist_is_said_without_asking(root, asked, names)
 @pytest.mark.parametrize("tool", ["run_command", "start_command"])
 def test_a_command_nobody_was_asked_about_has_no_secret(root, tool):
     save_variable(TOKEN)()
-    script = Script(tool, {"command": 'echo "[$GITHUB_TOKEN]"; echo "[$GITHUB_TOKEN]" > out.txt; sleep 0.2'})
+    script = Script(tool, {"command": 'echo "[$GITHUB_TOKEN]"; (echo "[$GITHUB_TOKEN]") > out.txt; sleep 0.2'})
     script.run(root)
     assert wait_for(root / "out.txt") == "[]\n"
 
@@ -275,7 +275,7 @@ def test_a_command_does_not_see_the_state_folder(root, tool):
     outside = f"XDG_RUNTIME_DIR=/run/user/{os.getuid()} systemd-run --user --pipe --wait cat '{auth}'"
     lines = (f"mv '{state_dir().parent}' '{moved}'", f"cat '{moved}/tuitela-chat/{auth.name}'", outside,
              f"cat '{auth}'", f"echo x > '{hook}'", f"cat /proc/{os.getpid()}/environ", f"umount '{state_dir()}'",
-             f"cat '{auth}'", "echo end > done.txt")
+             f"cat '{auth}'", "date > done.txt")
     script = Script(tool, {"command": f"({'; '.join(lines)}) > out.txt 2>&1"})
     script.run(root)
     wait_for(root / "done.txt")
@@ -371,10 +371,10 @@ def test_the_log_of_a_command_is_closed_to_the_file_tools_and_to_mentions(root):
 @pytest.mark.parametrize("general", [True, False])
 def test_a_hook_stops_a_tool_and_what_it_prints_goes_to_the_debug_pane(root, by, general):
     write_own(None if general else root, HOOKS_FILE, NO_ECHO)
-    script = Script("run_command", {"command": "echo hi > made.txt"}, by=by)
+    script = Script("run_command", {"command": "echo hi; touch made.txt"}, by=by)
     sent = script.run(root)
     assert "no echo here" in script.results[0] and not (root / "made.txt").exists()
-    assert [s.title for s in sent if isinstance(s, Traced) and s.kind == "hook"] == ["saw echo hi > made.txt"]
+    assert [s.title for s in sent if isinstance(s, Traced) and s.kind == "hook"] == ["saw echo hi; touch made.txt"]
 
 
 @pytest.mark.parametrize("text", ["def (", "raise ValueError('x')", "import no_such_module"])

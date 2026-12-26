@@ -89,7 +89,7 @@ def test_a_key_in_a_file_does_not_reach_the_model(root, by):
 @pytest.mark.parametrize("by", ["", "worker"])
 def test_a_key_a_command_prints_does_not_reach_the_model(root, by):
     (root / "settings.py").write_text(KEY)
-    sent = str(calls(root, ("run_command", {"command": "cat settings.py"}), by=by))
+    sent = str(calls(root, ("run_command", {"command": "head settings.py"}), by=by))
     assert KEY not in sent and MASK in sent
 
 
@@ -134,7 +134,7 @@ def test_a_word_cut_in_two_lines_asks(root, asked):
 def test_the_other_commands_do_not_ask_in_that_mode(root, asked):
     calls(root, *[("run_command", {"command": line}) for line in (
         "git commit -m 'fix push notifications'", "git diff -- push.py", "npm run publish-docs",
-        'x=$(date); [ -n "$HOME" ] && echo "[pushed]" > out.txt')])
+        'x=$(date); [ -n "$HOME" ] && date > out.txt')])
     assert asked == [] and (root / "out.txt").exists()
 
 
@@ -206,7 +206,7 @@ def test_a_secret_of_yours_in_a_file_is_masked_by_its_value(root, by):
 def test_a_secret_of_yours_that_a_command_prints_is_masked(root):
     save_variable(Variable("DB_PASSWORD", "the database", HIDDEN))()
     (root / "notes.txt").write_text(f"login: {HIDDEN}\n")
-    sent = str(calls(root, ("run_command", {"command": "cat notes.txt"})))
+    sent = str(calls(root, ("run_command", {"command": "head notes.txt"})))
     assert HIDDEN not in sent and "[REDACTED:DB_PASSWORD]" in sent
 
 

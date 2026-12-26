@@ -186,7 +186,9 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   expansion, no link and no redirection to a file; what is not wholly understood asks. So do the ones the person
   allowed in the settings (`agent/grants.py`): a closed list of tests, builds, `git status` and `git log`, never what
   asks in every mode or in `auto`, nor a line that names a secret or the state folder, and not in a turn another chat
-  started, except one a message of Home starts in a chat it opened (below). Tests and builds run the project's code, which the screen says. The agent's
+  started, except one a message of Home starts in a chat it opened (below). A command that only does what a file tool does
+  is refused before any question (`agent/instead.py`): a habit corrected, not a guard. The files a command changed are
+  told with the text of a secret file left out and keys masked, by git run as for a worktree (`agent/worked.py`). Tests and builds run the project's code, which the screen says. The agent's
   notes about a project stay in the chat's state folder, never in the project; in `read-only` they ask too. One for
   every project asks in every mode (`GENERAL_WRITES` in `agent/notes.py`). What `/tidy` proposes is written only after
   the person accepts it, seeing the whole text, and never from the result of a tool (`agent/upkeep.py`). The

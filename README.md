@@ -1121,7 +1121,7 @@ charts at 60 fps and a long Markdown document, all at once, with the frame meter
 
 **Chat** (`uv run --group chat python -m examples.chat`): an AI chat that streams answers, mentions files with `@`, runs
 `/commands` on the conversation and the agent, and asks before writing files or running commands. Short commands that
-only read the project (`ls`, `cat`, `grep`, `cd`…) run without asking. `ctrl+p` lists every option by subject, each with
+only read the project (`ls`, `head`, `grep`, `cd`…) run without asking. `ctrl+p` lists every option by subject, each with
 its key. A big paste shows in the field as a marker, `[Pasted text #1 +120 lines]`, and is sent whole. The file tools
 stay inside the folder of the conversation, and commands start there. On Python 3.15
 (`uv run -p 3.15 --group chat python -m examples.chat`) it opens in under a second: the libraries of the agent load
@@ -1129,6 +1129,10 @@ after the first screen. Older versions load them first, which takes a few second
 
 Before a write, the dialog shows what it changes, with line numbers, or says why it cannot. If the file changes while
 you read, nothing is written and the assistant has to ask again.
+
+A command that only does the work of a file tool is refused, and the assistant is told which tool to use: `cat` to read
+a file, `sed -i` to change one, `echo`, `tee` or a heredoc to write one. Sending the output of a program to a file is
+still fine. In a git repository, Changes also shows the files a command changed, with the diff of each one.
 
 `alt+c` adds who answers: OpenRouter, Anthropic, OpenAI, DeepSeek, Groq, Ollama on your machine, or another provider,
 at any address compatible with the API of OpenAI or of Anthropic. A form asks for the key and keeps it in

@@ -70,8 +70,9 @@ COMMANDS = (
     "the shell is for tests, builds, git and installing. Keep each command short, one step the user can read at a "
     "glance. Never chain many steps, nor write a script inside a command (a heredoc, python -c): run them one at a "
     "time, or write the script to a file."
-) + ("" if os.name == "nt" else (  # what `basic.py` lets through
-    " When you do need the shell to look around, plain ls, cat, head, tail, wc, grep, tree, du, pwd and cd run "
+) + ("" if os.name == "nt" else (  # what `instead.py` refuses, and what `basic.py` lets through
+    " Do not read a file with cat, change one with sed -i, nor write one with echo, tee, > or a heredoc: these are "
+    "refused. When you do need the shell to look around, plain ls, head, tail, wc, grep, tree, du, pwd and cd run "
     "without asking in the project (no $, no wildcard, no redirection to a file, && instead of ; after a cd)."
 ))
 MEMORY = "Save to memory only what later conversations need, never a secret."

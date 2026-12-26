@@ -24,6 +24,7 @@ from pydantic_ai.tools import ToolDefinition, ToolDenied
 from pydantic_ai_harness import FileSystem
 
 from .grants import load_grants
+from .instead import FileToolsFirst
 from .tree.place import project_of
 
 READ, DENY, ASK, ALLOW = "read", "deny", "ask", "allow"
@@ -225,4 +226,4 @@ def file_tools(rules: ReadRules, *, denied: tuple[str, ...], read_only: bool = F
     # shortcut: the harness takes only deny globs, with no exceptions; its matcher is swapped, a private attribute
     toolset = files._file_system_toolset()
     toolset._patterns = _Patterns(toolset._patterns, rules)
-    return [ReadGuard(rules), files]
+    return [FileToolsFirst(rules.root), ReadGuard(rules), files]

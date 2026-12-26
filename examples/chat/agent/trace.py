@@ -16,16 +16,22 @@ from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.exceptions import ApprovalRequired, CallDeferred, ModelRetry
 from pydantic_ai.messages import ModelResponse
 
+from .basic import is_basic
 from .bridge import Bridge, Changed, Traced
 from .config import ANSWERS, SETUP, TOOLS, YOU
+from .env import secrets_of
+from .guardrails import without_secrets
 from .preview import COMPARED_BYTES, digest
 from .prices import counted_tokens
 from .providers import error_text
+from .worked import Before, shown_name
 
 DETAIL_CHARS = 8_000  # kept of each step: a conversation keeps hundreds of them
 FILE_WRITES = ("write_file", "edit_file")
+WAITED = ("run_command", "run_with_secrets")  # one left running has no end to compare with
 KINDS = {"system-prompt": SETUP, "user-prompt": YOU, "text": ANSWERS, "thinking": ANSWERS}  # any other is of a tool
-TOO_LARGE = "too large to show what changed"
+MAX_COMPARED = 2 * COMPARED_BYTES  # of all the files of one command, before and after: the answer waits for the diffs
+TOO_LARGE = "too large, or a secret, to show what changed"
 MOVED_ON = ("Not written: the file changed after the person saw what this call would change. Read it again and make "
             "the call again, for them to see the new diff.")
 
@@ -121,8 +127,8 @@ class Trace(AbstractCapability[Any]):
         since = time.monotonic()
         given = call.args_as_json_str()
         try:
-            result = await (self.write(call, args, handler) if call.tool_name in FILE_WRITES and "project" not in args
-                            else handler(args))  # with `project`, the agent of the call tells (hands.py)
+            # with `project`, the agent of the call tells (hands.py)
+            result = await (handler(args) if "project" in args else self.told(call, args, handler))
         except (ApprovalRequired, CallDeferred):  # it did not run: it waits for you, and comes here again
             raise
         except ModelRetry as e:
@@ -133,6 +139,51 @@ class Trace(AbstractCapability[Any]):
             raise
         self.note("tool", call.tool_name, cut(f"{given}\n\n{getattr(result, 'return_value', result)}"), since=since)
         return result
+
+    async def told(self, call: Any, args: Any, handler: Any) -> Any:
+        """Run a call, and tell which files it changed."""
+        if call.tool_name in FILE_WRITES:
+            return await self.write(call, args, handler)
+        if call.tool_name in WAITED:
+            return await self.command(str(args.get("command", "")), args, handler)
+        return await handler(args)
+
+    async def command(self, command: str, args: Any, handler: Any) -> Any:
+        if await asyncio.to_thread(is_basic, command, self.root):
+            return await handler(args)
+        try:
+            before = await asyncio.to_thread(Before, self.root.resolve())
+        except OSError:  # not a repository, or git is not here
+            return await handler(args)
+        except ValueError as e:
+            self.note("files", str(e))
+            return await handler(args)
+        since = time.monotonic()
+        try:
+            return await handler(args)
+        finally:  # one that failed can have changed files too
+            for step in await asyncio.to_thread(self.changed_since, before, since):
+                self.bridge.note(step)
+
+    def changed_since(self, before: Before, since: float) -> list[Changed | Traced]:
+        """What to tell. Not again what another call told meanwhile, which ran beside this one."""
+        run, found, compared = self.bridge.run, [], 0
+        try:
+            changes, more = before.changes()
+            secrets = secrets_of()
+            for name, old, new in changes:
+                path = before.root / name
+                when, text = self.bridge.told.get(path, (0.0, None))
+                if old == new or (when >= since and text == new.text):  # the same text: only its mode changed
+                    continue
+                self.bridge.told[path] = (time.monotonic(), new.text)
+                shown = shown_name(path.as_posix() if self.full else name)
+                compared += len(old.text or "") + len(new.text or "")
+                diff = without_secrets(hunks(old.text, new.text), secrets) if compared <= MAX_COMPARED else TOO_LARGE
+                found.append(Changed(run, shown, diff, made=not old.there))
+        except (OSError, ValueError) as e:
+            return [*found, Traced(run, "files", str(e), who=self.who)]
+        return [*found, *([Traced(run, "files", f"{more} more files changed", who=self.who)] if more else [])]
 
     async def write(self, call: Any, args: Any, handler: Any) -> Any:
         """Run a call that writes a file, and tell what it changed. The harness has its own diff, cut at 8 KB."""
@@ -150,6 +201,7 @@ class Trace(AbstractCapability[Any]):
         result = await handler(args)
         after = await asyncio.to_thread(content_of, path)
         if before != after or after is None or path.exists() != existed:
+            self.bridge.told[path] = (time.monotonic(), after)
             diff = await asyncio.to_thread(hunks, before, after)
             self.bridge.note(Changed(self.bridge.run, name, diff, made=not existed))
         return result
@@ -163,4 +215,4 @@ class Written(Trace):
 
     async def wrap_tool_execute(self, ctx: RunContext[Any], *, call: Any, tool_def: Any, args: Any,
                                 handler: Any) -> Any:
-        return await (self.write(call, args, handler) if call.tool_name in FILE_WRITES else handler(args))
+        return await self.told(call, args, handler)

@@ -153,7 +153,7 @@ def test_a_command_that_shows_no_content_of_one_runs(root, line):
     assert "read rule" not in results_of(root, ("run_command", {"command": line}))
 
 
-@pytest.mark.parametrize("call", [("read_file", {"path": "notes.md"}), ("run_command", {"command": "cat notes.md"})])
+@pytest.mark.parametrize("call", [("read_file", {"path": "notes.md"}), ("run_command", {"command": "head notes.md"})])
 def test_an_ask_rule_asks_in_every_mode(root, monkeypatch, call):
     save_grant(Grant("*.md", kind="read", verdict="ask"))
     asked = answering(monkeypatch, -1)  # no

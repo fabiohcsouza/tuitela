@@ -3,6 +3,22 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-26 (the shell is not a file tool; the files a command changed)
+
+- Did: `agent/instead.py` refuses, before any question, a command that only does what a file tool does (`cat` on a file,
+  `sed -i`, text sent to a file, a script in a heredoc) and names the tool. The prompt alone did not stop it, and a
+  write by the shell showed no diff. What no file tool does goes on: the output of a program sent to a file, a heredoc
+  for git, a path outside the project.
+- Did: `agent/worked.py` compares the project before and after a command, by git, and Changes shows each file with its
+  diff. It costs about 60 ms per command in this repository; those that only read skip it.
+- Did: git as the app runs it moved from the worktree module to `agent/repo.py`, which both use.
+- Bug: an independent check, before the commit, found commands refused that no file tool replaces
+  (`git tag v$(cat VERSION)`, `python -m json.tool <<< …`), a turn held for ever by a file that became a pipe, and the
+  text of a file outside the project shown through a folder that became a link → what a command leaves behind was taken
+  for plain files → `test_chat_shell_files.py`, a case for each.
+- Checked: `task check` in parts; and the chat in a terminal (tmux) over a scripted model: `cat app.py` was refused with
+  the name of the tool, and a file that `sort -o` changed was in Changes with its diff.
+
 ## 2026-12-26 (a worktree for a chat that edits beside another)
 
 - Did: `agent/tree/` makes a git worktree when a turn that may edit starts in a project where another chat of the window

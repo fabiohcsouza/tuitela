@@ -1,8 +1,4 @@
-"""Making a worktree with what was not committed in the project, and removing it when nothing would be lost.
-
-Git runs as the commands of the agents do, without the state folder in sight and without your keys: one of them could
-have written the settings of the repository. No hook runs.
-"""
+"""Making a worktree with what was not committed in the project, and removing it when nothing would be lost."""
 
 from __future__ import annotations
 
@@ -17,42 +13,17 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from ..fetched import git
 from ..reads import ALLOW, ReadRules
+from ..repo import changed_files, is_gone, new_files, run_git
 from ..request import Request
 from ..resume import write_json
-from ..sandbox import without_state
 from .place import Tree, TreeKept, TreeMade, record_path, tree_of, trees_dir
 
 MAX_COPY = 200_000_000  # bytes of uncommitted files: more than this is not source code
 BLOCK = 1 << 20  # bytes read at a time
-GIVEN = ("PATH", "HOME", "USER", "LANG", "LC_ALL", "XDG_CONFIG_HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
-         "SYSTEMROOT", "PATHEXT")  # of the environment: the rest can have keys
 # what a tool makes again by itself: losing it loses nothing
 CACHES = frozenset(("__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache", ".pydantic-ai-harness",
                     ".venv", "node_modules"))
-
-
-def _git(root: Path, *words: str) -> str:
-    env = {name: os.environ[name] for name in GIVEN if name in os.environ}
-    env |= {"GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0"}
-    return git("-C", str(root), *words, env=env, before=without_state(), errors="surrogateescape")
-
-
-def _changed(root: Path) -> set[str]:
-    """What git keeps and is not as in the last commit."""
-    return set(_git(root, "diff", "--name-only", "--no-renames", "--no-ext-diff", "-z", "HEAD").split("\0")) - {""}
-
-
-def _new(root: Path, *which: str) -> set[str]:
-    return set(_git(root, "ls-files", "--others", "-z", *which).split("\0")) - {""}
-
-
-def _gone(project: Path, name: str) -> bool:
-    """Not there, or only through a link that took the place of its folder: the link comes under its own name."""
-    path = project / name
-    on_the_way = path.parents[:len(Path(name).parts) - 1]
-    return not os.path.lexists(path) or any(folder.is_symlink() for folder in on_the_way)
 
 
 def _copied(source: Path) -> bool:
@@ -102,13 +73,13 @@ def _content(path: Path) -> Iterator[bytes]:
 
 def _state(top: Path) -> str:
     """The commit, the branch, what is staged and every file that is not in the commit, in one number."""
-    found = hashlib.sha256(_git(top, "rev-parse", "HEAD", "--symbolic-full-name", "HEAD").encode())
-    staged = _git(top, "diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "--no-ext-diff", "-z", "HEAD")
+    found = hashlib.sha256(run_git(top, "rev-parse", "HEAD", "--symbolic-full-name", "HEAD").encode())
+    staged = run_git(top, "diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "--no-ext-diff", "-z", "HEAD")
     found.update(staged.encode(errors="surrogateescape"))
-    new, seen = _new(top), _new(top, "--exclude-standard")
+    new, seen = new_files(top), new_files(top, "--exclude-standard")
     # a cache is one only where git ignores it: some projects keep their node_modules
     made_again = {name for name in new - seen if not CACHES.isdisjoint(Path(name).parts)}
-    for name in sorted(_changed(top) | new - made_again):
+    for name in sorted(changed_files(top) | new - made_again):
         path = top / name
         runs = path.lstat().st_mode & 0o111 if os.path.lexists(path) else ""
         found.update(f"\0{name}\0{runs}\0".encode(errors="surrogateescape"))
@@ -119,7 +90,7 @@ def _state(top: Path) -> str:
 
 def _named(project: Path, session: str) -> tuple[Path, str]:
     """(folder, branch) that nothing has or had."""
-    taken = _git(project, "for-each-ref", "--format=%(refname:short)", "refs/heads").split()
+    taken = run_git(project, "for-each-ref", "--format=%(refname:short)", "refs/heads").split()
     base = f"{project.name}-{session}"
     n = 1
     while True:
@@ -135,16 +106,16 @@ def make(project: Path, session: str) -> Tree:
     trees_dir().mkdir(parents=True, exist_ok=True, mode=0o700)
     root, branch = _named(project, session)
     rules = ReadRules(project)
-    names = sorted(_changed(project) | _new(project, "--exclude-standard"))
+    names = sorted(changed_files(project) | new_files(project, "--exclude-standard"))
     # a folder where a file or a link was: what is in it comes under its own names
-    gone = [name for name in names if _gone(project, name) or _opened(project / name)]
+    gone = [name for name in names if is_gone(project, name) or _opened(project / name)]
     there = [name for name in sorted(set(names) - set(gone))
              if _copied(project / name) and rules.verdict(name).verdict == ALLOW]
     if sum((project / name).lstat().st_size for name in there) > MAX_COPY:
         raise OSError(f"the uncommitted files have more than {MAX_COPY // 1_000_000} MB")
     left = tuple(sorted(set(names) - {*gone, *there}))
     try:
-        _git(project, "worktree", "add", "--quiet", "-b", branch, str(root), "HEAD")
+        run_git(project, "worktree", "add", "--quiet", "-b", branch, str(root), "HEAD")
         _bring(project, root, gone, there)
         tree = Tree(root, project, branch, left, _state(root))
         shown = [name.encode(errors="replace").decode() for name in left]
@@ -160,8 +131,8 @@ def make(project: Path, session: str) -> Tree:
 
 def _take_away(project: Path, root: Path, branch: str, how: str) -> None:
     if root.exists():
-        _git(project, "worktree", "remove", "--force", str(root))
-    _git(project, "branch", "--quiet", how, branch)
+        run_git(project, "worktree", "remove", "--force", str(root))
+    run_git(project, "branch", "--quiet", how, branch)
 
 
 def _leave(root: Path, quiet: bool) -> TreeKept | None:

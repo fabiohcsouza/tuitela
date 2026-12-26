@@ -145,6 +145,7 @@ class Bridge:
         self.models: dict[str, Any] = {}  # name -> model, of those a sub-agent can run on
         self.used: dict[str, tuple[int, ...]] = {}  # name -> tokens
         self.allowed: tuple[str, ...] = ()  # commands you allowed in the settings (grants.py)
+        self.told: dict[Path, tuple[float, str | None]] = {}  # file -> when a change of it was told, and its text then
         self.shown: dict[str, Preview] = {}  # call id -> the write the person allowed, until it runs
 
     def count(self, model: Any, tokens: tuple[int, ...]) -> None:

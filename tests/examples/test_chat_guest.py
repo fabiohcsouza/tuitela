@@ -29,7 +29,7 @@ READS = [
     ("search_files", {"pattern": "old"}, "old"),
     ("file_info", {"path": "app.py"}, "app.py"),
     ("run_command", {"command": "ls"}, "ls"),
-    ("run_command", {"command": "cat app.py"}, "cat app.py"),
+    ("run_command", {"command": "head app.py"}, "head app.py"),
     ("run_command", {"command": "git status"}, "git status"),
 ]
 
@@ -95,7 +95,7 @@ def test_a_yes_holds_for_that_call_alone(project):
     assert len(asked) == 2 and "old = 1" in result
 
 
-@pytest.mark.parametrize("command", ["cat app.py", "touch made"])
+@pytest.mark.parametrize("command", ["head app.py", "touch made"])
 def test_what_you_said_not_to_ask_again_does_not_hold_there(project, command):
     remembered: set = set()
     turn(project, [("run_command", {"command": "touch made"})], say=ALWAYS, guest=False, mode="read-only",

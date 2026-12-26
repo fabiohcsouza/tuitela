@@ -1131,7 +1131,7 @@ frames.
 
 **Chat** (`uv run --group chat python -m examples.chat`): um chat com IA que transmite as respostas, menciona arquivos
 com `@`, roda `/comandos` sobre a conversa e o agente, e pergunta antes de gravar arquivos ou rodar comandos. Os
-comandos curtos que só leem o projeto (`ls`, `cat`, `grep`, `cd`…) rodam sem perguntar. `ctrl+p`
+comandos curtos que só leem o projeto (`ls`, `head`, `grep`, `cd`…) rodam sem perguntar. `ctrl+p`
 lista todas as opções por assunto, cada uma com a sua tecla. Uma colagem grande aparece no campo como um marcador,
 `[Pasted text #1 +120 lines]`, e é enviada inteira. As ferramentas de arquivo ficam dentro da pasta da
 conversa, e os comandos começam nela. No Python 3.15 (`uv run -p 3.15 --group chat python -m examples.chat`) ele abre
@@ -1140,6 +1140,11 @@ antes, o que leva alguns segundos.
 
 Antes de uma gravação, o diálogo mostra o que ela muda, com os números das linhas, ou diz por que não dá. Se o arquivo
 mudar enquanto você lê, nada é gravado e o assistente precisa pedir de novo.
+
+Um comando que só faz o trabalho de uma ferramenta de arquivo é recusado, e o assistente recebe o nome da ferramenta
+certa: `cat` para ler um arquivo, `sed -i` para mudar, `echo`, `tee` ou um heredoc para gravar. Mandar a saída de um
+programa para um arquivo continua valendo. Num repositório git, Changes também mostra os arquivos que um comando mudou,
+com o diff de cada um.
 
 `alt+c` adiciona quem responde: OpenRouter, Anthropic, OpenAI, DeepSeek, Groq, Ollama na sua máquina, ou outro
 provedor, em qualquer endereço compatível com a API da OpenAI ou da Anthropic. Um formulário pede a chave e a guarda em
