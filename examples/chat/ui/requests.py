@@ -8,6 +8,7 @@ from tuitela import Box, Col, Text, Viewport, fx
 from tuitela.widget import Buffer, Rect
 
 from ..agent.bridge import Ask
+from ..agent.fetched import readable
 from ..agent.preview import Preview
 from .changes import COLORS, DIFF_ROWS
 from .mode import next_mode
@@ -19,15 +20,15 @@ MORE = "more: wheel, ← then pgdn"  # fits in 40 columns, after the number of r
 
 
 class Whole(Viewport):
-    """What is asked about, wrapped and never cut: what is not on the screen is what a hostile command would hide. When
-    it does not fit, the last row says so. It takes the room the buttons leave, and in a very
-    short terminal it comes before them."""
+    """What is asked about, wrapped and never cut, with what does not show written as its code: what is not on the
+    screen is what a hostile command would hide. When it does not fit, the last row says so. It takes the room the
+    buttons leave, and in a very short terminal it comes before them."""
 
     __slots__ = ()
 
     def __init__(self, text: str, reason: str, change: Preview | None = None) -> None:
-        why = (f"{reason}\n", "$muted") if reason else ""  # first: a long command cannot push it out
-        rows = [Text(why, text), *(changed(change) if change else ())]
+        why = (f"{readable(reason)}\n", "$muted") if reason else ""  # first: a long command cannot push it out
+        rows = [Text(why, readable(text)), *(changed(change) if change else ())]
         super().__init__(Box(Col(*rows), style="on $bg", padding=(0, 1)), focusable=True, grow=1,
                          min_height=MIN_ROWS, max_height=DIFF_ROWS if change and change.lines else MAX_ROWS)
 
@@ -47,7 +48,7 @@ def changed(change: Preview):
     if change.note:
         yield Text(change.note, style="$warning")
     for sign, line in change.lines:
-        yield Text(line, style=COLORS.get(sign, "$muted"))
+        yield Text(readable(line), style=COLORS.get(sign, "$muted"))
 
 
 def request_dialog(aid: int, msg: Ask, mode: str):

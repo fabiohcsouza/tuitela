@@ -381,7 +381,7 @@ def test_a_state_folder_that_cannot_be_written_fails_the_turn_and_not_the_app(ro
         await until(p, lambda m: m.failed)
 
     app.run(autopilot=pilot, headless=True)
-    assert "NotADirectoryError" in app.model.entries[-1].text
+    assert any("NotADirectoryError" in e.text for e in app.model.entries)
 
 
 def test_the_terminal_and_the_debug_pane_take_turns(root):

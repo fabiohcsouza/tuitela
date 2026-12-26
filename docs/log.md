@@ -3,6 +3,30 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-26 (usage report, secrets by value, /tidy reads on, fast opening)
+
+- Did: `/usage` (`agent/usage.py`, `ui/usage.py`) over a ledger, `usage.jsonl`, in the state folder. It is seeded once
+  from the saved conversations when the app opens, before any turn, so a turn is not counted twice; it keeps no title.
+- Did: secrets masked by value, not only by shape, in tool results, messages, attachments and what `/tidy` sends. A cut
+  attachment says so. A save that fails is told, also on closing.
+- Did: `/tidy` reads Home, and records how far it read of each conversation. Before, it read only the end of a long one
+  and marked all of it as read. The scanner of the harness withholds notes with orders or hidden text; its rules about
+  commands are off, since a note about a project may well quote a `$TOKEN`.
+- Did: the open conversations show at 2.4 s instead of after 12 s (measured on 8 of them, up to 3.3 MB). Reading them
+  took 0.4 s: they waited for all the libraries. `agent/resume.py` reads the JSON first (`see_open`), and the history
+  waits only for the modules a history can name (`agent/warm.py`, `PARTS`).
+- Bug: a selection kept from a wider screen → `_rows` read cells out of the buffer → a resize drops the selection, also
+  under a dialog, and `_rows` clips → `tests/core/test_selection.py`.
+- Did: a review of the secrets: structured results of tools were not masked, notes and goals neither, and the match of
+  half a secret, meant for the terminal, masked common text everywhere (`postgresql://`).
+- Bug: how much of a file was read became text (`2 lines`), and `waiting` still made it a number → the chat did not
+  open with a waiting message that had an `@` file → the restore of each field of a record needs its own test →
+  `test_a_waiting_message_with_a_file_comes_back`.
+- Bug: a chat closed while the others were read was claimed again → `Shelf.closed` → the same test, closing before and
+  after the read.
+- Bug: a line of the ledger near the year 10000 broke the 5-hour blocks → `_use` checks the end of its block too.
+- Checked: `task check` in parts, over scripted models. The report was seen by eye at 150x40 and 80x24.
+
 ## 2026-12-26 (join of Home's tools, task limits and prompts)
 
 - Did: merged `feat/chat-home-tools`, `feat/chat-run-limits` and `feat/chat-prompts`, then fixed what only shows

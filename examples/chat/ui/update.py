@@ -19,15 +19,15 @@ from ..agent.home import ArchiveChat, HomeLoaded, LookAtTasks, NewChat, RenameCh
 from ..agent.machine import Machine, ServerStopped
 from ..agent.mail import Mailed, MailWaiting, Reported, WhoIsOpen, look_at_mail
 from ..agent.models import ModelsFailed, ModelsLoaded
-from ..agent.prices import Limits, turn_cost
 from ..agent.project import look
-from ..agent.resume import OpenLoaded
+from ..agent.resume import OpenLoaded, OpenSeen
 from ..agent.skills import called
-from ..agent.store import Archived, SessionFailed, SessionLoaded, save_prompt
+from ..agent.store import Archived, NotSaved, SessionFailed, SessionLoaded, save_prompt
 from ..agent.stream import STOPPED, Compacted, Delta, Done, Failed, Planned, Thought, ToolCall, ToolResult, WentOn
 from ..agent.tasks import TaskAssigned, TaskDetached, TaskEnded, TaskSaid
 from ..agent.terminal import LookAtTerminal
 from ..agent.upkeep import Reviewed
+from ..agent.usage import UsageLoaded, UsedNow
 from ..agent.vault import Saved, Unsaved
 from ..agent.voice import Heard, Recording
 from .archive import archive_wanted, archived
@@ -75,7 +75,7 @@ from .config import BOARD_KEY, CONTINUE_KEY, DEBUG_KEY, FILES_KEY, FOCUS_KEY, ME
 from .connect import models_failed, models_loaded, need_model, unsaved
 from .crew import short_model
 from .debug import cmd_debug, traced
-from .draft import message, used_pastes
+from .draft import cleaner, message, used_pastes
 from .entries import call_of, drawn, joined, latest
 from .fetched import fetched
 from .goals import after_turn, goal_met
@@ -91,7 +91,7 @@ from .plan import current_step
 from .queue import SEND_KEY, delivered, flush, send_now, synced
 from .report import answer_for
 from .requests import request_dialog, settle
-from .resume import KEEP_EVERY, RESUME_EVERY, Keeping, keep_now, open_loaded, resume_next
+from .resume import KEEP_EVERY, RESUME_EVERY, Keeping, keep_now, open_loaded, open_seen, resume_next
 from .settings.page import (
     PROVIDERS,
     RULES,
@@ -121,6 +121,7 @@ from .terminal import CommandOver, ShellReady, cmd_terminal, command_over, look_
 from .tidy import reviewed, tend
 from .tools import known_servers
 from .turns import keep_going
+from .usage import charge, not_saved, usage_loaded, used
 from .voice import cmd_voice, heard, recording
 
 MAX_PROMPTS = 500
@@ -170,8 +171,9 @@ def send_prompt(m: Chat):
         except (OSError, ValueError) as e:
             return m.add(Entry("error", f"could not read the skill {skill[0]}: {e}"))
     said = [fx.toast(KEY_HIDDEN, "warning")] if sent.whole != whole else []
-    kept = m.draft.prompt(prompt)
-    m.outbox.add(sent.shown, full, tuple(sent.read), sent.received, used_pastes(m.draft, prompt))
+    clean = cleaner()
+    kept = m.draft.prompt(prompt, clean)
+    m.outbox.add(sent.shown, full, tuple(sent.read), sent.received, used_pastes(m.draft, prompt, clean))
     m = synced(m).set(draft=m.draft.clear(), scroll=0, menu=0, hist_pos=-1, prompts=(*m.prompts, kept)[-MAX_PROMPTS:])
     if m.busy:  # it goes at the next step of the agent
         return m, [save_prompt(kept), *said]
@@ -254,14 +256,11 @@ def on_tool_result(m: Chat, msg: ToolResult) -> Chat:
     return (m, autosave(m)) if m.shelved else m
 
 
-def spent(m: Chat, msg: Done | Failed) -> float:
-    return turn_cost(msg.tokens, m.known, msg.apart, m.limits)
-
-
-def turn_over(m: Chat, msg: Done | Failed) -> Chat:
+def turn_over(m: Chat, msg: Done | Failed):
     """What the turn took: its time and its cost."""
-    cost = spent(m, msg)
-    return m.set(cost=m.cost + cost, last_cost=cost, worked=m.worked + time.monotonic() - m.started)
+    before = m.cost
+    m, paid = charge(m, m.model_name, msg.tokens, msg.apart)
+    return m.set(last_cost=m.cost - before, worked=m.worked + time.monotonic() - m.started), paid
 
 
 def signed(m: Chat) -> Chat:
@@ -279,14 +278,15 @@ def signed(m: Chat) -> Chat:
 @update.on(Done)
 def on_done(m: Chat, msg: Done):
     i, o = msg.tokens[:2]
-    m = signed(turn_over(m, msg))
+    m, paid = turn_over(m, msg)
+    m = signed(m)
     m = m.set(busy=False, history=msg.history, tokens=(m.tokens[0] + i, m.tokens[1] + o), token=None,
               context=msg.context or m.context, **look(m.root))
     m = settle_agents(m)
     follows = after_turn(m)
     if isinstance(follows, tuple):  # the messages of other conversations wait until the goals end
         m, answer = follows
-        return m, [answer, autosave(m)]
+        return m, [answer, autosave(m), paid]
     m, upkeep = tend(after_run(follows or m))
     m, answer = flush(m)  # what you wrote goes before anything else
     if not m.busy:
@@ -294,7 +294,7 @@ def on_done(m: Chat, msg: Done):
     told = None
     if m.owes and not m.busy and not m.mail.left():  # with a message to read, it is not over
         m, told = answer_for(m, m, "It ended its turn without writing to you.")
-    return m, [answer, autosave(m), None if m.busy else look_at_mail(m.number, m.mail), upkeep, told]
+    return m, [answer, autosave(m), None if m.busy else look_at_mail(m.number, m.mail), upkeep, told, paid]
 
 
 @update.on(Shortened)
@@ -313,13 +313,13 @@ def on_compacted(m: Chat, msg: Compacted):
     """The summary replaces the history sent to the model; the messages on screen stay."""
     i, o = msg.tokens[:2]
     before = m.context or i  # the request that wrote the summary carried the whole history
-    m = m.set(busy=False, history=msg.history, context=o, tokens=(m.tokens[0] + i, m.tokens[1] + o),
-              cost=m.cost + (m.limits.get(msg.by, Limits()) if msg.by else m.known).cost(msg.tokens))
+    m, paid = charge(m, msg.by or m.model_name, msg.tokens)
+    m = m.set(busy=False, history=msg.history, context=o, tokens=(m.tokens[0] + i, m.tokens[1] + o))
     note = f"conversation compacted: {before:,} → about {o:,} tokens of context\n\n{msg.summary}"
     m, answer = flush(m.add(Entry("info", note)))
     if not m.busy:
         m, answer = wake(m)
-    return m, [answer, autosave(m), None if m.busy else look_at_mail(m.number, m.mail)]
+    return m, [answer, autosave(m), None if m.busy else look_at_mail(m.number, m.mail), paid]
 
 
 @update.on(Failed)
@@ -327,7 +327,7 @@ def on_failed(m: Chat, msg: Failed):
     """The failed turn stays in the history, so "what went wrong?" has an answer."""
     i, o = msg.tokens[:2]
     m.outbox.held = True
-    m = turn_over(m, msg)
+    m, paid = turn_over(m, msg)
     m = m.add(Entry("error", msg.error)).set(busy=False, token=None, over="", history=msg.history or m.history,
                                              failed=msg.error != STOPPED, tokens=(m.tokens[0] + i, m.tokens[1] + o),
                                              limited=msg.limit,
@@ -338,7 +338,7 @@ def on_failed(m: Chat, msg: Failed):
     m = run_stopped(goals_ended(m, "the turn failed"), "the turn failed")
     how = f"It did NOT finish, it {msg.error}." if msg.limit else f"It failed: {msg.error}"
     m, told = answer_for(m, m, "The user stopped it." if msg.error == STOPPED else how)
-    return m, [autosave(m), look_at_mail(m.number, m.mail) if looped and m.loop is None else None, told]
+    return m, [autosave(m), look_at_mail(m.number, m.mail) if looped and m.loop is None else None, told, paid]
 
 
 # ---------------------------------------------------------------- sub-agents, background commands, other chats
@@ -386,6 +386,7 @@ update.on(ModelsLoaded)(models_loaded)
 update.on(ModelsFailed)(models_failed)
 update.on(Unsaved)(unsaved)
 update.on(HomeLoaded)(home_loaded)
+update.on(OpenSeen)(open_seen)
 update.on(OpenLoaded)(open_loaded)
 update.every(RESUME_EVERY, when="resuming")(resume_next)
 update.every(KEEP_EVERY, when="shelved")(keep_now)
@@ -416,6 +417,9 @@ def session_failed(m: Chat, msg: SessionFailed) -> Chat:
 
 
 update.on(Archived)(archived)
+update.on(NotSaved)(not_saved)
+update.on(UsageLoaded)(usage_loaded)
+update.on(UsedNow)(used)
 
 
 @update.on(SetLook)

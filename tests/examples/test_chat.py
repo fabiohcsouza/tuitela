@@ -325,7 +325,7 @@ def test_mentions_attach_files_but_never_secrets(tmp_path, monkeypatch):
         assert [i.label for i in commands.menu_items(t.model)] == ["@src/app.py"]
         assert t.press("enter").model.draft.value == "see @src/app.py "
         full, read = mentions.attach_files(tmp_path, "@src/app.py @.env @key.pem @../outside @nothing")
-        assert read == [("src/app.py", 2)] and "SECRET" not in full
+        assert read == [("src/app.py", "2 lines")] and "SECRET" not in full
         m = typed(*"@ap", "esc", root=tmp_path)
         assert m.draft.value == "@ap" and commands.menu_items(m) == []  # esc only closes the popup
     finally:

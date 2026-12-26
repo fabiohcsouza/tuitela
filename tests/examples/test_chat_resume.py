@@ -17,8 +17,9 @@ from chat.agent import store
 from chat.agent.checkpoint import Checkpoint
 from chat.agent.home import HOME, load_home
 from chat.agent.mailbox import Mailbox
-from chat.agent.resume import INTERRUPTED, Shelf, load_open, run_path
+from chat.agent.resume import INTERRUPTED, OpenSeen, Shelf, load_open, run_path, see_open
 from chat.ui import closing
+from chat.ui.chats import autosave, switch
 from chat.ui.home import home_talk
 from chat.ui.state import GOING, WAITS, Chat, Entry, Prefs
 from chat.ui.update import update
@@ -165,6 +166,16 @@ def test_the_waiting_messages_come_back_held_with_their_pastes():
     assert kept(talk(again.model, "s1")) == kept_of(waiting)  # once, not twice
 
 
+def test_a_waiting_message_with_a_file_comes_back(tmp_path):
+    (tmp_path / "api" / "notes.txt").write_text("one\ntwo\n")
+    shelf = Shelf()
+    t = Tester(chat_app(shelf), WIDE).type("one").press("enter").type("see @notes.txt ").press("enter")
+    waiting = t.model.queued
+    assert waiting[0].read == (("notes.txt", "2 lines"),)
+    closed(shelf)
+    assert kept(talk(reopened()[0].model, "s1")) == kept_of(waiting)
+
+
 def test_quitting_before_it_went_on_keeps_it_interrupted():
     left_in_a_tool()
     _, shelf = reopened(prefs=Prefs(resume="off"))
@@ -244,3 +255,55 @@ def test_home_hears_the_answer_of_a_task_after_reopening():
 
     again.run(autopilot=waits, headless=True)
     assert [s for s, _ in talk(again.model, "home").handed] == [task] and not talk(again.model, task).owes
+
+
+def left_open(session: str = "s2") -> None:
+    """A chat with something said, and the window that had it gone."""
+    shelf = Shelf()
+    root = Path(os.environ["XDG_STATE_HOME"]).parent / "api"
+    history = (ModelRequest(parts=[UserPromptPart("the port is 8080")]),)
+    store.save_session(session, "m", [{"role": "user", "text": "the port is 8080"}], history, root=str(root))()
+    shelf.keep(session, {"number": 2, "root": str(root), "title": "ports"})
+    closed(shelf)
+
+
+def test_what_was_said_shows_before_the_history_is_read_and_is_not_saved_without_it():
+    left_open()
+    shelf = Shelf()
+    t = Tester(chat_app(shelf, session="new"), WIDE).send(see_open(shelf)())
+    early = talk(t.model, "s2")
+    assert early.loading and early.title == "ports" and [e.text for e in early.entries] == ["the port is 8080"]
+    assert autosave(early) is None
+    t.app.model = switch(t.model, early.number).add(Entry("info", "meanwhile"))
+    t.send(load_open(shelf)())
+    whole = talk(t.model, "s2")
+    assert not whole.loading and len(whole.history) == 1
+    assert [e.text for e in whole.entries] == ["the port is 8080", "meanwhile"]
+
+
+@pytest.mark.parametrize("before", [True, False])
+def test_a_chat_closed_while_it_is_read_does_not_come_back(before):
+    left_open()
+    shelf = Shelf()
+    t = Tester(chat_app(shelf), WIDE).send(see_open(shelf)())
+    if before:  # while the libraries load, or another chat is read
+        shelf.forget("s2")
+    whole = load_open(shelf)()
+    shelf.forget("s2")
+    t.app.model = t.model.set(others=())
+    t.send(whole)
+    assert "s2" not in [x.session for x in t.model.talks]
+
+
+def test_home_shows_what_was_said_once():
+    store.save_session(store.HOME_SESSION, "m", [{"role": "user", "text": "good morning"}], ())()
+    shelf = Shelf()
+    t = Tester(chat_app(shelf, home=True), WIDE)
+    seen = see_open(shelf)()
+    assert isinstance(seen, OpenSeen)
+    t.send(seen)
+    home = next(x for x in t.model.talks if x.home)
+    assert home.loading and [e.text for e in home.entries] == ["good morning"]
+    t.send(load_home())
+    home = next(x for x in t.model.talks if x.home)
+    assert not home.loading and [e.text for e in home.entries] == ["good morning"]

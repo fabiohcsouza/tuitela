@@ -19,7 +19,8 @@ from chat.agent import terminal as agent_side
 from chat.agent.bridge import Bridge
 from chat.agent.build import build_agent
 from chat.agent.config import TERMINAL
-from chat.agent.env import Variable, save_variable
+from chat.agent.env import Variable, save_variable, secrets_of
+from chat.agent.guardrails import without_secrets
 from chat.agent.providers import PRESETS, save_provider
 from chat.agent.stream import STOPPED, Done, Failed
 from chat.agent.terminal import (
@@ -28,9 +29,7 @@ from chat.agent.terminal import (
     RUNNING,
     LookAtTerminal,
     Seen,
-    secrets_of,
     terminal_tool,
-    without_secrets,
 )
 from chat.ui import terminal
 from chat.ui.chats import new_talk
@@ -342,8 +341,8 @@ def test_a_secret_never_reaches_it():
 
 @pytest.mark.parametrize("shown", ["hunter2-\nhunter2", "hunter2-  \n  hunter2", "hunter2-hunt", "hunter2-hunter2"])
 def test_a_secret_broken_in_lines_or_cut_is_hidden(shown):
-    assert without_secrets(f"a {shown} b", (("TOKEN", "hunter2-hunter2"),)) == "a [REDACTED:TOKEN] b"
-    assert without_secrets("a hunter b", (("TOKEN", "hunter2-hunter2"),)) == "a hunter b"
+    assert without_secrets(f"a {shown} b", (("TOKEN", "hunter2-hunter2"),), cut=True) == "a [REDACTED:TOKEN] b"
+    assert without_secrets("a hunter b", (("TOKEN", "hunter2-hunter2"),), cut=True) == "a hunter b"
 
 
 def test_every_secret_there_is_is_hidden(tmp_path):
@@ -352,7 +351,10 @@ def test_every_secret_there_is_is_hidden(tmp_path):
     save_variable(Variable("PLACE", "", "in-plain-sight", hidden=False))()
     save_provider(replace(PRESETS["openai"], key="no-known-shape"))()
     save_provider(replace(PRESETS["ollama"], key="none"))()
-    values = {value for _, value in secrets_of(tmp_path)}
+    values = {value for _, value in secrets_of()}
+    save_variable(Variable("OTHER", "", "of-another-project", project="/elsewhere"))()
+    values |= {value for _, value in secrets_of()}
+    assert "of-another-project" in values  # Home works in all of them
     assert {"for-every-project", "only-for-this-one", "no-known-shape"} <= values
     assert not values & {"in-plain-sight", "none"}
 

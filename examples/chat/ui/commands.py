@@ -42,6 +42,7 @@ from .settings.page import cmd_agents, cmd_memory, cmd_skills
 from .state import RESUME, Chat, Entry, counted
 from .tasks import change_task, cmd_tasks
 from .tidy import cmd_tidy
+from .usage import cmd_usage
 
 SHORTCUTS = (
     ("enter", "send the message"),
@@ -265,11 +266,6 @@ def _choice(field: str, options: tuple[tuple[str, str], ...], label: str):
     return run
 
 
-def cmd_tokens(m: Chat, _arg: str) -> Chat:
-    i, o = m.tokens
-    return m.add(Entry("info", f"this conversation: **{i:,}** input tokens and **{o:,}** output tokens"))
-
-
 def cmd_help(m: Chat):
     return m, help_dialog()
 
@@ -320,7 +316,8 @@ COMMANDS = (
     Command("plan", "see the steps the assistant wrote for itself", cmd_plan, anytime=True),
     Command("changes", "see the files the assistant changed", cmd_changes, anytime=True),
     Command("memory", "what the assistant remembers, of this project and of every one", cmd_memory, anytime=True),
-    Command("tokens", "show token usage", cmd_tokens),
+    Command("usage", "tokens and cost by day, week, month, conversation, project, model and 5-hour block", cmd_usage,
+            anytime=True),
 )
 BY_NAME = {c.name: c for c in COMMANDS}
 COMMANDS_BY_NAME = tuple((c.name, c) for c in COMMANDS)  # (name, command): what the menu matches against

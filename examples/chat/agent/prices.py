@@ -56,18 +56,31 @@ class Limits(NamedTuple):
 Apart = tuple[tuple[str, tuple[int, ...]], ...]  # (model, tokens) of what other models than the assistant's used
 
 
-def turn_cost(tokens: tuple[int, ...], limits: Limits, apart: Apart, known: Mapping[str, Limits]) -> float:
-    """Of all the tokens of a turn, with those of the sub-agents that ran on another model at its own price.
+class Share(NamedTuple):
+    """The part of a turn that one model did."""
+
+    model: str
+    tokens: tuple[int, ...]
+    cost: float
+    priced: bool  # by its own price
+
+
+def shared_out(name: str, tokens: tuple[int, ...], limits: Limits, apart: Apart,
+               known: Mapping[str, Limits]) -> tuple[Share, ...]:
+    """The tokens of a turn of the model `name`, with those of the sub-agents that ran on another at its own price.
     One with no known price counts at the assistant's, or a limit of money would not see it."""
     rest = [*tokens, 0, 0][:4]
-    others = 0.0
-    for name, used in apart:
-        price = known.get(name, Limits())
-        if not price.priced:
-            continue
-        others += price.cost(used)
+    others = []
+    for other, used in apart:
+        price = known.get(other, Limits())
+        others.append(Share(other, used, (price if price.priced else limits).cost(used), price.priced))
         rest = [max(0, left - n) for left, n in zip(rest, used, strict=True)]
-    return limits.cost(tuple(rest)) + others
+    mine = Share(name, tuple(rest), limits.cost(tuple(rest)), limits.priced)
+    return tuple(share for share in (mine, *others) if any(share.tokens))
+
+
+def turn_cost(tokens: tuple[int, ...], limits: Limits, apart: Apart, known: Mapping[str, Limits]) -> float:
+    return sum(share.cost for share in shared_out("", tokens, limits, apart, known))
 
 
 def counted_tokens(usage: Any) -> tuple[int, int, int, int]:

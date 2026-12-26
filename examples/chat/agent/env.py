@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass, field
 from functools import partial
 from pathlib import Path
 
+from .providers import load_providers
 from .vault import AUTH_FILE, change_part, read_part
 
 PART = "variables"  # of the vault
@@ -57,6 +58,13 @@ def variables(root: Path) -> tuple[Variable, ...]:
 def in_effect(found: tuple[Variable, ...]) -> tuple[Variable, ...]:
     """One of each name: the one of the project wins."""
     return tuple({v.name: v for v in sorted(found, key=_of_a_project)}.values())
+
+
+def secrets_of() -> tuple[tuple[str, str], ...]:
+    """(name, value) of what no agent may read: every hidden variable, of any project (Home works in all of them), and
+    the keys of the providers."""
+    return (*((v.name, v.value) for v in _parse(read_part(PART)) if v.hidden),
+            *((p.id, p.key) for p in load_providers()[0] if len(p.key) >= MIN_HIDDEN))
 
 
 def _of_a_project(v: Variable) -> bool:

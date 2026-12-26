@@ -13,15 +13,21 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
 from chat.agent import build
 from chat.agent.bridge import ALWAYS, NO, YES, Ask, Bridge
-from chat.agent.guardrails import masked, no_mask_written
+from chat.agent.env import Variable, save_variable
+from chat.agent.guardrails import guardrails, masked, no_mask_written, without_secrets
+from chat.agent.notes import FIRST, Note, read_note
 from chat.agent.store import state_dir
-from chat.ui import commands
+from chat.ui import commands, goals, notes
+from chat.ui.draft import Draft, message
+from chat.ui.mentions import MAX_FILE_BYTES, refresh_files
 from chat.ui.requests import MORE
 from chat.ui.state import Chat
 from chat.ui.update import update
 from chat.ui.view import view
+from pydantic_ai.messages import ToolReturn
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
-from pydantic_ai_harness.guardrails import ToolCallInfo
+from pydantic_ai.models.test import TestModel
+from pydantic_ai_harness.guardrails import ToolCallInfo, ToolResultInfo
 
 from tuitela import App, AppKeys
 from tuitela.testing import Tester
@@ -182,3 +188,83 @@ def test_a_long_command_says_there_is_more_and_the_buttons_stay(size, filler):
     assert all(option in t.screen() for option in (YES, ALWAYS, NO, "why"))
     t.press("left", *["pgdn"] * 60)
     assert "evil.example" in t.screen()
+
+
+HIDDEN = "correct horse battery"  # with the shape of no key
+
+
+@pytest.mark.parametrize("by", ["", "explorer"])
+def test_a_secret_of_yours_in_a_file_is_masked_by_its_value(root, by):
+    save_variable(Variable("DB_PASSWORD", "the database", HIDDEN))()
+    (root / "notes.txt").write_text(f"login: {HIDDEN}\nregion\n")
+    sent = str(calls(root, ("read_file", {"path": "notes.txt"}), by=by))
+    assert HIDDEN not in sent and "[REDACTED:DB_PASSWORD]" in sent and "region" in sent
+
+
+@SHELL_ONLY
+def test_a_secret_of_yours_that_a_command_prints_is_masked(root):
+    save_variable(Variable("DB_PASSWORD", "the database", HIDDEN))()
+    (root / "notes.txt").write_text(f"login: {HIDDEN}\n")
+    sent = str(calls(root, ("run_command", {"command": "cat notes.txt"})))
+    assert HIDDEN not in sent and "[REDACTED:DB_PASSWORD]" in sent
+
+
+def test_the_mask_of_a_provider_is_not_written_over_its_key():
+    for mask in ("[REDACTED:open-ai.2]", "[REDACTED:DB_PASSWORD]"):
+        call = ToolCallInfo(name="write_file", args={"path": "a", "content": f"key = {mask}"}, tool_call_id="1")
+        assert no_mask_written(call).action == "retry"
+
+
+def test_what_you_write_and_attach_has_no_secret_of_yours(root):
+    save_variable(Variable("DB_PASSWORD", "the database", HIDDEN))()
+    (root / "notes.txt").write_text(f"login: {HIDDEN}\n")
+    refresh_files()
+    sent = message(root, Draft(""), f"why does {HIDDEN} fail? @notes.txt")
+    assert HIDDEN not in sent.shown + sent.whole + sent.files and "[REDACTED:DB_PASSWORD]" in sent.files
+
+
+def test_a_file_that_is_cut_says_so_and_no_half_of_a_secret_is_left(root):
+    save_variable(Variable("DB_PASSWORD", "the database", HIDDEN))()
+    (root / "long.txt").write_text("x" * (MAX_FILE_BYTES - 5) + HIDDEN + "y" * 100)
+    (root / "short.txt").write_text("one\ntwo\n")
+    refresh_files()
+    sent = message(root, Draft(""), "@long.txt @short.txt")
+    assert "xcorre" not in sent.files and 'shown="the first 20,000 of 20,116 bytes"' in sent.files
+    assert sent.read == [("long.txt", "1 line, the first 20,000 of 20,116 bytes"), ("short.txt", "2 lines")]
+
+
+def test_what_does_not_show_in_a_request_is_written_as_its_code():
+    ask = Ask(0, "permission", "Command", "echo a\u202eb\u200bc\u2800d", "", (YES, NO),
+              future=asyncio.Future(loop=asyncio.new_event_loop()))
+    t = Tester(App(Chat(busy=True), update, view), (100, 40)).send(ask)
+    assert "a<U+202E>b<U+200B>c<U+2800>d" in t.screen()
+
+
+def test_a_secret_inside_a_structured_result_is_masked():
+    guard = guardrails((("DB_PASSWORD", HIDDEN),))[0].result_guard
+
+    def verdict_on(result):
+        return guard(ToolResultInfo(name="ask", args={}, tool_call_id="1", result=result))
+
+    for result in ({"answers": [HIDDEN, 3]}, [{HIDDEN: None}], ToolReturn({"a": (HIDDEN,)}, content=[HIDDEN]), HIDDEN):
+        verdict = verdict_on(result)
+        assert verdict.action == "replace" and HIDDEN not in str(verdict.replacement)
+        assert "[REDACTED:DB_PASSWORD]" in str(verdict.replacement)
+    assert verdict_on({"port": 8080}).action == "allow"
+
+
+def test_common_text_that_begins_as_a_secret_is_not_masked():
+    secrets = (("DB_URL", "postgresql://me:pw@db/x"),)
+    assert without_secrets("postgresql://localhost and postgresql.conf", secrets) == \
+        "postgresql://localhost and postgresql.conf"
+    assert without_secrets("at postgresql://me:pw@db/x", secrets) == "at [REDACTED:DB_URL]"
+
+
+def test_a_goal_and_a_note_have_no_secret_of_yours(root):
+    save_variable(Variable("DB_PASSWORD", "the database", HIDDEN))()
+    m = Chat(model=TestModel(), root=root)
+    values = {"goals": f"log in with {HIDDEN}", "turns": 3, "dollars": "", "mode": "read-only"}
+    begun = goals.start(m, values)[0]
+    assert HIDDEN not in str((begun.quest, begun.entries)) and "[REDACTED:DB_PASSWORD]" in begun.quest.goals[0]
+    notes.added(m, f"db login {HIDDEN}", general=False)
+    assert "db login [REDACTED:DB_PASSWORD]" in read_note(root, Note(FIRST, False, False))

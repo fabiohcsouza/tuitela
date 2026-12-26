@@ -4,12 +4,14 @@ about the project."""
 from __future__ import annotations
 
 from collections import Counter
+from datetime import datetime
 
 from tuitela import Box, Clickable, Col, Collapsible, Progress, Row, Text, Viewport
 
 from ..agent.config import ANSWERS, FULL, SETUP, TOOLS, YOU
 from ..agent.loop import span
 from ..agent.notes import Note
+from ..agent.usage import DAY
 from .bar import PLACE
 from .bench.update import cmd_edit
 from .board.view import open_artifact
@@ -24,11 +26,12 @@ from .notes import open_note
 from .plan import progress, step_row
 from .settings.page import TOOLS as TOOLS_SECTION
 from .settings.page import open_settings
-from .state import Chat, Entry, counted
+from .state import Chat, Entry, compact, counted
 from .tasks import tally, task_row
 from .tidy import cmd_tidy
 from .tool_text import arguments
 from .tools import on_here
+from .usage import cmd_usage
 
 SIDEBAR_WIDTH = 36
 BESIDE_BAR = (0, 1, 0, 0)  # the scroll bar never touches the text
@@ -63,7 +66,18 @@ def context_section(m: Chat):
     i, o = m.tokens
     lines += [fact("↑ input", f"{i:,}"), fact("↓ output", f"{o:,}"), fact("spent", f"${m.cost:.2f}"),
               fact("messages", str(sum(e.role == "user" for e in m.entries)))]
-    return side_section(m, "Context", used, *lines)
+    return side_section(m, "Context", used, *lines, *used_rows(m))
+
+
+def used_rows(m: Chat) -> list:
+    """Of every chat: today, and the block of five hours that is open."""
+    now, found = datetime.now(), []
+    if m.used.today and m.used.day == now.strftime(DAY):
+        found.append(fact("today", f"${m.used.today:.2f}"))
+    if m.used.block and m.used.until > now.timestamp():
+        until = datetime.fromtimestamp(m.used.until)
+        found.append(fact("5 hours", f"${m.used.block:.2f} until {until:%H:%M}"))
+    return [Clickable(Col(*found), on_click=cmd_usage, key="usage", tip="see every report (/usage)")] if found else []
 
 
 def shares_rows(m: Chat, ratio: float) -> list:
@@ -82,14 +96,6 @@ def shares_rows(m: Chat, ratio: float) -> list:
     names = [Text(f"{kind:<{width}} {size / total:>4.0%}", style=KIND_COLORS[kind], wrap=False)
              for kind, size in m.shares]
     return [Text(*parts, ("─" * (BAR_WIDTH - drawn), "$border"), wrap=False), *names]
-
-
-def compact(n: int) -> str:
-    """330300 -> 330.3K, 1000000 -> 1M."""
-    for size, unit in ((1_000_000, "M"), (1_000, "K")):
-        if n >= size:
-            return f"{n / size:.1f}".removesuffix(".0") + unit
-    return str(n)
 
 
 def file_row(name: str):

@@ -9,10 +9,10 @@ from tuitela import Clickable, Text, fx
 
 from ..agent.bridge import LoopSaid
 from ..agent.goals import Work
-from ..agent.guardrails import masked
 from ..agent.loop import span, split_prompt, told
 from ..agent.mail import look_at_mail
 from .chats import switch
+from .draft import cleaner
 from .mentions import attach_files
 from .state import Chat, Entry, Loop, counted
 from .turns import begin
@@ -33,7 +33,7 @@ def cmd_loop(m: Chat, arg: str = ""):
     if not arg:
         return (m.add(Entry("info", f"{m.loop.prompt}\n\n{how_far(m.loop)}")) if m.loop
                 else (m, fx.prompt(FIRST, title="Loop", on_submit=cmd_loop)))
-    every, prompt = split_prompt(masked(arg))
+    every, prompt = split_prompt(cleaner()(arg))
     if not prompt:
         return m.add(Entry("info", USAGE))
     if prompt.startswith("/"):
@@ -67,12 +67,12 @@ def run(m: Chat):
     if m.loop.dollars is not None and not m.known.priced:
         return ended(m, "the model has no price here now, so its limit of money cannot hold"), None
     p = m.loop.set(used=m.loop.used + 1, running=True, wait=None, why="", cost_before=m.cost)
-    full, read = attach_files(m.root, p.prompt)
+    full, read = attach_files(m.root, p.prompt, cleaner())
     left = None if p.dollars is None else p.dollars - p.spent
     m, answer = begin(m.set(loop=p), full, work=Work(told(p.every), left, m.known, m.limits, loop=p.every))
     m = m.add(Entry("info", f"loop · turn {p.used} of {TURNS}")).add(Entry("user", p.prompt))
-    for name, lines in read:
-        m = m.add(Entry("read", name, counted(lines, "line")))
+    for name, part in read:
+        m = m.add(Entry("read", name, part))
     return m, answer
 
 

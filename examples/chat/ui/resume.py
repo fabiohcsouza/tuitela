@@ -9,12 +9,13 @@ from typing import Any
 from tuitela import Update, fx
 
 from ..agent.config import MODES
+from ..agent.home import load_home
 from ..agent.mail import look_at_mail
 from ..agent.mailbox import Mailbox
 from ..agent.project import look
-from ..agent.resume import Left, OpenLoaded
+from ..agent.resume import Left, OpenLoaded, OpenSeen, Seen, load_open
 from ..agent.store import HOME_SESSION
-from .chats import TALK_FIELDS, WAITING, restored, switch
+from .chats import TALK_FIELDS, WAITING, read_whole, shown_again, switch
 from .queue import synced
 from .state import ASK, GOING, MAIL, OFF, WAITS, Chat, Entry, Talk, counted
 from .turns import begin
@@ -68,6 +69,25 @@ def keep_now(m: Chat) -> Chat:
     return m
 
 
+def open_seen(m: Chat, msg: OpenSeen):
+    """What was said in each chat shows at once; what its agent needs to go on is read meanwhile."""
+    here, first = m.number, {t.session for t in m.talks}
+    for seen in msg.chats:
+        m = shown_early(m, seen)
+    m = without_blank(switch(m, here), first)
+    homes = any(t.home and t.loading for t in m.talks)
+    return m, [load_home if homes else None, load_open(m.shelf)]
+
+
+def shown_early(m: Chat, seen: Seen) -> Chat:
+    there = next((t for t in m.talks if t.session == seen.session), None)
+    if (there is not None and not there.loading) or (there is None and seen.session == HOME_SESSION):
+        return m  # it is here already, or another window has it
+    m = switch(m, there.number) if there is not None else joined(m, seen.session, seen.record)
+    entries = shown_again(seen.entries)
+    return m.set(entries=(*entries, *m.entries), early=len(entries), loading=True)
+
+
 def open_loaded(m: Chat, msg: OpenLoaded):
     """The chats come back, each with what it had. Those that were working wait their turn, or for you."""
     here, first = m.number, {t.session for t in m.talks}
@@ -102,22 +122,29 @@ def back(m: Chat, left: Left) -> Chat:
     if left.session == HOME_SESSION:
         there = next((t for t in m.talks if t.home), None)
         return m if there is None else filled(switch(m, there.number), left)
-    if any(t.session == left.session for t in m.talks):
-        return m
-    here = Talk(**{name: getattr(m, name) for name in TALK_FIELDS})
-    root = Path(str(left.record.get("root", "")))
-    moved = not root.is_dir()
-    root = m.project if moved else root
-    number = 1 + max(t.number for t in m.talks)
-    talk = Talk(number=number, root=root, model=m.model, session=left.session, mail=Mailbox(left.session), **look(root))
-    m = m.set(**{name: getattr(talk, name) for name in TALK_FIELDS}, others=(*m.others, here))
-    if left.saved is not None:
-        m = m.set(**restored(m, left.saved))
+    there = next((t for t in m.talks if t.session == left.session), None)
+    if (there is not None and not there.loading) or (there is None and left.session not in m.shelf.locks):
+        return m  # it is here already, or was closed while it was read
+    m = switch(m, there.number) if there is not None else joined(m, left.session, left.record)
+    m = m.set(loading=False, early=0) if left.saved is None else read_whole(m, left.saved)
     model = left.record.get("model")
     if isinstance(model, str) and isinstance(m.model, str) and m.can_use(model):
         m = m.set(model=model)
     m = filled(m, left)
-    return m.set(mode="read-only") if moved else m
+    return m if folder_of(left.record).is_dir() else m.set(mode="read-only")
+
+
+def folder_of(record: dict) -> Path:
+    return Path(str(record.get("root", "")))
+
+
+def joined(m: Chat, session: str, record: dict) -> Chat:
+    """A tab for a chat that comes back, on the screen. Its folder may be gone: then it is where new ones start."""
+    here = Talk(**{name: getattr(m, name) for name in TALK_FIELDS})
+    root = folder_of(record) if folder_of(record).is_dir() else m.project
+    talk = Talk(number=1 + max(t.number for t in m.talks), root=root, model=m.model, session=session,
+                title=str(record.get("title", "")), mail=Mailbox(session), **look(root))
+    return m.set(**{name: getattr(talk, name) for name in TALK_FIELDS}, others=(*m.others, here))
 
 
 def filled(m: Chat, left: Left) -> Chat:
@@ -148,7 +175,7 @@ def filled(m: Chat, left: Left) -> Chat:
 def waiting(m: Chat, queued: list) -> Chat:
     """The messages that had not gone. They are held: after a restart nothing of yours goes before you say."""
     for q in queued:
-        m.outbox.add(str(q["shown"]), str(q["full"]), tuple((str(name), int(lines)) for name, lines in q["read"]),
+        m.outbox.add(str(q["shown"]), str(q["full"]), tuple((str(name), str(part)) for name, part in q["read"]),
                      str(q["received"]), tuple((str(marker), str(text)) for marker, text in q["pasted"]))
     m.outbox.held = m.outbox.held or bool(queued)
     return synced(m)

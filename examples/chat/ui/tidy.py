@@ -8,13 +8,15 @@ from functools import partial
 from tuitela import Col, Help, List, ListState, Modal, Model, Text, Update, Viewport, fx
 
 from ..agent.build import resolve_model
-from ..agent.prices import Limits
+from ..agent.fetched import readable
+from ..agent.home import HOME
 from ..agent.upkeep import Proposal, Reviewed, left_out, review, settle
 from .changes import COLORS
 from .config import NO_PROVIDER
 from .notes import changed
 from .roles import FAST, role_model
 from .state import Chat, Entry, counted
+from .usage import charge
 
 ENOUGH = 5  # conversations that ended, before it reads them by itself
 WIDTH = 88
@@ -43,7 +45,7 @@ def label(p: Proposal) -> str:
 
 def whole_line(line: str) -> Text:
     """It wraps, so nothing you accept is out of sight."""
-    return Text(line, style=COLORS.get(line[:1], "$muted"))
+    return Text(readable(line), style=COLORS.get(line[:1], "$muted"))
 
 
 def view(t: Tidy):
@@ -73,8 +75,17 @@ def cmd_tidy(m: Chat, _arg: str = ""):
 
 def look_back(m: Chat, *, least: int = 0):
     by = role_model(m, FAST)
-    return review(resolve_model(by or m.model, m.providers), m.root, frozenset(t.session for t in m.talks),
+    return review(resolve_model(by or m.model, m.providers), m.root, still_going(m),
                   least=least, by=by)
+
+
+def still_going(m: Chat) -> frozenset[str]:
+    """The conversations to leave for later. Home never ends: it is read between two answers."""
+    return frozenset(t.session for t in m.talks if t.busy or t.number != HOME)
+
+
+def goes_on(more: int) -> str:
+    return f"{counted(more, 'conversation')} with more to read: /tidy goes on" if more else ""
 
 
 def tend(m: Chat):
@@ -90,8 +101,14 @@ def show(m: Chat):
 
 
 def reviewed(m: Chat, msg: Reviewed):
-    price = m.limits.get(msg.by, Limits()) if msg.by else m.known
-    m = m.set(tidying=False, cost=m.cost + price.cost(msg.tokens))
+    m, paid = charge(m.set(tidying=False), msg.by or m.model_name, msg.tokens)
+    result = proposed(m, msg)
+    m, then = result if isinstance(result, tuple) else (result, None)
+    return m, [paid, *(then if isinstance(then, list) else [then])]
+
+
+def proposed(m: Chat, msg: Reviewed):
+    """What to change shows, or waits."""
     if msg.error:
         return m.add(Entry("error", f"could not look after the memory: {msg.error}"))
     if msg.proposals:
@@ -99,7 +116,8 @@ def reviewed(m: Chat, msg: Reviewed):
         waiting = f"{counted(len(msg.proposals), 'change')} to the memory: /tidy"
         return show(m) if msg.asked else (m, fx.toast(waiting))
     m = changed(m, partial(settle, msg, ()))
-    return m.add(Entry("info", "the memory needs no change")) if msg.asked else m
+    said = "\n".join(filter(None, ("the memory needs no change", goes_on(msg.more))))
+    return m.add(Entry("info", said)) if msg.asked else m
 
 
 def decided(m: Chat, accepted: tuple[Proposal, ...] | None = None) -> Chat:
@@ -110,7 +128,7 @@ def decided(m: Chat, accepted: tuple[Proposal, ...] | None = None) -> Chat:
     after = changed(m, partial(settle, m.reviewed, accepted))
     if after.entries != m.entries:  # it could not write, and said so: the list waits
         return after
-    m = after.set(reviewed=None)
+    more, m = m.reviewed.more, after.set(reviewed=None)
     lines = [f"memory: {counted(len(accepted) - len(left), 'change')} made, {refused} refused"]
     lines += [f"- {label(p)}{LEFT_OUT * (p in left)}" for p in accepted]
-    return m.add(Entry("info", "\n".join(lines)))
+    return m.add(Entry("info", "\n".join((*lines, *filter(None, (goes_on(more),))))))

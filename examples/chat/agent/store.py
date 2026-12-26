@@ -23,7 +23,7 @@ from pydantic_ai.messages import ModelMessagesTypeAdapter
 from pydantic_ai_harness.planning import PlanItem
 
 from .config import LIMIT
-from .warm import load_libraries
+from .warm import load_parts
 
 MAX_PROMPTS = 500
 MAX_SESSIONS_LISTED = 50
@@ -200,6 +200,30 @@ class SessionFailed:
     error: str
 
 
+@dataclass(frozen=True)
+class NotSaved:
+    """The disk refused something of this conversation."""
+
+    session: str
+    what: str
+    error: str
+
+
+_failing: set[str] = set()  # files whose last write failed
+
+
+def not_saved(name: str, session: str, what: str, error: OSError) -> NotSaved | None:
+    """Told once, until it works again: a conversation is written at every call of a tool."""
+    if name in _failing:
+        return None
+    _failing.add(name)
+    return NotSaved(session, what, error.strerror or type(error).__name__)
+
+
+def saved_again(name: str) -> None:
+    _failing.discard(name)
+
+
 _orders = count()  # of the saves, as the update asked for them
 _writing = Lock()
 _written: dict[str, int] = {}  # conversation -> the order of the save its file has
@@ -212,7 +236,7 @@ def save_session(session_id: str, model: str, entries: list[dict], history: tupl
     thread: one that was asked for earlier never replaces a later one."""
     order = next(_orders)
 
-    def run() -> None:
+    def run() -> NotSaved | None:
         path = session_path(session_id)
         data = {
             "id": session_id,
@@ -229,15 +253,17 @@ def save_session(session_id: str, model: str, entries: list[dict], history: tupl
         text = json.dumps(data, ensure_ascii=False)
         with _writing:
             if _written.get(session_id, -1) > order:
-                return
+                return None
             try:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 tmp = path.with_suffix(f".{os.getpid()}.tmp")  # another window can have the same conversation
                 tmp.write_text(text, encoding="utf-8")
                 tmp.replace(path)  # atomic swap: never leaves a half-written file
-            except OSError:
-                return
+            except OSError as e:
+                return not_saved(path.name, session_id, "this conversation", e)
+            saved_again(path.name)
             _written[session_id] = order
+        return None
 
     return run
 
@@ -285,22 +311,34 @@ def _saved() -> list[tuple[str, dict]]:
 
 
 def _read(folder: Path) -> Iterator[tuple[str, dict]]:
-    """The conversations in a folder, newest first; one that cannot be read is left out."""
-    for path in sorted((p for p in folder.glob("*.json") if p.stem != HOME_SESSION), reverse=True):
+    """The conversations in a folder, newest first."""
+    return ((path.stem, data) for path, data in _files(folder) if path.stem != HOME_SESSION)
+
+
+def _files(folder: Path) -> Iterator[tuple[Path, dict]]:
+    """Each file of a folder, the newest first; one that cannot be read is left out."""
+    for path in sorted(folder.glob("*.json"), reverse=True):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):  # not JSON, or not text
             continue
         if isinstance(data, dict):
-            yield path.stem, data
+            yield path, data
+
+
+def all_sessions() -> Iterator[tuple[Path, dict]]:
+    """(file, content) of every saved conversation, with the archived ones and Home."""
+    folder = state_dir() / "sessions"
+    yield from _files(folder)
+    yield from _files(folder / "archive")
 
 
 def list_sessions() -> list[tuple[str, str]]:
     """[(id, title)] of the saved conversations, newest first."""
-    return _titled(_saved())
+    return titled(_saved())
 
 
-def _titled(saved: Iterable[tuple[str, dict]]) -> list[tuple[str, str]]:
+def titled(saved: Iterable[tuple[str, dict]]) -> list[tuple[str, str]]:
     out = []
     for name, data in saved:
         first = next((str(e.get("text", "")) for e in _entries(data) if e.get("role") == "user"), "")
@@ -316,9 +354,10 @@ def _entries(data: dict) -> tuple[dict, ...]:
 
 
 def ended_sessions(root: Path) -> list[tuple[str, tuple[tuple[str, str], ...]]]:
-    """[(id, ((role, text) of each message))] of the saved conversations of a project, newest first."""
+    """[(id, ((role, text) of each message))] of the saved conversations of a project, newest first, with Home."""
+    home = ((path.stem, data) for path, data in _files(state_dir() / "sessions") if path.stem == HOME_SESSION)
     return [(name, tuple((str(e.get("role")), str(e.get("text", ""))) for e in _entries(data)))
-            for name, data in _saved() if data.get("root") == str(root)]
+            for name, data in (*home, *_saved()) if data.get("root") == str(root)]
 
 
 def saved_projects() -> tuple[Path, ...]:
@@ -343,7 +382,7 @@ def archived_sessions() -> list[tuple[str, str]]:
     """[(id, title)] of the archived conversations, newest first."""
     found = ((name, data) for name, data in _read(state_dir() / "sessions" / "archive")
              if not session_path(name).exists())  # another window went on with it
-    return _titled(islice(found, MAX_SESSIONS_LISTED))
+    return titled(islice(found, MAX_SESSIONS_LISTED))
 
 
 def archived_projects() -> tuple[Path, ...]:
@@ -394,6 +433,20 @@ def archive_project(root: Path, *, archived: bool = True):
     return run
 
 
+def _said(data: dict) -> tuple[dict, ...]:
+    """The messages the screen can show."""
+    return tuple(e for e in data.get("entries", []) if isinstance(e, dict) and "role" in e)
+
+
+def entries_of(session_id: str) -> tuple[dict, ...]:
+    """What was said, without the libraries that its history needs. A file with a problem has nothing to show yet:
+    `load_session` tells what it is."""
+    try:
+        return _said(json.loads(session_path(session_id).read_text(encoding="utf-8")))
+    except (OSError, TypeError, ValueError, AttributeError):
+        return ()
+
+
 def _brought_back(session_id: str) -> Path:
     """Its file; opening an archived conversation takes it out of the archive."""
     path, away = session_path(session_id), archived_path(session_id)
@@ -412,9 +465,9 @@ def load_session(session_id: str):
             data = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
                 raise ValueError("it is not a conversation")
-            load_libraries()  # a part whose class is not imported yet is read as unknown: its tool would not find it
+            load_parts()  # a part whose class is not imported yet is read as unknown: its tool would not find it
             history = tuple(ModelMessagesTypeAdapter.validate_python(data.get("history", [])))
-            entries = tuple(e for e in data.get("entries", []) if isinstance(e, dict) and "role" in e)
+            entries = _said(data)
             plan = tuple(PlanItem.model_validate(step) for step in data.get("plan", []))
             handed = tuple((str(session), str(task)) for session, task in data.get("handed", []))
         except (OSError, TypeError, ValueError) as e:

@@ -13,11 +13,11 @@ from ..agent.checkpoint import Checkpoint
 from ..agent.config import TASK_DOLLARS, TASK_TOKENS, TURN_REQUESTS, Gate, TaskLimits
 from ..agent.crew import crew
 from ..agent.goals import Work
-from ..agent.guardrails import masked
 from ..agent.request import Request
 from ..agent.roster import models_of
 from ..agent.stream import ask
 from .chats import new_run, projects
+from .draft import cleaner
 from .roles import AGENTS_MODEL, FAST, role_model
 from .state import ARTIFACT, Chat, Entry
 
@@ -62,15 +62,15 @@ def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None
     that a message of Home starts, which reads no other message. `handed`: the task Home opened this chat with."""
     mode, remembered = (home or "read-only", set()) if guest else (m.acting_mode, m.allowed)
     gate = Gate(mode)
-    m = new_run(m)
+    m, prompt = new_run(m), cleaner()(prompt)
     m.outbox.begin()
     models = {**dict(models_of(m.root)), **dict(m.crew)}  # what you picked here goes before the file of the agent
     checkpoint = None
     if m.shelf is not None and m.session:
         checkpoint = Checkpoint(m.session, guest or handed, mode)  # a task of Home comes back asking
         # before anything runs: the app can die before the first request
-        checkpoint.write((*m.history, ModelRequest(parts=[UserPromptPart(content=masked(prompt))])))
-    req = Request(resolve_model(m.model, m.providers), masked(prompt), m.history, m.run, CancellationToken(), m.effort,
+        checkpoint.write((*m.history, ModelRequest(parts=[UserPromptPart(content=prompt)])))
+    req = Request(resolve_model(m.model, m.providers), prompt, m.history, m.run, CancellationToken(), m.effort,
                   mode, remembered, m.root, m.session, m.mail.inbox if guest else None, m.plan,
                   said(m.entries), m.known.window, work, projects(m) if m.home else None,
                   crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries),

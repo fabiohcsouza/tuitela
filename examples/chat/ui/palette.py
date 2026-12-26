@@ -60,7 +60,7 @@ OPTIONS = (
         ("project", "open another folder", "alt+p"),
         ("archive", "put chats or projects away", ""),
         ("bring back", "what you archived", ""),
-        ("tokens", "how many it used", ""),
+        ("usage", "tokens and cost, by day and more", ""),
     )),
     ("View", (
         ("files", "the files of the project", FILES_KEY),

@@ -1229,7 +1229,8 @@ stays. Ask it to archive a chat it opened, and it does once that chat is
 done. With two windows of the chat open, Home is in the first.
 
 The chats you have open come back when you open the app again, until you close or archive them, each with its history,
-model, permissions and task. An agent that was working goes on, one every few seconds. What it was running is not run
+model, permissions and task. Their text shows first, and you can write in one as soon as its history is read, a few
+seconds later. An agent that was working goes on, one every few seconds. What it was running is not run
 again: the call shows as interrupted and the agent checks before it repeats it, and what waited for your permission or
 answer is asked again. In the settings (`f2`) you can be asked first, or have them wait for you. Agents do not work
 while the app is closed; background commands, sub-agents, loops and goals end with it.
@@ -1265,7 +1266,15 @@ in `~/.local/state/tuitela-chat`, outside the repository.
 to merge and what to archive, such as a note not used in 60 days. A list shows each change with its text, and you
 accept or refuse them. Nothing is deleted: a text that is replaced goes to the archive. With "Look after the memory"
 in the settings (`f2`), off at first because it costs tokens, the chat reads them by itself when five or more have
-ended. It checks that once each time it is open, after an answer, and the list waits for you in the side panel.
+ended. It checks that once each time it is open, after an answer, and the list waits for you in the side panel. The
+conversation of Home is read too, while it is open. A long conversation is read in parts: the chat says when there is
+more, and the next `/tidy` goes on from there. A note that gives orders to the model ("ignore the previous
+instructions") or has characters that do not show is not written by the assistant, nor read by it.
+
+`/usage` shows what the chat spent: by day, week, month, conversation, project, model and block of five hours, with the
+tokens of each kind and the cost. `1` to `7` change the report, `p` the period, and `m` shows each model apart. The side
+panel has the totals of today and of the block that is open. The record is a file in the state folder, with no text of a
+conversation. The cost uses public prices, so it is an estimate, and a model with no known price has only its tokens.
 
 A conversation can go on for as long as you want: before the window of the model is full, its old turns become a
 summary. All of it stays on the screen and on disk, and the assistant can search it. `/compact` does the same at any
@@ -1311,8 +1320,10 @@ program of yours can.
 Some rules hold in every permission mode, `full` included:
 
 - A key found in a file the agent opens, in a page or in what a command printed is masked before the model reads it, by
-  its known shape (OpenAI, GitHub, AWS, a private key and others). `AGENTS.md` and the notes go as they are. One you
-  paste in a message is masked too, and `alt+v` is offered.
+  its known shape (OpenAI, GitHub, AWS, a private key and others). Your own keys and the secrets of `alt+v` are masked
+  by their value, whatever their shape; one that is encoded (base64, escaped) is not found. `AGENTS.md` and the notes go as they are. One you paste in a message, or in a
+  file you attach with `@`, is masked too, and `alt+v` is offered.
+- A character that does not show, in a command or a file the agent asks to write, is shown as its code (`<U+202E>`).
 - The agent cannot write a masked key over the real one.
 - `git push`, `git reset --hard`, `git clean`, `sudo` and publishing (a package, a container image) ask every time, and
   so does what looks like them, such as `git stash push`. `rm`, `dd`, `shutdown` and the like do not run at all.

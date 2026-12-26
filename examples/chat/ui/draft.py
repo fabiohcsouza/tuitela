@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import field
+from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
 from tuitela import Field, Paste
 
-from ..agent.guardrails import masked
+from ..agent.env import secrets_of
+from ..agent.guardrails import masked, without_secrets
 from ..agent.store import Prompt
 from .mentions import attach_files
 
@@ -50,10 +53,10 @@ class Draft(Field):
         texts = dict(self.pasted)
         return _markers(texts).sub(lambda found: texts[found[0]], text) if texts else text
 
-    def prompt(self, text: str) -> str | Prompt:
+    def prompt(self, text: str, clean: Callable[[str], str]) -> str | Prompt:
         """`text` for the history of the field, with the pastes it has. No key goes there."""
-        used = used_pastes(self, text)
-        return Prompt(masked(text), used) if used else masked(text)
+        used = used_pastes(self, text, clean)
+        return Prompt(clean(text), used) if used else clean(text)
 
     def recall(self, prompt: str | Prompt) -> Draft:
         """A message of the history back in the field. Its markers get numbers of this field."""
@@ -101,7 +104,7 @@ class Message(NamedTuple):
     shown: str  # on the screen, with the markers
     whole: str  # with what was pasted
     files: str  # those mentioned with @, as they follow the text; a paste mentions none
-    read: list[tuple[str, int]]  # (file, lines)
+    read: list[tuple[str, str]]  # (file, how much of it)
 
     @property
     def received(self) -> str:
@@ -109,14 +112,23 @@ class Message(NamedTuple):
         return self.whole if self.whole != self.shown else ""
 
 
-def used_pastes(draft: Draft, text: str) -> tuple[tuple[str, str], ...]:
+def used_pastes(draft: Draft, text: str, clean: Callable[[str], str]) -> tuple[tuple[str, str], ...]:
     """The pastes whose markers `text` has, with no key in them."""
-    return tuple((marker, masked(pasted)) for marker, pasted in draft.pasted if marker in text)
+    return tuple((marker, clean(pasted)) for marker, pasted in draft.pasted if marker in text)
 
 
 def message(root: Path, draft: Draft, text: str) -> Message:
     """`text` of the field ready to go: no key is in it."""
-    shown = masked(text)
-    full, read = attach_files(root, shown)
+    clean = cleaner()
+    shown = clean(text)
+    full, read = attach_files(root, shown, clean)
     # the files too: one that waits goes to the model as it is here
-    return Message(shown, masked(draft.whole(text)), masked(full.removeprefix(shown)), read)
+    return Message(shown, clean(draft.whole(text)), clean(full.removeprefix(shown)), read)
+
+
+def cleaner() -> Callable[[str], str]:
+    """Takes out the keys, and your secrets by their value."""
+    try:
+        return partial(without_secrets, secrets=secrets_of())
+    except (OSError, ValueError):  # no agent starts while they cannot be read, and the answer says so
+        return masked

@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 from collections.abc import Iterable, MutableSet
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any, Self
 
@@ -19,7 +20,7 @@ from pydantic_ai.toolsets import ToolsetTool, WrapperToolset
 from .bridge import Bridge, ServerSeen
 from .config import Gate
 from .env import Variable
-from .guardrails import masked
+from .guardrails import each_text, without_secrets
 from .hands import senders
 from .providers import provider_id
 from .sandbox import without_state
@@ -42,18 +43,8 @@ class Guarded(WrapperToolset[Any]):
     guest: bool = False  # Home in a turn another chat started: every call asks, and only for itself, as its reads
 
     def clean(self, value: Any) -> Any:
-        match value:
-            case str():
-                for v in self.secrets:
-                    value = value.replace(v.value, f"[REDACTED:{v.name}]")
-                return masked(value)
-            case dict():
-                return {self.clean(k): self.clean(v) for k, v in value.items()}
-            case list():
-                return [self.clean(v) for v in value]
-            case ToolReturn():
-                return self.clean(value.return_value)
-        return value
+        whole = value.return_value if isinstance(value, ToolReturn) else value
+        return each_text(whole, partial(without_secrets, secrets=tuple((v.name, v.value) for v in self.secrets)))
 
     async def __aenter__(self) -> Self:
         try:

@@ -15,7 +15,7 @@ from ..agent.mailbox import Mailbox
 from ..agent.project import look
 from ..agent.store import HOME_SESSION, TITLE_CHARS, load_session
 from .chat_list import COLORS
-from .chats import autosave, new_talk, open_chat, restored, switch, with_mail
+from .chats import autosave, new_talk, open_chat, read_whole, switch
 from .report import how_it_goes, state_text
 from .roles import HANDED_MODEL, role_model
 from .state import GOING, WAITS, Chat, Entry, Talk
@@ -40,17 +40,15 @@ def home_loaded(m: Chat, msg: HomeLoaded):
     if not any(t.home for t in m.talks):
         return m
     here, m = m.number, switch(m, HOME)
-    new, title, cut_turn = m.entries, m.title, (m.history if m.paused in (GOING, WAITS) else None)
-    m = m.set(entries=with_mail((), m.mail)) if msg.saved is None else m.set(**restored(m, msg.saved))
+    new, title, cut_turn = m.entries[m.early:], m.title, (m.history if m.paused in (GOING, WAITS) else None)
+    m = read_whole(m, msg.saved)
     if cut_turn is not None:  # the record was read first: its history is newer than the file
         m = m.set(history=cut_turn)
-    came = {e.text for e in new if e.role == "peer"}  # they may be in the file of the messages nobody read too
-    before = tuple(e for e in m.entries if e.role != "peer" or e.text not in came)
-    m = m.set(entries=before + new, title=title or m.title, loading=False,
-              unseen=here != HOME and bool(m.mail.left()))
+    m = m.set(title=title or m.title, unseen=here != HOME and bool(m.mail.left()))
     if msg.problem:
         m = m.add(Entry("error", msg.problem))
-    return switch(m, here), [autosave(m) if new or title else None, look_at_mail(HOME, m.mail) if came else None]
+    wrote = any(e.role == "peer" for e in new)
+    return switch(m, here), [autosave(m) if new or title else None, look_at_mail(HOME, m.mail) if wrote else None]
 
 
 def at_home(m: Chat) -> Chat:

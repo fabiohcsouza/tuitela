@@ -31,6 +31,7 @@ from .side.view import KEYS as SIDE_KEYS
 from .state import Chat
 from .tidy import KEYS as TIDY_KEYS
 from .update import update
+from .usage import KEYS as USAGE_KEYS
 
 README = Path(__file__).resolve().parents[3] / "README.md"
 CHAPTER, AFTER_CHAPTER = "**Chat** (", "**Games**"
@@ -47,6 +48,7 @@ PLACES = (
     ("a question of the assistant, many answers", MANY_KEYS),
     ("the changes /tidy proposes", TIDY_KEYS),
     ("the skills of a repository", FETCHED_KEYS),
+    ("the usage report (/usage)", USAGE_KEYS),
 )
 HINTS = (("the chat of a sub-agent", SIDE_KEYS), ("a form, such as that of a variable (alt+v)", FORM_KEYS))
 ARROWS = {"↑": "up", "↓": "down", "←": "left", "→": "right"}

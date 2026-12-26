@@ -209,9 +209,9 @@ def test_a_skill_is_called_with_its_name(root):
 
 
 def test_a_command_goes_before_a_skill_of_the_same_name(root):
-    skill("tokens")
-    t = chat(root, skills=commands_of(root)).type("/tokens").press("enter")
-    assert "input tokens" in t.model.entries[-1].text
+    skill("usage")
+    t = chat(root, skills=commands_of(root)).type("/usage").press("enter")
+    assert t.dialog is not None and not t.model.busy
 
 
 def test_commands_read_the_skills_that_are_on_and_nothing_else_of_yours(root):

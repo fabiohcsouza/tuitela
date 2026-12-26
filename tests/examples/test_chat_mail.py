@@ -167,6 +167,39 @@ def test_the_screen_opens_without_the_libraries_of_the_agent():
     assert done.returncode == 0, done.stderr
 
 
+PARTS = """
+import sys
+sys.path.insert(0, sys.argv[1])
+sys.set_lazy_imports_filter(lambda importer, _name, _names: importer.split(".", maxsplit=1)[0] in ("chat", "__main__"))
+sys.set_lazy_imports("all")
+import chat.agent.build, chat.ui.update
+from chat.agent import warm
+from pydantic_ai import messages
+
+chat.agent.build.__name__, chat.ui.update.__name__
+def under(kind):
+    return {kind}.union(*map(under, kind.__subclasses__()))
+
+def parts():
+    kinds = [k for name, k in vars(messages).items() if name.endswith("Part") and isinstance(k, type)]
+    return set().union(*map(under, kinds))
+
+warm.load_parts()
+before = parts()
+assert "anthropic" not in sys.modules and "fastmcp" not in sys.modules
+warm.load_libraries()
+assert "anthropic" in sys.modules
+assert parts() == before, parts() - before
+"""
+
+
+@pytest.mark.skipif(sys.version_info < (3, 15), reason="lazy imports are of Python 3.15")
+def test_every_part_a_conversation_can_have_is_known_before_it_is_read():
+    examples = Path(__file__).parents[2] / "examples"
+    done = subprocess.run([sys.executable, "-c", PARTS, str(examples)], capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr
+
+
 @pytest.mark.skipif(sys.version_info < (3, 15), reason="lazy imports are of Python 3.15")
 def test_a_saved_part_of_the_harness_comes_back_as_itself():
     snapshot = MemorySnapshotPart(content="notes", source=ModelSource(author="agent"), scope_hash="a", memory_id="b")

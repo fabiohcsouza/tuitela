@@ -13,7 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic_ai import Agent
 from pydantic_ai.usage import UsageLimits
 
-from .guardrails import MASK, masked
+from .env import secrets_of
+from .guardrails import MASK, without_secrets
 from .notes import (
     FIRST,
     Note,
@@ -34,7 +35,7 @@ from .trace import hunks
 
 READ = "reviewed.json"  # in the notebook of a project: conversation -> how many of its messages were read
 OLD_DAYS = 60  # without being written or read, a note is proposed for the archive
-SAID_CHARS = 20_000  # of each conversation: its end, where things were settled
+SAID_CHARS = 20_000  # of each conversation in one review; the next one goes on from there
 ALL_CHARS = 200_000  # of a review; the conversations left are for the next one
 NOTE_CHARS = 8_000
 REQUESTS = 5  # a review makes, when its answers have the wrong shape
@@ -82,22 +83,41 @@ class Reviewed:
     error: str = ""
     asked: bool = True  # by you, not by itself
     by: str = ""  # the model that reviewed, when it is not that of the conversation
+    more: int = 0  # conversations with a part still to read
 
 
-def unread(root: Path, open_ones: frozenset[str]) -> tuple[list[str], dict[str, int]]:
-    """The text of the conversations of a project that ended and were not read, the newest first, and their sizes."""
-    seen, texts, read, room = kept(memory_dir(root) / READ), [], {}, ALL_CHARS
+def unread(root: Path, open_ones: frozenset[str]) -> tuple[list[str], dict[str, int], int]:
+    """What was not read of the conversations of a project that ended, the newest first; how far each one is read now;
+    and how many have more to read."""
+    seen, texts, read, room, more = kept(memory_dir(root) / READ), [], {}, ALL_CHARS, 0
     for name, messages in ended_sessions(root):
         if name in open_ones or seen.get(name) == len(messages):
             continue
-        said = "\n\n".join(f"{who}: {text}" for who, text in messages if who in ("user", "assistant"))[-SAID_CHARS:]
+        # shortcut: after /clear, one that grew past what was read goes on from there, keep the id of a message then
+        start = seen.get(name, 0) if seen.get(name, 0) < len(messages) else 0
+        said, end = part(messages, start)
+        if len(said) > room:
+            more += 1
+            continue
         room -= len(said)
-        if room < 0:
-            break
-        read[name] = len(messages)
+        more += end < len(messages)
+        read[name] = end
         if said:
             texts.append(f"<conversation>\n{said}\n</conversation>")
-    return texts, read
+    return texts, read, more
+
+
+def part(messages: Sequence[tuple[str, str]], start: int) -> tuple[str, int]:
+    """The messages from `start` that fit in a review, and where the next one begins."""
+    lines, room = [], SAID_CHARS
+    for i, (who, text) in enumerate(messages[start:], start):
+        line = f"{who}: {text}"[:SAID_CHARS] if who in ("user", "assistant") else ""
+        if len(line) > room:
+            return "\n\n".join(lines), i
+        room -= len(line)
+        if line:
+            lines.append(line)
+    return "\n\n".join(lines), len(messages)
 
 
 def note_text(note: Note, text: str) -> str:
@@ -131,17 +151,18 @@ def review(model: Any, root: Path, open_ones: frozenset[str], *, least: int = 0,
     async def run() -> Reviewed:
         asked = not least
         try:
-            texts, read = await asyncio.to_thread(unread, root, open_ones)
+            texts, read, more = await asyncio.to_thread(unread, root, open_ones)
             if len(read) < least:
                 return Reviewed(root, asked=asked)
             notes = {note: read_note(root, note) for note in notes_of(root)}
             if not texts and len(notes) < 2:  # nothing to read, nothing to merge
-                return Reviewed(root, useful(root, notes, ()), read, asked=asked)
+                return Reviewed(root, useful(root, notes, ()), read, asked=asked, more=more)
             agent = Agent(model, output_type=list[NoteChange], instructions=INSTRUCTIONS, retries=2)
             prompt = "\n\n".join((*(note_text(*note) for note in notes.items()), *texts))
-            result = await agent.run(masked(prompt), usage_limits=UsageLimits(request_limit=REQUESTS))
+            result = await agent.run(without_secrets(prompt, secrets_of()),
+                                     usage_limits=UsageLimits(request_limit=REQUESTS))
             tokens = counted_tokens(result.usage)
-            return Reviewed(root, useful(root, notes, result.output), read, tokens, asked=asked, by=by)
+            return Reviewed(root, useful(root, notes, result.output), read, tokens, asked=asked, by=by, more=more)
         except Exception as e:  # noqa: BLE001 - any failure is shown in the conversation
             return Reviewed(root, error=error_text(e, model), asked=asked)
 

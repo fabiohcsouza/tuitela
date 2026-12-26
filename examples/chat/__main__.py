@@ -26,14 +26,14 @@ if sys.version_info >= (3, 15):  # the libraries of the agent take seconds to lo
     sys.set_lazy_imports("all")
 
 from chat.agent.config import MODEL, MODEL_ENV, ROOT
-from chat.agent.home import load_home
 from chat.agent.mailbox import Mailbox
 from chat.agent.models import fetch_models
 from chat.agent.project import look
 from chat.agent.providers import load_providers
-from chat.agent.resume import Shelf, load_open
+from chat.agent.resume import Shelf, see_open
 from chat.agent.sandbox import state_problem
 from chat.agent.store import archive_project, load_model, load_prefs, load_prompts, new_session_id, state_dir
+from chat.agent.usage import look_now
 from chat.agent.warm import load_libraries
 from chat.ui import closing
 from chat.ui.commands import exit_question
@@ -61,8 +61,8 @@ def main() -> None:
                  mail=Mailbox(session), prefs=prefs, servers=known_servers(), intro=True,
                  entries=(Entry("error", error),) if error else (), others=(home,) if home else (), manual=app_help,
                  **look(ROOT))
-    init = [archive_project(ROOT, archived=False), load_home if home else None, load_libraries,
-            load_open(shelf), *map(fetch_models, providers)]
+    init = [archive_project(ROOT, archived=False), see_open(shelf), load_libraries, look_now,
+            *map(fetch_models, providers)]
     app = App(at_home(model), update, view, init=init,
               keys=AppKeys(quit=("ctrl+c",)), confirm_quit=exit_question, hover=True, select=True, border="square",
               settings=state_dir() / "look.json")

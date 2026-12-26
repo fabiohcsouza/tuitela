@@ -138,10 +138,23 @@ def stopped_at_limit(entries: tuple[Entry, ...]) -> bool:
     return last is not None and last.role == "error" and last.text.startswith(LIMIT)
 
 
+def shown_again(saved: tuple[dict, ...]) -> tuple[Entry, ...]:
+    return tuple(Entry(**{k: e[k] for k in SAVED_FIELDS if k in e}) for e in saved)
+
+
+def read_whole(m: Chat, saved: SessionLoaded | None) -> Chat:
+    """The conversation on the screen, now that all of it is read: what arrived meanwhile comes after."""
+    new, scroll = m.entries[m.early:], m.scroll
+    m = m.set(entries=with_mail((), m.mail)) if saved is None else m.set(**restored(m, saved))
+    came = {e.text for e in new if e.role == "peer"}  # they may be in the file of the messages nobody read too
+    before = tuple(e for e in m.entries if e.role != "peer" or e.text not in came)
+    return m.set(entries=before + new, scroll=scroll, loading=False, early=0)
+
+
 def restored(m: Chat, saved: SessionLoaded) -> dict[str, Any]:
     """The fields of a conversation that come from its file."""
     tokens = saved.usage.get("tokens") or (0, 0)
-    entries = tuple(Entry(**{k: e[k] for k in SAVED_FIELDS if k in e}) for e in saved.entries)
+    entries = shown_again(saved.entries)
     mail = Mailbox(saved.id)
     return {"entries": with_mail(entries, mail), "history": saved.history, "session": saved.id, "title": saved.title,
             "scroll": 0, "mail": mail, "handed": saved.handed,

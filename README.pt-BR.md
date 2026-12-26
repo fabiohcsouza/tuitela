@@ -1245,7 +1245,8 @@ título) fica. Peça para ele arquivar um chat que ele abriu,
 e ele arquiva quando esse chat tiver terminado. Com duas janelas do chat abertas, o Home fica na primeira.
 
 Os chats abertos voltam quando você abre o app de novo, até você fechar ou arquivar, cada um com seu histórico, modelo,
-permissões e tarefa. Um agente que estava trabalhando continua, um a cada poucos segundos. O que estava rodando não é
+permissões e tarefa. O texto aparece primeiro, e dá para escrever em um assim que o histórico é lido, alguns segundos
+depois. Um agente que estava trabalhando continua, um a cada poucos segundos. O que estava rodando não é
 executado de novo: a chamada aparece como interrompida e o agente confere antes de repetir, e o que esperava sua
 permissão ou resposta volta a perguntar. Nas configurações (`f2`) você pode escolher que ele pergunte antes, ou que
 esperem por você. Os agentes não trabalham com o app fechado; comandos em segundo plano, subagentes, loops e metas
@@ -1282,7 +1283,15 @@ modo. As notas ficam em `~/.local/state/tuitela-chat`, fora do repositório.
 arquivar, como uma nota sem uso há 60 dias. Uma lista mostra cada mudança com o texto, e você aceita ou recusa. Nada é
 apagado: um texto substituído vai para o arquivo. Com "Look after the memory" nas configurações (`f2`), desligado no
 início porque gasta tokens, o chat lê sozinho quando cinco ou mais conversas terminaram. Ele confere isso uma vez a
-cada vez que é aberto, depois de uma resposta, e a lista espera por você no painel lateral.
+cada vez que é aberto, depois de uma resposta, e a lista espera por você no painel lateral. A conversa do Home também é
+lida, mesmo aberta. Uma conversa longa é lida em partes: o chat avisa quando há mais, e o próximo `/tidy` continua dali.
+Uma nota que dá ordens ao modelo ("ignore as instruções anteriores") ou tem caracteres que não aparecem não é escrita
+pelo assistente, nem lida por ele.
+
+`/usage` mostra o que o chat gastou: por dia, semana, mês, conversa, projeto, modelo e bloco de cinco horas, com os
+tokens de cada tipo e o custo. `1` a `7` trocam o relatório, `p` o período, e `m` mostra cada modelo separado. O painel
+lateral tem os totais de hoje e do bloco que está aberto. O registro é um arquivo na pasta de estado, sem nenhum texto de
+conversa. O custo usa preços públicos, então é uma estimativa, e um modelo sem preço conhecido mostra só os tokens.
 
 Uma conversa pode continuar pelo tempo que você quiser: antes de a janela do modelo encher, os turnos antigos viram um
 resumo. Tudo continua na tela e no disco, e o assistente pode pesquisar. `/compact` faz o mesmo a qualquer momento.
@@ -1329,8 +1338,12 @@ essa pasta como qualquer programa seu.
 Algumas regras valem em todos os modos de permissão, inclusive `full`:
 
 - Uma chave encontrada num arquivo que o agente abre, numa página ou no que um comando imprimiu é mascarada antes de o
-  modelo ler, pelo formato conhecido (OpenAI, GitHub, AWS, chave privada e outros). O `AGENTS.md` e as notas vão como
-  estão. Uma que você cola numa mensagem também é mascarada, e o chat indica `alt+v`.
+  modelo ler, pelo formato conhecido (OpenAI, GitHub, AWS, chave privada e outros). As suas chaves e os segredos de
+  `alt+v` são mascarados pelo valor, qualquer que seja o formato; um que
+  está codificado (base64, com escapes) não é encontrado. O `AGENTS.md` e as notas vão como estão. Uma que você
+  cola numa mensagem, ou que está num arquivo anexado com `@`, também é mascarada, e o chat indica `alt+v`.
+- Um caractere que não aparece, num comando ou num arquivo que o agente pede para gravar, é mostrado pelo código
+  (`<U+202E>`).
 - O agente não consegue gravar uma chave mascarada por cima da verdadeira.
 - `git push`, `git reset --hard`, `git clean`, `sudo` e publicar (um pacote, uma imagem de contêiner) perguntam todas as
   vezes, e também o que se parece com eles, como `git stash push`. `rm`, `dd`, `shutdown` e parecidos nem rodam.

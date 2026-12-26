@@ -21,7 +21,7 @@ from pydantic_ai.messages import (
 from pydantic_ai_harness.peers import PeerMessagePart
 
 from .mailbox import Mailbox
-from .store import HOME_SESSION, SessionLoaded, load_session, session_saved, state_dir
+from .store import HOME_SESSION, SessionLoaded, entries_of, load_session, session_saved, state_dir
 
 if os.name == "nt":
     import msvcrt
@@ -83,6 +83,7 @@ class Shelf:
     def __init__(self) -> None:
         self.locks: dict[str, Any] = {}
         self.written: dict[str, dict] = {}
+        self.closed: set[str] = set()  # while the others were still being read
         self.loaded = True  # False from `load_open` until the chats it read are back
 
     def claim(self, session: str) -> bool:
@@ -106,11 +107,13 @@ class Shelf:
         return True
 
     def keep(self, session: str, record: dict) -> None:
+        self.closed.discard(session)  # opened again
         if self.written.get(session) != record and self.claim(session) and write_json(record_path(session), record):
             self.written[session] = record
 
     def forget(self, session: str) -> None:
         """The chat was closed: it does not come back."""
+        self.closed.add(session)
         if self.claim(session):
             record_path(session).unlink(missing_ok=True)
             run_path(session).unlink(missing_ok=True)
@@ -134,6 +137,20 @@ class Left:
 @dataclass(frozen=True)
 class OpenLoaded:
     chats: tuple[Left, ...]
+
+
+@dataclass(frozen=True)
+class Seen:
+    """What the screen shows of a chat while the rest of it is read."""
+
+    session: str
+    record: dict
+    entries: tuple[dict, ...]
+
+
+@dataclass(frozen=True)
+class OpenSeen:
+    chats: tuple[Seen, ...]
 
 
 def read_left(session: str, record: dict) -> Left:
@@ -167,17 +184,36 @@ def read_already(session: str, history: tuple) -> None:
         asyncio.run(acknowledge())
 
 
+def records() -> list[tuple[str, dict]]:
+    """The chats that were open, in the order of their tabs."""
+    found = [(p.stem, read_json(p)) for p in open_dir().glob("*.json")]
+    return sorted(((session, record) for session, record in found if record), key=lambda item: number_of(item[1]))
+
+
+def see_open(shelf: Shelf):
+    """Cmd: what was said in the chats that come back, before the libraries that read their history are there.
+    `load_open` follows it."""
+
+    shelf.loaded = False
+
+    def run() -> OpenSeen:
+        kept = dict(records())
+        kept.setdefault(HOME_SESSION, {})
+        return OpenSeen(tuple(Seen(session, record, entries_of(session)) for session, record in kept.items()
+                              if session == HOME_SESSION or shelf.claim(session)))
+
+    return run
+
+
 def load_open(shelf: Shelf):
     """Cmd: the chats that were open and no other window has, in the order of their tabs."""
 
     shelf.loaded = False
 
     def run() -> OpenLoaded:
-        found = [(p.stem, read_json(p)) for p in open_dir().glob("*.json")]
-        found.sort(key=lambda item: number_of(item[1]))
         chats = []
-        for session, record in found:
-            if record and shelf.claim(session):
+        for session, record in records():
+            if session not in shelf.closed and shelf.claim(session):
                 try:
                     chats.append(read_left(session, record))
                 except Exception as e:  # noqa: BLE001 - one broken chat must not keep the others from coming back

@@ -73,7 +73,7 @@ from .config import (
 from .copied import Lends
 from .counted import Counted
 from .crew import NO_CHOICE, Crew
-from .env import env_text, in_effect, variables
+from .env import env_text, in_effect, secrets_of, variables
 from .errors import TOOL_RETRIES, ForgivingTools
 from .goals import Purse, Work, finish_tool
 from .grants import allowed_commands
@@ -97,7 +97,7 @@ from .roster import ASSISTANT, HOME_CHAT, main_text, roster
 from .shell import RUN, secret_tools, shell
 from .skills import Known, skills_for
 from .team import members, team
-from .terminal import TOLD, secrets_of, terminal_tool
+from .terminal import TOLD, terminal_tool
 from .trace import Trace, Written
 from .vault import AUTH_FILE
 from .workspace import ProjectWorkspace
@@ -212,8 +212,8 @@ def watch(bridge: Bridge, root: Path, more: list, who: str) -> list:
     and the limit of money."""
     store = NumberedPlanStore()  # its own list, one for the agent built here
     spent = [one for one in more if isinstance(one, Ceiling | Purse)]
-    return [*more, *guardrails(), ForgivingTools(), planning(store, sub=True), PlanReminders(store, spent=spent),
-            Trace(bridge, root, who)]
+    return [*more, *guardrails(secrets_of()), ForgivingTools(), planning(store, sub=True),
+            PlanReminders(store, spent=spent), Trace(bridge, root, who)]
 
 
 def told(mine: list[str], about_env: str, skills: Known, commands: bool) -> list[str]:
@@ -272,7 +272,8 @@ def home_hand(root: Path, model: Any, tool: str, chats: tuple[str, ...] | None, 
         *([shell(in_effect(variables(root)), tools=(RUN,))] if tool == RUN else []),
         *guards(bridge=bridge, mode=gate, remembered=set() if guest else remembered, root=root, where=str(root),
                 allowed=allowed_commands(root) if yours else (), chats=chats),
-        *hooks, *guardrails(), HandleDeferredToolCalls(handler=bridge.approve_other, id="other_approvals"),
+        *hooks, *guardrails(secrets_of()),
+        HandleDeferredToolCalls(handler=bridge.approve_other, id="other_approvals"),
         Written(bridge, root, full=True),
     ])
 
@@ -323,7 +324,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
         instructions=[text for text in (*main, TOLD if sees else "", DATA, MEMORY, ABOUT_THE_PAST, *mine,
                                         work.told if work else "") if text],
         tools=[*([] if WEB in off else [search_tool()]), past_tool(said), show_tool(bridge), *tools,
-               *([terminal_tool(bridge, secrets_of(root))] if sees else []),
+               *([terminal_tool(bridge, secrets_of())] if sees else []),
                *([work_tool(work, bridge)] if work else [])],
         toolsets=server_tools(root, known, bridge, mode=mode, remembered=remembered, off=off, guest=guest),
         capabilities=[
@@ -332,7 +333,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
             AskUser(answerer=bridge.answer),
             *ask_first(),
             *hooks,
-            *guardrails(),
+            *guardrails(secrets_of()),
             HandleDeferredToolCalls(handler=bridge.approve_other, id="other_approvals"),
             *helpers,
             *skills.ability,

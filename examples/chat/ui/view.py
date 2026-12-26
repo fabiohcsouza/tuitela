@@ -64,8 +64,8 @@ from .mentions import MENTIONED
 from .queue import queue_rows
 from .settings.view import settings_view
 from .side.view import side_view
-from .sidebar import compact, sidebar
-from .state import ARTIFACT, RUNNING, Chat, Entry, counted
+from .sidebar import sidebar
+from .state import ARTIFACT, RUNNING, Chat, Entry, compact, counted
 from .status import plan_box, status_row
 from .tabs import tabs
 from .terminal import run_here, terminal_pane

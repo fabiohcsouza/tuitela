@@ -17,7 +17,7 @@ class Queued:
     id: int
     shown: str  # what you wrote, with keys masked
     full: str  # what the agent gets: also the files you mentioned
-    read: tuple[tuple[str, int], ...] = ()  # (file, lines) read for it
+    read: tuple[tuple[str, str], ...] = ()  # (file, how much of it) read for it
     received: str = ""  # the whole text, when `shown` has markers of pastes
     pasted: tuple[tuple[str, str], ...] = ()  # (marker, text), to edit it
 

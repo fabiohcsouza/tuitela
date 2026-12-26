@@ -23,6 +23,7 @@ from ..agent.providers import Provider, provider_of
 from ..agent.servers import Server
 from ..agent.skills import Skill
 from ..agent.store import Prompt
+from ..agent.usage import UsedNow
 from .draft import Draft
 
 WORKING = "Working"
@@ -45,6 +46,14 @@ T = TypeVar("T", bound="Talk")
 def counted(n: int, noun: str) -> str:
     """"1 line", "2 lines", "1,200 lines"."""
     return f"{n:,} {noun}{'' if n == 1 else 's'}"
+
+
+def compact(n: int) -> str:
+    """330300 -> 330.3K, 1000000 -> 1M."""
+    for size, unit in ((1_000_000, "M"), (1_000, "K")):
+        if n >= size:
+            return f"{n / size:.1f}".removesuffix(".0") + unit
+    return str(n)
 
 
 def lasted(seconds: float) -> str:
@@ -219,6 +228,7 @@ class Talk(Model):
     # run
     busy: bool = False
     loading: bool = False  # what was said is still being read: until then nothing is written to its file
+    early: int = 0  # its messages that already show while it loads: the file has them too
     run: int = 0  # no two conversations share a run: it says whose each message of an agent is
     term: Any = None  # TerminalState of the shell pane, in this folder; None until it is first opened
     term_open: bool = False  # the pane is showing
@@ -352,6 +362,7 @@ class Chat(Talk):
     hearing: bool = False  # it is starting, or being written down
     prefs: Prefs = Prefs()
     shelf: Any = None  # the `Shelf` that keeps the open chats for the next start; None keeps nothing
+    used: UsedNow = UsedNow()  # today, by every chat
     tidying: bool = False  # the conversations that ended are being read
     reviewed: Any = None  # the `Reviewed` whose changes to the notes wait for you
     tended: frozenset = frozenset()  # projects whose conversations were read by themselves since the chat opened

@@ -6,6 +6,9 @@ change in any minor version.
 ## [Unreleased]
 
 ### Added
+- Chat: `/usage` reports tokens and cost by day, week, month, conversation, project, model and block of five hours, and
+  the side panel shows the totals of today and of the open block. It takes the place of `/tokens`.
+- Chat: `/tidy` also reads the conversation of Home, and goes on in a long conversation from where it stopped.
 - Chat: Home reads, searches and edits files and runs short commands in the projects you have opened, under the
   guards of each one, and hands out only the long tasks. In a turn another chat started these are `read-only`,
   and each read of a project and every command asks you first, for that call alone.
@@ -136,6 +139,16 @@ change in any minor version.
   and the welcome card goes away with the first message.
 
 ### Fixed
+- A selection made with the mouse no longer ends the app with an `IndexError` when the terminal gets smaller.
+- Chat: the conversations show about two seconds after the app opens. They waited for all the libraries of the agent,
+  more than ten seconds; now their text comes first and their history a few seconds later.
+- Chat: your keys and the secrets of `alt+v` are masked by value in what the tools give the model, in your messages,
+  notes and goals, and in the files you attach, also when they have no known shape.
+- Chat: a file attached with `@` that is cut says how much of it went, and a request shows the characters that do not
+  show as their codes.
+- Chat: a conversation that cannot be saved says so, also when the app closes. Before, it failed in silence.
+- Chat: notes that give orders to the model or hide text are neither written by the assistant nor read by it.
+- Chat: `tree -L +9` and `du -d 0x9` ask before running, as other depths past the limit do.
 - Chat: the window of a sub-agent scrolls with the wheel, the keys and its scrollbar; the wheel scrolled the
   conversation behind it, also with the settings open. It stays put while the sub-agent writes, and closing it gives
   the focus back to where it was.

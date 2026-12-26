@@ -14,8 +14,7 @@ from tuitela.layout.overlay import BACKDROP
 
 from ...agent.build import resolve_model
 from ...agent.copied import repaired
-from ...agent.guardrails import masked
-from ...agent.prices import Limits, turn_cost
+from ...agent.prices import Limits
 from ...agent.request import Request
 from ...agent.stream import SAID, Done, Failed, ask
 from ...agent.stream import STOPPED as ENDED_BY_YOU
@@ -25,9 +24,10 @@ from ..config import HOME_KEY
 from ..draft import Message, message
 from ..entries import joined, latest
 from ..home import cmd_home
-from ..state import BROKEN, DONE, RUNNING, STOPPED, Chat, Entry, Task, counted
+from ..state import BROKEN, DONE, RUNNING, STOPPED, Chat, Entry, Task
 from ..tasks import change_task, stop_task
 from ..turns import task_limits
+from ..usage import charge
 
 side = Update()
 
@@ -62,7 +62,7 @@ def write(m: Chat, text: str):
     task, said = m.agent, message(m.root, m.aside.draft, text.strip())
     if not said.shown:
         return m
-    full = masked(said.whole + said.files)  # with the files: no agent gets a key
+    full = said.whole + said.files
     if task.state == RUNNING:
         if task.token is not None:
             return m, fx.toast("it is still answering: enter again when it ends")
@@ -76,7 +76,7 @@ def write(m: Chat, text: str):
 
 
 def sent(m: Chat, task: Task, said: Message) -> Chat:
-    lines = [Entry("read", name, counted(n, "line")) for name, n in said.read]
+    lines = [Entry("read", name, part) for name, part in said.read]
     wrote = Entry("user", said.shown, received=said.received)
     m = change_task(m, task.id, entries=(*task.entries, wrote, *lines))
     return m.set(aside=m.aside.set(draft=m.aside.draft.clear()))
@@ -115,13 +115,11 @@ def follow_up(m: Chat, task: Task, msg):
     if not isinstance(msg, (Done, Failed)):
         return None
     i, o = msg.tokens[:2]
-    known = m.limits.get(task.model, Limits())
-    m = m.set(tokens=(m.tokens[0] + i, m.tokens[1] + o),
-              cost=m.cost + turn_cost(msg.tokens, known, msg.apart, m.limits))
+    m, paid = charge(m.set(tokens=(m.tokens[0] + i, m.tokens[1] + o)), task.model, msg.tokens, msg.apart)
     state, entries = DONE, task.entries
     if isinstance(msg, Failed):
         state = STOPPED if msg.error == ENDED_BY_YOU else BROKEN
         entries = (*entries, Entry("error", msg.error))
     m = change_task(m, task.id, state=state, entries=entries, token=None, history=msg.history or task.history,
                     ended=time.monotonic())
-    return m, autosave(m)
+    return m, [paid, autosave(m)]

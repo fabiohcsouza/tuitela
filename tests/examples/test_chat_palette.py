@@ -61,8 +61,8 @@ def test_an_option_runs_and_the_prompt_stays():
     t = make_tester(draft=Draft("half a question"))
     t.press("ctrl+p")
     assert "Configuration" in t.screen()
-    t.type("tokens").press("enter")
-    assert t.dialog is None and "input tokens" in t.model.entries[-1].text
+    t.type("debug").press("enter")
+    assert t.dialog is None and t.model.debugging
     assert t.model.draft.value == "half a question"
 
 

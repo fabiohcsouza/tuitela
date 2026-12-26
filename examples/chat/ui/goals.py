@@ -10,7 +10,7 @@ from tuitela import Form, FormItem, FormState, Modal, Model, Row, Text, Viewport
 from ..agent.bridge import GoalMet
 from ..agent.config import MODES
 from ..agent.goals import ALONE, Work
-from ..agent.guardrails import masked
+from .draft import cleaner
 from .state import Chat, Entry, Quest, counted
 from .turns import begin
 
@@ -74,7 +74,7 @@ def cmd_goals(m: Chat, _arg: str = ""):
 def start(m: Chat, values: dict | None = None):
     if not values or not m.idle:
         return m
-    goals = tuple(line.strip() for line in masked(values["goals"]).splitlines() if line.strip())
+    goals = tuple(line.strip() for line in cleaner()(values["goals"]).splitlines() if line.strip())
     dollars = values["dollars"].strip()
     m = m.add(Entry("user", "\n".join(goals)))
     return next_turn(m.set(woken=0, scroll=0, quest=Quest(

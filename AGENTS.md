@@ -167,7 +167,8 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   folder nor the sockets of the session and of tmux, and the chat does not start with a link on the way to that folder
   or in it: a command could change what is behind one (`agent/sandbox.py`). An MCP server (`agent/servers.py`) is on
   only for the projects where the person turned it on, never from a file of the project, and gets only the variables
-  named in its form. What holds in every mode is in `agent/guardrails.py`: keys masked before the model reads them, no
+  named in its form. What holds in every mode is in `agent/guardrails.py`: keys masked before the model reads them (by
+  shape, and by value for the keys and secrets the person keeps, also in what they write and attach), no
   masked key written back, what cannot be undone asks (`IRREVERSIBLE`, rules of the harness, never with "don't ask
   again"). The hooks and instructions of the user are in `tuitela-own` in the state folder; the agent's file tools
   refuse it, a link in it stops the turn, and hooks are never loaded from the project. A recording (`agent/voice.py`) starts only when the person asks, goes only to a provider they added, and is deleted

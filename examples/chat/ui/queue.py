@@ -7,9 +7,8 @@ from functools import partial
 from tuitela import Clickable, Col, Row, Text, fx
 
 from ..agent.bridge import Delivered
-from ..agent.guardrails import masked
 from .chats import autosave
-from .draft import message, used_pastes
+from .draft import cleaner, message, used_pastes
 from .state import Chat, Entry, counted
 from .turns import begin
 
@@ -27,8 +26,8 @@ def told(m: Chat, items) -> Chat:
     """The messages the agent got, in the conversation."""
     for q in items:
         m = m.add(Entry("user", q.shown, received=q.received))
-        for name, lines in q.read:
-            m = m.add(Entry("read", name, counted(lines, "line")))
+        for name, part in q.read:
+            m = m.add(Entry("read", name, part))
     return synced(m).set(woken=0, scroll=0)
 
 
@@ -84,9 +83,9 @@ def edited(m: Chat, text: str, *, id: int):
     draft = m.draft.set(pasted=(*m.draft.pasted, *(q.pasted if q else ())))  # its markers win
     sent = message(m.root, draft, typed)
     if m.outbox.change(id, shown=sent.shown, full=sent.whole + sent.files, read=tuple(sent.read),
-                       received=sent.received, pasted=used_pastes(draft, typed)):
+                       received=sent.received, pasted=used_pastes(draft, typed, cleaner())):
         return synced(m)
-    gone = synced(m).set(draft=draft.set_text(masked(typed)))
+    gone = synced(m).set(draft=draft.set_text(cleaner()(typed)))
     return gone, fx.toast(f"{GONE}: your new text is in the field")
 
 
