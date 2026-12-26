@@ -5,6 +5,11 @@ One entry per work session, newest first. What each release changed for users is
 
 ## 2026-12-26
 
+- Did (chat): limits of a task (`agent/limits.py`) and tool errors (`agent/errors.py`). The causes: no `usage_limits`,
+  so the library's 50 requests held, counted together with the sub-agents; and one retry per tool, after which
+  `UnexpectedModelBehavior` ended the run.
+- Checked: `tests/examples/test_chat_limits.py` over fake models and `task check`. Not tried with a real model.
+
 - Did: review of the join, with two fixes. A project that holds the state folder of the chat (the home folder) closes
   the whole of it to the file tools: in `edit` mode `prefs.json` was written without asking. A turn of another chat
   whose mode you raise reads no more messages.

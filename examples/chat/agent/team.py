@@ -25,6 +25,7 @@ from pydantic_ai_harness.sub_agents import (
 
 from .copied import Borrows
 from .crew import Crew
+from .errors import TOOL_RETRIES
 from .roster import Member
 from .tasks import TaskAssigned, TaskDetached, TaskEnded
 
@@ -50,6 +51,7 @@ def members(guards: Callable[[str], list], watch: Callable[[str], list], told: C
     own = {who: models[name] for who, name in crew.own if name in models}
     return [Agent(own.get(who.name, models.get(crew.rest)), name=who.name, description=who.about,
                   instructions=[who.instructions, *told(who.writes)], tools=secrets(who.name) if who.writes else [],
+                  retries={"tools": TOOL_RETRIES},
                   capabilities=[RepoContext(), *tools(who, guards, files, shell), *watch(who.name), Borrows()])
             for who in staff]
 
@@ -58,7 +60,7 @@ def team(agents: Sequence[Agent], crew: Crew, models: Mapping[str, Any]) -> SubA
     """What the assistant gives work with: `agents` are the `members`."""
     menu = {name: ModelOption(models[name], description=about or None) for name, about in crew.menu}
     helpers = [SubAgent(agent, timeout_seconds=TIMEOUT) for agent in agents]
-    return SubAgents(agents=helpers, models=menu, contain_errors=True,
+    return SubAgents(agents=helpers, models=menu, contain_errors=True, tool_retries=TOOL_RETRIES,
                      task_control=TaskControl(max_running_tasks=MAX_RUNNING, forward_events=True))
 
 

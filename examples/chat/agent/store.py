@@ -22,6 +22,7 @@ from typing import Any, NamedTuple
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 from pydantic_ai_harness.planning import PlanItem
 
+from .config import LIMIT
 from .warm import load_libraries
 
 MAX_PROMPTS = 500
@@ -271,6 +272,8 @@ def how_it_ended(session_id: str) -> str:
         return f"{where} by the user before it ended"
     if last[1] in ("stopped", CUT):
         return f"{where} by the user before it ended: {last[1]}"
+    if last[1].startswith(LIMIT):
+        return f"{where}, not finished: it {last[1]}"
     return f"{where} after it failed: {last[1]}"
 
 

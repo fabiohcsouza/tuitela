@@ -48,7 +48,6 @@ from pydantic_ai_harness import (
     Permissions,
     Planning,
     RepoContext,
-    WrapUpAtLimits,
 )
 from pydantic_ai_harness.peers import Peers
 from pydantic_ai_harness.permissions import PermissionRule, ask_permissions
@@ -61,17 +60,20 @@ from .config import (
     ASKS_COMMANDS,
     COMMANDS,
     DATA,
+    DEFAULT_LIMITS,
     FILE_WRITES,
     MEMORY,
     SEARCH_RESULTS,
     TERMINAL,
     WEB,
     Gate,
+    TaskLimits,
 )
 from .copied import Lends
 from .counted import Counted
 from .crew import NO_CHOICE, Crew
 from .env import env_text, in_effect, variables
+from .errors import TOOL_RETRIES, ForgivingTools
 from .goals import Purse, Work, finish_tool
 from .grants import allowed_commands
 from .guardrails import final_rules, guardrails
@@ -79,6 +81,7 @@ from .home import archive_tool, menu_text, projects_text, rename_tool, start_too
 from .hooks import load_hooks
 from .lasting import ABOUT_THE_PAST, past_tool, shortening
 from .library import OWN
+from .limits import Ceiling, Stretch
 from .loop import loop_tool
 from .mail import Office
 from .mcp import server_tools
@@ -200,7 +203,7 @@ def hook_said(bridge: Bridge, text: str) -> None:
 def watch(bridge: Bridge, root: Path, more: list, who: str) -> list:
     """What goes on a sub-agent as on the assistant: the record of what it does, the guardrails and `more`, your hooks
     and the limit of money."""
-    return [*more, *guardrails(), Trace(bridge, root, who)]
+    return [*more, *guardrails(), ForgivingTools(), Trace(bridge, root, who)]
 
 
 def told(mine: list[str], about_env: str, skills: Known, commands: bool) -> list[str]:
@@ -220,13 +223,14 @@ def staff(ask_first: Callable[[str], list], more: list, bridge: Bridge, root: Pa
                    partial(secret_tools, known, bridge), files, crew, bridge.models, roster(root))
 
 
-def build_member(name: str, bridge: Bridge, *, mode: str | Gate, remembered: MutableSet, root: Path) -> Agent:
+def build_member(name: str, bridge: Bridge, *, mode: str | Gate, remembered: MutableSet, root: Path,
+                 limits: TaskLimits = DEFAULT_LIMITS) -> Agent:
     """A sub-agent alone, for you to go on talking with it after the work the assistant gave it."""
     ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered, root=root)
     # the folder comes from the assistant, when it is the one that starts it
     skills = skills_for(root)
     more = [ProjectWorkspace(root, shown=skills.folders), *load_hooks(root, partial(hook_said, bridge))]
-    crowd = staff(ask_first, more, bridge, root, NO_CHOICE, skills)
+    crowd = staff(ask_first, [*more, Ceiling(limits, bridge)], bridge, root, NO_CHOICE, skills)
     bridge.allowed = allowed_commands(root)  # you are the one who talks with it
     found = next((agent for agent in crowd if agent.name == name), None)
     if found is None:
@@ -248,7 +252,8 @@ def listed(root: Path, inbox: Any) -> tuple[str, ...]:
 def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: MutableSet, root: Path,
                 session: str = "new", inbox: Any = None, said: tuple[tuple[str, str], ...] = (), window: int = 0,
                 work: Work | None = None, projects: tuple[Path, ...] | None = None, crew: Crew = NO_CHOICE,
-                off: tuple[str, ...] = (), manual: Callable[[str], str] | None = None) -> Agent:
+                off: tuple[str, ...] = (), manual: Callable[[str], str] | None = None,
+                limits: TaskLimits = DEFAULT_LIMITS) -> Agent:
     """One agent per question: the bridge (queue of requests to the screen) belongs to that run. `session` and
     `inbox` are those of the conversation, for the other agents to write to it; `said`, `window` and `work` are in
     `stream.Request`. `projects`: only for the chat that is always there, those it can hand a task to. `crew`: the
@@ -257,7 +262,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
     known = in_effect(variables(root))
     about_env, mine = env_text(known), own_instructions(root)
     hooks = load_hooks(root, partial(hook_said, bridge))  # after `ask_first`: they run once, for what will run
-    purse = [Purse(work, bridge)] if work else []
+    purse = [Ceiling(limits, bridge), *([Purse(work, bridge)] if work else [])]
     skills = skills_for(root)
     office = Office(bridge, session, root, yours=inbox is None and work is None)
     # not in a turn that another chat started: what is in the terminal is yours
@@ -282,6 +287,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
         main, tools = (*main, ABOUT_APP), [*tools, help_tool(manual)]
     return Agent(
         model,
+        retries={"tools": TOOL_RETRIES},
         instructions=[text for text in (*main, TOLD if sees else "", DATA, MEMORY, ABOUT_THE_PAST, *mine,
                                         work.told if work else "") if text],
         tools=[*([] if WEB in off else [search_tool()]), past_tool(said), show_tool(bridge), *tools,
@@ -300,7 +306,8 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
             *skills.ability,
             shortening(bridge, model, window, fast),  # before what it must not take for a message: the notes
             *purse,
-            WrapUpAtLimits(),  # an answer, not an error, when a turn makes too many requests
+            Stretch(requests=limits.requests),  # an answer, not an error; then stream.py goes on
+            ForgivingTools(),
             *memories(root),
             Planning(store=bridge.plan),
             Trace(bridge, root),

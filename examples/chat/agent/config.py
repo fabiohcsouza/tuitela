@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")  # the banner would go to stdout and garble the screen
 
@@ -17,6 +19,23 @@ MODELS = (
     ("deepseek/deepseek-v4.1-flash", "very cheap"),
 )
 ROOT = Path.cwd().resolve()
+
+TURN_REQUESTS = 100  # of the assistant in one stretch of a task, before it goes on by itself
+TASK_DOLLARS = 5.0  # a task may cost, when the model has a price; 0: only the tokens bound it
+TASK_TOKENS = 20_000_000  # a task may take, input and output, with those of its sub-agents
+LIMIT = "stopped at the limit"  # how the error of such a turn begins
+
+
+@dataclass(frozen=True)
+class TaskLimits:
+    requests: int = TURN_REQUESTS
+    dollars: float = TASK_DOLLARS
+    tokens: int = TASK_TOKENS
+    price: Any = None  # the `Limits` of the model, with its prices (this module imports nothing of the chat)
+    prices: Mapping[str, Any] = field(default_factory=dict)  # of the others, for the sub-agents
+
+
+DEFAULT_LIMITS = TaskLimits()
 
 
 def git_branch(root: Path) -> str:

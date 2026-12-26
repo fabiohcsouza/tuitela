@@ -23,7 +23,7 @@ from ..agent.project import look
 from ..agent.resume import OpenLoaded
 from ..agent.skills import called
 from ..agent.store import Archived, SessionFailed, SessionLoaded, save_prompt
-from ..agent.stream import STOPPED, Compacted, Delta, Done, Failed, Planned, Thought, ToolCall, ToolResult
+from ..agent.stream import STOPPED, Compacted, Delta, Done, Failed, Planned, Thought, ToolCall, ToolResult, WentOn
 from ..agent.tasks import TaskAssigned, TaskDetached, TaskEnded, TaskSaid
 from ..agent.terminal import LookAtTerminal
 from ..agent.upkeep import Reviewed
@@ -70,7 +70,7 @@ from .commands import (
     toggle_entry,
     toggle_raw,
 )
-from .config import BOARD_KEY, DEBUG_KEY, FILES_KEY, FOCUS_KEY, MENU_ROWS, TERMINAL_KEY
+from .config import BOARD_KEY, CONTINUE_KEY, DEBUG_KEY, FILES_KEY, FOCUS_KEY, MENU_ROWS, TERMINAL_KEY
 from .connect import models_failed, models_loaded, need_model, unsaved
 from .crew import short_model
 from .debug import cmd_debug, traced
@@ -119,6 +119,7 @@ from .tasks import (
 from .terminal import CommandOver, ShellReady, cmd_terminal, command_over, look_at_terminal, shell_ready, wake
 from .tidy import reviewed, tend
 from .tools import known_servers
+from .turns import keep_going
 from .voice import cmd_voice, heard, recording
 
 MAX_PROMPTS = 500
@@ -184,7 +185,7 @@ def send_prompt(m: Chat):
 @update.on((Delta, Thought, ToolCall, ToolResult, Changed, Drawn, Ask, Done, Failed, Compacted, TaskAssigned, TaskSaid,
             TaskDetached, TaskEnded, WhoIsOpen, Mailed, Traced, Planned,
             Shortened, GoalMet, LoopSaid, NewChat, ServerSeen, LookAtTerminal,
-            ArchiveChat, RenameChat, LookAtTasks, Delivered))
+            ArchiveChat, RenameChat, LookAtTasks, Delivered, WentOn))
 def by_run(m: Chat, msg):
     """Each message goes to the conversation whose agent sent it; one from an answer already dropped goes nowhere."""
     if msg.run == m.run:
@@ -301,6 +302,11 @@ def on_shortened(m: Chat, msg: Shortened) -> Chat:
                                "stays here, and the assistant can search it"))
 
 
+@update.on(WentOn)
+def on_went_on(m: Chat, _msg: WentOn) -> Chat:
+    return m.add(Entry("info", "it reached the requests of one stretch and goes on by itself"))
+
+
 @update.on(Compacted)
 def on_compacted(m: Chat, msg: Compacted):
     """The summary replaces the history sent to the model; the messages on screen stay."""
@@ -323,12 +329,14 @@ def on_failed(m: Chat, msg: Failed):
     m = turn_over(m, msg)
     m = m.add(Entry("error", msg.error)).set(busy=False, token=None, over="", history=msg.history or m.history,
                                              failed=msg.error != STOPPED, tokens=(m.tokens[0] + i, m.tokens[1] + o),
+                                             limited=msg.limit,
                                              **look(m.root))
     m = settle_agents(m)
     m = traced(m, Traced(msg.run, "error", "the turn ended", msg.error))
     looped = m.loop is not None
     m = run_stopped(goals_ended(m, "the turn failed"), "the turn failed")
-    m, told = answer_for(m, m, "The user stopped it." if msg.error == STOPPED else f"It failed: {msg.error}")
+    how = f"It did NOT finish, it {msg.error}." if msg.limit else f"It failed: {msg.error}"
+    m, told = answer_for(m, m, "The user stopped it." if msg.error == STOPPED else how)
     return m, [autosave(m), look_at_mail(m.number, m.mail) if looped and m.loop is None else None, told]
 
 
@@ -483,6 +491,7 @@ update.key("ctrl+g")(cmd_chats)
 update.key("alt+a")(cmd_home)
 update.key(SEND_KEY)(send_now)
 update.key("alt+l")(cmd_look)
+update.key(CONTINUE_KEY)(keep_going)
 update.key("alt+up")(previous_chat)
 update.key("alt+down")(next_chat)
 update.key("alt+p")(cmd_project)

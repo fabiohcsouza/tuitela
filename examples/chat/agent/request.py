@@ -12,7 +12,7 @@ from pydantic_ai import CancellationToken
 from pydantic_ai_harness.planning import PlanItem
 from pydantic_ai_harness.sub_agents import DelegationTasks
 
-from .config import ROOT, Gate
+from .config import ROOT, Gate, TaskLimits
 from .crew import Crew
 from .goals import Work
 
@@ -47,3 +47,4 @@ class Request:
     gate: Gate | None = None  # what the screen changes; None: `mode` for the whole turn
     home: bool = False  # a message of Home to a chat it opened started it: it reads those alone
     checkpoint: Any = None  # the `Checkpoint` that writes the turn at each step, for it to go on after a restart
+    limits: TaskLimits = TaskLimits()

@@ -10,7 +10,7 @@ from pydantic_ai.messages import ModelRequest, UserPromptPart
 
 from ..agent.build import resolve_model
 from ..agent.checkpoint import Checkpoint
-from ..agent.config import Gate
+from ..agent.config import TASK_DOLLARS, TASK_TOKENS, TURN_REQUESTS, Gate, TaskLimits
 from ..agent.crew import crew
 from ..agent.goals import Work
 from ..agent.guardrails import masked
@@ -32,6 +32,25 @@ def said(entries: tuple[Entry, ...]) -> tuple[tuple[str, str], ...]:
 
 def yours(entries: tuple[Entry, ...]) -> str:
     return "\n".join(e.text for e in entries if e.role == "user")
+
+
+CONTINUE = "Continue the task from where it stopped. Check what is already done before doing it again."
+
+
+def task_limits(m: Chat) -> TaskLimits:
+    """Those of the settings; one the file has wrong counts as the default."""
+    p = m.prefs
+    requests = p.turn_requests if isinstance(p.turn_requests, int) and p.turn_requests > 1 else TURN_REQUESTS
+    dollars = p.task_dollars if isinstance(p.task_dollars, int | float) and p.task_dollars >= 0 else TASK_DOLLARS
+    tokens = p.task_tokens if isinstance(p.task_tokens, int) and p.task_tokens > 0 else TASK_TOKENS
+    return TaskLimits(requests, dollars, tokens, m.known, m.limits)
+
+
+def keep_going(m: Chat):
+    """alt+k, or the button: a task that a limit stopped goes on, with the limits anew."""
+    if not m.limited or m.busy or not m.ready:
+        return m
+    return begin(m.add(Entry("user", "Continue")), CONTINUE)
 
 
 def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None, home: str = "",
@@ -57,9 +76,9 @@ def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None
                   crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries),
                        rest=role_model(m, AGENTS_MODEL), fast=role_model(m, FAST)), m.off,
                   outbox=m.outbox, steered=not guest, gate=gate, home=bool(home), checkpoint=checkpoint,
-                  manual=partial(m.manual, m) if m.manual else None)
+                  manual=partial(m.manual, m) if m.manual else None, limits=task_limits(m))
     m = m.set(busy=True, paused="", careful=False, gate=gate, turn_mode=mode, started=time.monotonic(), heard=0.0,
-              token=req.token, team=req.tasks, failed=False,
+              token=req.token, team=req.tasks, failed=False, limited=False,
               wrote=(0, 0.0),
               edits=tuple(e.set(seen=True) for e in m.edits))  # going on means they were seen
     return m, ask(req)

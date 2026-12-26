@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from typing import Any
 
-from pydantic_ai import Agent, AgentRunResultEvent, RunCancelled
+from pydantic_ai import Agent, AgentRunResultEvent, RunCancelled, capture_run_messages
 from pydantic_ai.messages import (
     FunctionToolCallEvent,
     FunctionToolResultEvent,
@@ -20,11 +20,12 @@ from pydantic_ai.messages import (
     ThinkingPart,
     ThinkingPartDelta,
     UserPromptPart,
+    repair_messages,
 )
 from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
 from pydantic_ai.models.openrouter import OpenRouterModel, OpenRouterModelSettings
 from pydantic_ai.settings import ModelSettings
-from pydantic_ai.usage import RunUsage
+from pydantic_ai.usage import RunUsage, UsageLimits
 from pydantic_ai_harness.peers import PeerMessage
 from pydantic_ai_harness.planning import PlanItem
 from pydantic_ai_harness.sub_agents import TaskProgressEvent
@@ -32,6 +33,7 @@ from pydantic_ai_harness.sub_agents import TaskProgressEvent
 from .bridge import Bridge, Step
 from .build import build_agent, build_member
 from .config import MODES, Gate
+from .limits import GO_ON, LOOPED, Spent, cut_short, looped
 from .mail import from_home
 from .mailbox import Reading, as_read
 from .outbox import Outbox
@@ -97,6 +99,14 @@ class Failed:
     history: tuple = ()  # the turn that failed (prompt + what went wrong), so the model knows about it next time
     tokens: tuple[int, ...] = (0, 0)
     apart: Apart = ()
+    limit: bool = False  # a limit stopped it, not finished: you can tell it to go on
+
+
+@dataclass(frozen=True)
+class WentOn:
+    """The turn reached the requests of one stretch and goes on by itself."""
+
+    run: int
 
 
 SAID = (Delta, Thought, ToolCall, ToolResult)  # what shows in the conversation of whoever sent it
@@ -110,6 +120,24 @@ def failed_turn(history: tuple, prompt: str, error: str, read: Iterable[PeerMess
     asked = ModelRequest(parts=[UserPromptPart(content=prompt), *map(as_read, read),
                                *(UserPromptPart(content=text) for text in more)])
     return (*history, asked, ModelResponse(parts=[TextPart(content=note)]))
+
+
+def kept_history(req: Request, caught: list, why: str) -> tuple | None:
+    """All that a turn that did not end had done, with a note of why; None when the model never answered in it."""
+    before = {message.run_id for message in req.history}
+    if not any(isinstance(m, ModelResponse) and m.run_id and m.run_id not in before for m in caught):
+        return None
+    note = ModelResponse(parts=[TextPart(content=f"[this turn stopped before an answer: {why}]")])
+    return (*repair_messages(caught), note)
+
+
+def after_stretch(req: Request, done: Done, apart: Apart) -> tuple[Any, str]:
+    """(what the screen hears when a run ends, what the next one is asked: empty when the turn is over)."""
+    if req.member or not cut_short(done.history):
+        return replace(done, apart=apart), ""
+    if looped(done.history):
+        return Failed(req.run, LOOPED, done.history, done.tokens, apart, True), ""
+    return WentOn(req.run), GO_ON
 
 
 def translate(ev: Any, run: int):
@@ -198,10 +226,11 @@ def agent_of(req: Request, bridge: Bridge, mail: Reading | None) -> Agent:
     """The assistant, or the sub-agent you went on talking with."""
     remembered = req.remembered if req.remembered is not None else set()
     if req.member:
-        return build_member(req.member, bridge, mode=req.gate or req.mode, remembered=remembered, root=req.root)
+        return build_member(req.member, bridge, mode=req.gate or req.mode, remembered=remembered, root=req.root,
+                            limits=req.limits)
     return build_agent(req.model, bridge, mode=req.gate or req.mode, root=req.root, session=req.session, inbox=mail,
                        remembered=remembered, said=req.said, window=req.window, work=req.work,
-                       projects=req.projects, crew=req.crew, off=req.off, manual=req.manual)
+                       projects=req.projects, crew=req.crew, off=req.off, manual=req.manual, limits=req.limits)
 
 
 def watching(req: Request, bridge: Bridge) -> tuple[Outbox | None, list]:
@@ -237,44 +266,73 @@ def readable_mail(gate: Gate | None, start: str, *, home: bool) -> Callable[[Pee
     return readable
 
 
+class Turn:
+    """One turn, in the runs its stretches take. Not a dataclass: making one looks at the types, which would load
+    the libraries of the agent with the screen."""
+
+    def __init__(self, req: Request, bridge: Bridge, watchers: list, mail: Reading | None, box: Outbox | None) -> None:
+        self.req, self.bridge, self.watchers, self.mail, self.box = req, bridge, watchers, mail, box
+        self.used = RunUsage()  # of all its runs together
+        self.pending: set = set()  # the waits in progress, to cancel when it ends
+        self.caught: list = []  # the messages of the last run, also when it fails
+
+    async def run(self, agent: Agent, prompt: str, history: list):
+        req, mine = self.req, self.req.session
+        with capture_run_messages() as self.caught:
+            async with agent.run_stream_events(
+                    prompt, model=req.model, message_history=history, model_settings=thinking(req.model, req.effort),
+                    cancellation_token=req.token, conversation_id=mine, usage=self.used,
+                    usage_limits=UsageLimits(request_limit=None),
+                    capabilities=[Reports(req.tasks, conversation_id=mine, priority="asap"), *self.watchers]) as events:
+                with req.tasks.bind():
+                    async for msg in merged(events.__aiter__(), self.bridge, req.run, self.pending):
+                        yield msg
+
+    async def whole(self):
+        """Run after run, until the answer is whole or a limit stops it."""
+        req = self.req
+        agent = agent_of(req, self.bridge, self.mail)
+        prompt, history = req.prompt, list(req.history)
+        async with req.tasks.opened():
+            while prompt:
+                said, prompt = self.run(agent, prompt, history), ""
+                async for msg in said:
+                    if isinstance(msg, Done):
+                        history = list(msg.history)
+                        msg, prompt = after_stretch(req, msg, self.bridge.apart)
+                    if self.mail and isinstance(msg, Done):
+                        await self.mail.settle()
+                    yield msg
+
+    async def failed(self, shown: str, why: str, *, limit: bool = False) -> Failed:
+        req, mail = self.req, self.mail
+        if mail:
+            await mail.settle()
+        history = kept_history(req, self.caught, why) or failed_turn(
+            req.history, req.prompt, why, mail.read if mail else (), written(self.box))
+        return Failed(req.run, shown, history, counted_tokens(self.used), self.bridge.apart, limit)
+
+
 def ask(req: Request):
     async def stream():
         bridge = Bridge(req.run)
         await bridge.plan.set_items(list(req.plan))
-        pending: set[asyncio.Future] = set()
-        mine, used = req.session, RunUsage()
         only = readable_mail(req.gate, req.mode, home=req.home)
         mail = Reading(req.inbox, only=only) if req.inbox is not None else None
         box, watchers = watching(req, bridge)
 
-        async def failed(shown: str, why: str) -> Failed:
-            if mail:
-                await mail.settle()
-            history = failed_turn(req.history, req.prompt, why, mail.read if mail else (),
-                                  written(box))
-            return Failed(req.run, shown, history, counted_tokens(used), bridge.apart)
-
+        turn = Turn(req, bridge, watchers, mail, box)
         try:
-            agent = agent_of(req, bridge, mail)
-            async with req.tasks.opened(), agent.run_stream_events(
-                    req.prompt, model=req.model, message_history=list(req.history),
-                    model_settings=thinking(req.model, req.effort),
-                    cancellation_token=req.token, conversation_id=mine, usage=used,
-                    capabilities=[Reports(req.tasks, conversation_id=mine, priority="asap"), *watchers]) as events:
-                with req.tasks.bind():
-                    async for msg in merged(events.__aiter__(), bridge, req.run, pending):
-                        if isinstance(msg, Done):
-                            msg = replace(msg, apart=bridge.apart)
-                            if mail:
-                                await mail.settle()
-                        yield msg
+            async for msg in turn.whole():
+                yield msg
         except RunCancelled:
-            yield cancelled(box, await failed(STOPPED, "the user stopped it"))
+            yield cancelled(box, await turn.failed(STOPPED, "the user stopped it"))
         except Exception as e:  # noqa: BLE001 - any failure of a turn is shown in the conversation
-            error = error_text(e, req.model)
-            yield await failed(error, error)
+            limit = isinstance(e, Spent)
+            error = str(e) if limit else error_text(e, req.model)
+            yield await turn.failed(error, error, limit=limit)
         finally:
-            for f in pending:
+            for f in turn.pending:
                 f.cancel()
 
     return stream

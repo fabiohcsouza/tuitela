@@ -90,6 +90,7 @@ def general(m: Chat) -> Iterator[Group]:
                                   Line("look", "Look", "borders, tabs, fields, spinner…", cmd_look, button="Open"),
                                   *shown))
     yield Group("Chats that Home opens", (handed_line(m),))
+    yield Group("Limits of a task", tuple(limit_line(m, field) for field in LIMITS))
     now = m.prefs.resume
     yield Group("When the app opens again", (
         Line("resume", "Agents that were working", dict(RESUMES).get(now, ""), choose_resume, button=f"{now} ▾"),
@@ -128,6 +129,29 @@ def handed_line(m: Chat) -> Line:
     return Line("handed mode", "Permissions to edit", dict(MODES).get(now, "not a mode: read-only"),
                 partial(choose, field="handed_mode", label="Chats that Home opens to edit", options=MODES),
                 button=f"{now} ▾")
+
+
+LIMITS = {  # Prefs field: (label, help, choices)
+    "turn_requests": ("Requests of a stretch", "then it goes on by itself", (25, 50, 100, 200, 500)),
+    "task_dollars": ("Money of a task", "then it stops and waits; 0: no limit of money", (0, 1, 2, 5, 10, 25)),
+    "task_tokens": ("Tokens of a task", "input and output, sub-agents too; then it stops and waits",
+                    (5_000_000, 10_000_000, 20_000_000, 50_000_000, 100_000_000)),
+}
+
+
+def limit_line(m: Chat, field: str) -> Line:
+    label, about, _ = LIMITS[field]
+    return Line(field, label, about, partial(choose_limit, field=field), button=f"{getattr(m.prefs, field):,} ▾")
+
+
+def choose_limit(m: Chat, *, field: str):
+    label, about, values = LIMITS[field]
+    rows = [(f"{value:,}", str(value), about) for value in values]
+    return m, fx.find(rows, title=label, on_pick=partial(chosen_limit, field=field))
+
+
+def chosen_limit(m: Chat, value: str, *, field: str):
+    return setting_changed(m, Change(field, int(value)))
 
 
 # ---------------------------------------------------------------- permissions
