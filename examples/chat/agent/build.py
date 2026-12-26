@@ -257,8 +257,8 @@ def work_tool(work: Work, bridge: Bridge) -> Tool:
 
 def listed(root: Path, inbox: Any) -> tuple[str, ...]:
     """What you allowed, in the turns it holds in: not in one another chat started, which asks before every command.
-    One a message of Home starts, which reads those alone (`inbox.only`), is yours at one remove."""
-    return allowed_commands(root) if inbox is None or inbox.only is not None else ()
+    One a message of Home starts, which reads those alone (`inbox.of_home`), is yours at one remove."""
+    return allowed_commands(root) if inbox is None or inbox.of_home else ()
 
 
 def home_hand(root: Path, model: Any, tool: str, chats: tuple[str, ...] | None, *, bridge: Bridge, mode: str | Gate,

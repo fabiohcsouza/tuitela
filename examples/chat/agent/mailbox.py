@@ -47,10 +47,11 @@ class Reading:
     """The inbox during one turn. What the agent read leaves the file only when the turn ends (`settle`): the harness
     lets it go as soon as it is in a request, and a turn that is cut there would lose it."""
 
-    def __init__(self, inbox: LocalPeerInbox, *, only: Callable[[PeerMessage], bool] | None = None) -> None:
-        """`only`: the turn reads these; the others stay for a later one."""
+    def __init__(self, inbox: LocalPeerInbox, *, only: Callable[[PeerMessage], bool] | None = None,
+                 of_home: bool = False) -> None:
+        """`only`: the turn reads these; the others stay for a later one. `of_home`: a message of Home started it."""
         self.inbox = inbox
-        self.only = only
+        self.only, self.of_home = only, of_home
         self.taken: dict[str, PeerMessage] = {}
         self.read: list[PeerMessage] = []
 

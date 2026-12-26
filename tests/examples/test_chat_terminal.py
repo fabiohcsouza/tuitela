@@ -363,7 +363,7 @@ def test_who_can_read_the_terminal(tmp_path):
     build = partial(build_agent, TestModel(), Bridge(1), mode="full", remembered=set(), root=tmp_path)
     for home in ({}, {"projects": ()}):
         assert READ in build(**home)._function_toolset.tools, home
-    others = SimpleNamespace(only=None)  # the inbox of a turn another chat started
+    others = SimpleNamespace(only=None, of_home=False)  # the inbox of a turn another chat started
     for without in ({"off": (TERMINAL,)}, {"inbox": others}, {"projects": (), "inbox": others}):
         assert READ not in build(**without)._function_toolset.tools, without
 

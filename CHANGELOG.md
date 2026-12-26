@@ -5,6 +5,10 @@ change in any minor version.
 
 ## [Unreleased]
 
+### Security
+- Chat: the commands you allowed in the settings skipped the question also in a turn another chat started. They ask
+  again there; only a turn that a message of Home starts in a chat it opened has them, as before.
+
 ### Added
 - `App(select_menu=[("Reply", reply)])` shows buttons beside a text selected with the mouse; each calls
   `reply(model, selected)`, with the text and the path of its widget (`Selected`). A drag also selects in the editor.

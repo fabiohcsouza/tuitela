@@ -318,7 +318,7 @@ def ask(req: Request):
         bridge = Bridge(req.run)
         await bridge.plan.set_items(list(req.plan))
         only = readable_mail(req.gate, req.mode, home=req.home)
-        mail = Reading(req.inbox, only=only) if req.inbox is not None else None
+        mail = Reading(req.inbox, only=only, of_home=req.home) if req.inbox is not None else None
         box, watchers = watching(req, bridge)
 
         turn = Turn(req, bridge, watchers, mail, box)
