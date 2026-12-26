@@ -105,7 +105,9 @@ def test_a_linked_folder_of_secrets_is_not_read(home, tmp_path):
 
 @pytest.mark.parametrize(("more", "writes"), [
     ("tools: Read, Edit(src/**)\n", True), ("tools: '*'\n", True), ("tools: []\n", False), ("tools: [Bash]\n", False),
-    ("tools: Bash(echo Edit)\n", False), ("permissionMode: plan\n", False), ("disallowedTools: Edit\n", True),
+    ("tools: Bash(echo Edit)\n", False), ("permissionMode: plan\n", False), ("disallowedTools: Edit\n", False),
+    ("disallowedTools: Write, Edit\n", False), ("disallowedTools: Bash\n", True), ("tools:\n", False),
+    ("permissionMode: [plan]\n", False),
     ("disallowedTools: Write, Edit, MultiEdit, NotebookEdit\n", False), ("tools: 1\n", None)])
 def test_what_an_agent_could_edit_there(home, more, writes):
     (home / ".claude/agents/deep.md").write_text(AGENT.format(name="deep", about="x", more=more))
@@ -120,6 +122,19 @@ def test_two_rules_with_the_same_file_name_both_come(home):
     (home / ".claude/rules/python/testing.md").write_text("Two.\n")
     assert {one.name for one in mine()().found if one.kind == RULES} == {
         "claude", "testing", "ecc-testing", "python-testing"}
+
+
+def test_a_name_in_both_folders_comes_once_and_the_other_says_so(home):
+    (home / ".agents/rules/ecc").mkdir(parents=True)
+    (home / ".agents/rules/ecc/testing.md").write_text("Another.\n")
+    (home / ".agents/CLAUDE.md").write_text("Be brief.\n")  # the same text: nothing to say
+    (home / ".agents/agents").mkdir()
+    (home / ".agents/agents/deep.md").write_text(AGENT.format(name="deep", about="x", more=""))
+    (home / ".claude/agents/deep.md").write_text("no fields")
+    every = [(one.kind, one.name, bool(one.error)) for one in mine()().found]
+    assert every.count((RULES, "testing", False)) == every.count((RULES, "testing", True)) == 1
+    assert [one for one in every if one[1] == "claude"] == [(RULES, "claude", False)]
+    assert (AGENTS, "deep", False) in every and (AGENTS, "deep", True) in every
 
 
 def test_in_the_settings_you_see_them_and_keep_the_accepted_ones(home, tmp_path):

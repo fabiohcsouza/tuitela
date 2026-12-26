@@ -6,7 +6,8 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import replace
 from pathlib import Path
 
 from .fetched import MAX_BYTES, Fetched, Found, leads_out, read_found, readable
@@ -17,6 +18,8 @@ MINE = "your Claude Code"  # where they come from, in the place of an address: i
 CLAUDE, SHARED = ".claude", ".agents"
 WHOLE = ("CLAUDE.md", "CONTRACT.md", "AGENTS.md")  # the instructions of every project
 EDITS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}  # the tools that change files there
+MAIN_EDITS = {"Edit", "Write", "*"}  # an agent denied one of them is there to read
+TAKEN = "another of this name comes in its place"
 RUNS = "Bash"
 Made = tuple[str, str, tuple[str, ...]]  # the text of here, what it is for, and what is not the same
 
@@ -26,7 +29,7 @@ def mine(only: str = "", kind: str = ""):
 
     def run() -> Fetched:
         try:
-            every = tuple({(one.kind, one.name): one for one in reversed(tuple(things(Path.home())))}.values())[::-1]
+            every = one_each(things(Path.home()))
         except OSError as e:
             return Fetched(MINE, only=only, error=str(e))
         found = tuple(one for one in every if only in ("", one.name) and kind in ("", one.kind))
@@ -35,8 +38,22 @@ def mine(only: str = "", kind: str = ""):
     return run
 
 
+def one_each(every: Iterable[Found]) -> tuple[Found, ...]:
+    """Of two with the same name, the first that loads. The other says so, unless it is the same file."""
+    kept: dict[tuple[str, str], Found] = {}
+    lost = []
+    for one in every:
+        first = kept.setdefault((one.kind, one.name), one)
+        if (first.files, first.error) == (one.files, one.error):
+            continue
+        if first.error and not one.error:
+            kept[one.kind, one.name], one = one, first
+        lost.append(one if one.error else replace(one, files=(), error=TAKEN))
+    return (*kept.values(), *lost)
+
+
 def things(home: Path) -> Iterator[Found]:
-    """In `~/.claude` first: of two with the same name, the first is the one."""
+    """In `~/.claude` first: `one_each` keeps the first of a name."""
     tops = (home / CLAUDE, home / SHARED)
     for top in tops:
         for path in sorted((top / "agents").glob("*.md")):
@@ -75,9 +92,9 @@ def text_found(kind: str, path: Path, made: Callable[[str], Made], called: str) 
 
 def tool_names(fields: dict, field: str) -> set[str] | None:
     """The tools a field lists, without what each one is limited to; None when it is not there."""
-    listed = fields.get(field)
-    if listed is None:
+    if field not in fields:
         return None
+    listed = fields[field] or ""
     if not isinstance(listed, str | list):
         raise ValueError(f"`{field}` is not a list of tools")
     text = listed if isinstance(listed, str) else ",".join(map(str, listed))
@@ -86,9 +103,9 @@ def tool_names(fields: dict, field: str) -> set[str] | None:
 
 def can_edit(fields: dict) -> bool:
     given, denied = tool_names(fields, "tools"), tool_names(fields, "disallowedTools") or set()
-    if fields.get("permissionMode") == "plan" or "*" in denied:
+    if "plan" in str(fields.get("permissionMode")) or denied & MAIN_EDITS:
         return False
-    return bool((EDITS if given is None or "*" in given else given & EDITS) - denied)
+    return given is None or "*" in given or bool(given & EDITS - denied)
 
 
 def member_text(text: str) -> Made:
