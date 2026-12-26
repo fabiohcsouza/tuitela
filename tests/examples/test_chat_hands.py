@@ -15,7 +15,9 @@ from chat.agent.build import build_agent
 from chat.agent.hands import WhoWorks, only_looks
 from chat.agent.mailbox import Mailbox
 from chat.agent.stream import Reading
+from chat.ui.chats import switch
 from chat.ui.home import who_works
+from chat.ui.state import GOING, Task
 from pydantic_ai.messages import ToolReturnPart
 from pydantic_ai.models.function import DeltaToolCall, FunctionModel
 from pydantic_ai.models.test import TestModel
@@ -135,6 +137,20 @@ def test_what_can_run_beside_a_chat_at_work(project):
     assert only_looks("git diff --stat", project) and only_looks("cat app.py", project)
     assert not only_looks("git diff --output=x", project) and not only_looks("touch x", project)
     assert not only_looks("git status && touch x", project)
+
+
+@pytest.mark.parametrize("unfinished", [{"paused": GOING}, {"tasks": (Task("1", "explorer", "look", detached=True),)}],
+                         ids=["a turn about to go on", "a sub-agent in the background"])
+def test_a_chat_between_turns_still_works_in_its_folder(unfinished):
+    t = opened(model=TestModel())
+    here = next(c for c in t.model.talks if not c.home)
+
+    async def ask():
+        future = asyncio.get_running_loop().create_future()
+        who_works(switch(t.model, here.number).set(**unfinished), WhoWorks(1, here.root, future))
+        return await future
+
+    assert len(asyncio.run(ask())) == 1
 
 
 def test_the_screen_says_which_chats_work_in_a_folder():
