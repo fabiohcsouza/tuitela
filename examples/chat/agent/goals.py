@@ -58,10 +58,14 @@ class Purse(AbstractCapability[Any]):
     work: Work
     bridge: Bridge
 
+    def reached(self, usage: RunUsage) -> str:
+        work = self.work
+        spent = work.dollars is not None and turn_cost(counted_tokens(usage), work.limits, self.bridge.apart,
+                                                       work.prices) >= work.dollars
+        return SPENT if spent else ""
+
     async def before_model_request(self, ctx: RunContext[Any], request_context: ModelRequestContext,
                                    ) -> ModelRequestContext:
-        work = self.work
-        if work.dollars is not None and turn_cost(counted_tokens(ctx.usage), work.limits, self.bridge.apart,
-                                                  work.prices) >= work.dollars:
-            raise UsageLimitExceeded(SPENT)
+        if why := self.reached(ctx.usage):
+            raise UsageLimitExceeded(why)
         return request_context

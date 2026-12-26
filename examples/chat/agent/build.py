@@ -79,7 +79,7 @@ from .goals import Purse, Work, finish_tool
 from .grants import allowed_commands
 from .guardrails import final_rules, guardrails
 from .hands import Hands
-from .home import archive_tool, menu_text, projects_text, rename_tool, start_tool, tasks_tool
+from .home import archive_tool, menu_text, projects_text, rename_tool, start_tool, tasks_tool, waits_on_chats
 from .hooks import load_hooks
 from .lasting import ABOUT_THE_PAST, past_tool, shortening
 from .library import OWN
@@ -211,7 +211,8 @@ def watch(bridge: Bridge, root: Path, more: list, who: str) -> list:
     """What goes on a sub-agent as on the assistant: the record of what it does, the guardrails and `more`, your hooks
     and the limit of money."""
     store = NumberedPlanStore()  # its own list, one for the agent built here
-    return [*more, *guardrails(), ForgivingTools(), planning(store, sub=True), PlanReminders(store),
+    spent = [one for one in more if isinstance(one, Ceiling | Purse)]
+    return [*more, *guardrails(), ForgivingTools(), planning(store, sub=True), PlanReminders(store, spent=spent),
             Trace(bridge, root, who)]
 
 
@@ -339,7 +340,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
             ForgivingTools(),
             *memories(root),
             planning(bridge.plan),
-            PlanReminders(bridge.plan),
+            PlanReminders(bridge.plan, spent=purse, waiting=None if projects is None else partial(waits_on_chats, bridge)),
             Trace(bridge, root),
             Peers(office, inbox=inbox),
         ],

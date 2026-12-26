@@ -7,19 +7,19 @@ number was refused and the list on the screen stood still.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
 from pydantic_ai import RunContext
 from pydantic_ai.messages import ModelMessage, ModelResponse, OperatorSource, OperatorText, ToolCallPart
 from pydantic_ai_harness.planning import InMemoryPlanStore, PlanItem, Planning, TaskStatus
 from pydantic_ai_harness.system_reminders import ReminderPart, SystemReminders
+from pydantic_ai_harness.wrap_up_at_limits import WrapUpPart
 
 PLAN_TOOLS = ("write_plan", "add_task", "update_task_status", "update_task_statuses", "remove_task")
 # requests with tool calls, without one to the list, before a reminder: a step of the work takes a few, a batch counts
 # once, and a turn of 50 requests gets 8 at most
 QUIET_ROUNDS = 6
-LEFT_FOR_CLOSING = 3  # requests a turn must still have for the reminder at its end
 OPEN = (TaskStatus.pending, TaskStatus.in_progress)
 _MADE_UP = re.compile(r"[0-9a-f]{8}")  # the id the harness makes when the model gives none
 
@@ -86,8 +86,11 @@ class PlanReminders(SystemReminders):
     of the person, and the cache of the prompt stays.
     """
 
-    def __init__(self, store: InMemoryPlanStore) -> None:
-        self.store = store
+    def __init__(self, store: InMemoryPlanStore, *, spent: Sequence[Any] = (),
+                 waiting: Callable[[], Awaitable[bool]] | None = None) -> None:
+        """`spent`: what bounds the turn (`reached(usage)`), after which nothing more is asked of the model.
+        `waiting`: whether steps are open because an answer is still to come."""
+        self.store, self.spent, self.waiting = store, tuple(spent), waiting
         self.closed = False  # the reminder at the end was given in this turn
         super().__init__(dynamic_reminders=[self.quiet], id="plan_reminders")
 
@@ -108,20 +111,25 @@ class PlanReminders(SystemReminders):
         return QUIET if any(item.status in OPEN for item in items) else None
 
     async def after_output_process(self, ctx: RunContext[Any], *, output_context: Any, output: Any) -> Any:
-        if ctx.partial_output or self.closed or not _worked(ctx) or not _has_room(ctx):
+        if ctx.partial_output or self.closed or not _worked(ctx) or self._over(ctx):
             return output
         if any(item.status in OPEN for item in await self.store.get_items()):
+            if self.waiting is not None and await self.waiting():
+                return output
             self.closed = True
             ctx.enqueue(ReminderPart(content=OperatorText(CLOSING), source=OperatorSource(), scope="request"))
         return output
+
+    def _over(self, ctx: RunContext[Any]) -> bool:
+        """Whether the turn has no more to spend, or was made to answer by its limit of requests: one more request
+        would turn a whole answer into a failure, or be answered without tools."""
+        if any(limit.reached(ctx.usage) for limit in self.spent):
+            return True
+        return any(isinstance(part, WrapUpPart) for message in ctx.messages if message.run_id == ctx.run_id
+                   for part in message.parts)
 
 
 def _worked(ctx: RunContext[Any]) -> bool:
     """Whether this turn called a tool: a list left open by an earlier one is not its business otherwise."""
     return any(isinstance(part, ToolCallPart) for message in ctx.messages
                if message.run_id == ctx.run_id for part in message.parts)
-
-
-def _has_room(ctx: RunContext[Any]) -> bool:
-    limit = ctx.usage_limits.request_limit if ctx.usage_limits else None
-    return limit is None or limit - ctx.usage.requests >= LEFT_FOR_CLOSING

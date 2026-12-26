@@ -78,10 +78,19 @@ class RenameChat:
 @dataclass(frozen=True)
 class LookAtTasks:
     """The agent of `run` asks about the chats it gave a task to: `future` receives (session, task, how it goes) of
-    each, with an empty text for one that is closed, or None."""
+    each, with an empty text for one that is closed, or None. With `waiting`, only whether one of them still owes its
+    answer."""
 
     run: int
     future: asyncio.Future = field(compare=False)
+    waiting: bool = False
+
+
+async def waits_on_chats(bridge: Bridge) -> bool:
+    """Whether a chat that was given a task has not answered for it yet."""
+    future = asyncio.get_running_loop().create_future()
+    await bridge.queue.put(LookAtTasks(bridge.run, future, True))
+    return bool(await future)
 
 
 def home_dir() -> Path:

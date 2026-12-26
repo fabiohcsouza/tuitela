@@ -104,6 +104,9 @@ def look_at_tasks(m: Chat, msg: LookAtTasks) -> Chat:
     """Side effect on purpose: answers the agent that waits. It reads itself how the closed ones ended."""
     if not msg.future.done():
         chats = {t.session: t for t in m.talks}
+        if msg.waiting:
+            msg.future.set_result(any(session in chats and chats[session].owes for session, _ in m.handed))
+            return m
         msg.future.set_result(tuple(
             (session, chats[session].name, how_it_goes(chats[session])) if session in chats else (session, title, "")
             for session, title in m.handed))

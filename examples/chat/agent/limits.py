@@ -39,15 +39,20 @@ class Ceiling(AbstractCapability[Any]):
     limits: TaskLimits
     bridge: Bridge
 
+    def reached(self, usage: RunUsage) -> str:
+        """Why the task may spend no more, or ""."""
+        most = self.limits
+        if usage.input_tokens + usage.output_tokens >= most.tokens:
+            return f"{LIMIT} of {most.tokens:,} tokens for one task"
+        if most.dollars and most.price and most.price.priced and turn_cost(
+                counted_tokens(usage), most.price, self.bridge.apart, most.prices) >= most.dollars:
+            return f"{LIMIT} of ${most.dollars:.2f} for one task"
+        return ""
+
     async def before_model_request(self, ctx: RunContext[Any], request_context: ModelRequestContext,
                                    ) -> ModelRequestContext:
-        most = self.limits
-        tokens = ctx.usage.input_tokens + ctx.usage.output_tokens
-        if tokens >= most.tokens:
-            raise Spent(f"{LIMIT} of {most.tokens:,} tokens for one task")
-        if most.dollars and most.price and most.price.priced and turn_cost(
-                counted_tokens(ctx.usage), most.price, self.bridge.apart, most.prices) >= most.dollars:
-            raise Spent(f"{LIMIT} of ${most.dollars:.2f} for one task")
+        if why := self.reached(ctx.usage):
+            raise Spent(why)
         return request_context
 
 
