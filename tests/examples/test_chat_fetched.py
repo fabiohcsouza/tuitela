@@ -143,7 +143,7 @@ def test_one_that_takes_the_place_of_yours_starts_off(repo, root):
 
 def test_you_read_them_and_only_the_accepted_ones_are_kept(repo, root):
     t = chat(root).type("/skills").press("enter", "down", "enter").type(SOURCE).press("enter")
-    assert "Skills of them/skills" in t.screen() and "Do it well." in t.screen()
+    assert "From them/skills" in t.screen() and "Do it well." in t.screen()
     t.press("enter")  # none accepted
     assert not shelf(SKILLS).exists() or not list(shelf(SKILLS).iterdir())
     t.press("enter").type(SOURCE).press("enter", " ", "enter")

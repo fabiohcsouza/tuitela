@@ -191,8 +191,9 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   masked, also when broken in lines, and not in a turn another chat started (`agent/terminal.py`). The end of a clicked
   command starts one turn, in the mode of its conversation, unless that reading is off.
   A repository of skills (`agent/fetched.py`) is untrusted: `https` or `ssh` only, no hook and nothing of it runs, no
-  links, and only what the person saw whole and accepted is written, turned off. An artifact (`agent/board.py`) is data
-  checked against a closed list of components, with limits of size and depth, and is checked again when read from disk;
+  links, and only what the person saw whole and accepted is written, turned off. What the person wrote for Claude Code
+  (`agent/mine.py`) is read only when they ask, from their home folder and never from a project, without following a link
+  to a secret; it passes by the same window, and starts on. An artifact (`agent/board.py`) is data checked against a closed list of components, with limits of size and depth, and is checked again when read from disk;
   its buttons only write in the field, one visible line that is not a / command, and never send. The
   chat that is always there (`agent/home.py`) has no sub-agents; it reads its own terminal. Its file and shell tools (`agent/hands.py`) name a project in each call,
   one of those it can open chats in, and each runs as a chat of that project would, with its guards; in a turn another

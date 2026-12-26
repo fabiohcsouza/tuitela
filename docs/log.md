@@ -3,6 +3,13 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-26 (what you wrote for Claude Code)
+
+- Did: `agent/mine.py` reads the agents, skills and rules of `~/.claude` and `~/.agents` into the window that reviews a
+  repository of skills. They start on, since they are of the person; those of a repository still start off.
+- Did: a skill can have 200 files and 800 kB (100 and 400 before): one in use had 130.
+- Checked: the tests of the chat, and a real home folder with 43 of them, read in 0.1 s and shown in 0.9 s.
+
 ## 2026-12-26 (reply to a selection, side chat)
 
 - Did: `App(select_menu=)` draws buttons beside a finished selection and calls the option with a `Selected`. The chat

@@ -13,7 +13,7 @@ from ..agent.skills import add_file, files_of, path_problem, starter
 from .bench.update import cmd_edit
 from .commands import BY_NAME
 from .crew import member_model
-from .fetched import bring
+from .fetched import ONE, bring
 from .settings.page import changed, failed
 from .state import Chat
 
@@ -21,7 +21,6 @@ FORM_WIDTH = 74
 KEYS = "tab next field · ctrl+s create · esc cancel"
 MODEL, NEWER, NEW_FILE, REMOVE, RESET = "model", "newer", "new file", "remove", "reset"  # what "Edit" offers
 ONLY_HERE, EVERYWHERE = "only here", "everywhere"
-ONE = {AGENTS: "agent", SKILLS: "skill", RULES: "rule"}
 EXAMPLES = {  # (its name, when to use it)
     AGENTS: ("tester", "Writes and runs the tests of a change"),
     SKILLS: ("release-notes", "How to write the notes of a release. Use when the user asks for one"),
@@ -144,7 +143,7 @@ def managed(m: Chat, option: str, *, kind: str, name: str, switch: Switch):
         case _ if option == MODEL:
             return member_model(m, who=name)
         case _ if option == NEWER:
-            return bring(m, source=switch.source, only=name)
+            return bring(m, source=switch.source, only=name, kind=kind)
         case _ if option == NEW_FILE:
             return m, fx.prompt("Its name, with folders if you want them", title=f"New file · {name}",
                                 placeholder="references/style.md", on_submit=partial(file_named, name=name))

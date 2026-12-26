@@ -1198,6 +1198,11 @@ lista mostra o que o repositório tem, com o texto inteiro de cada skill e um av
 dele é executado, só ficam as que você aceita, e elas continuam desligadas até você ligar. "Look for a new version"
 mostra o que mudou antes de trocar a sua. O que você remove vai para um arquivo.
 
+"From Claude Code", nas mesmas configurações, traz o que você já escreveu para ele: os agentes, as skills e as regras de
+`~/.claude` e `~/.agents`, com `CLAUDE.md`, `AGENTS.md` e `CONTRACT.md` como regras. A mesma lista mostra o texto inteiro
+de cada um. Um agente que lá não tinha ferramenta para editar aqui só lê, e o modelo dele não vem, porque os nomes são
+outros. O que você aceita é copiado e fica ligado em todos os projetos. Abrir de novo lista só o que é novo ou mudou lá.
+
 O assistente pode responder com algo para ver em vez de palavras: um artefato, feito de componentes do tuitela. Há
 tabelas, barras, linhas, mapas de calor, diagramas, árvores, etapas, progresso, código, diferenças, desenhos em pixel,
 caixas, colunas e botões que escrevem um pedido no campo para você enviar. Ele os manda como dados, que o chat confere e

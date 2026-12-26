@@ -24,7 +24,7 @@ from ..commands import PREFS, cmd_rename, setting_changed
 from ..connect import OTHER, note, pick_model, pick_provider, usable
 from ..crew import model_of, short_model
 from ..env import manage_variable, new_variable
-from ..fetched import ask_address
+from ..fetched import ask_address, bring_mine
 from ..grants import ask_removal, new_grant, new_read_rule
 from ..library import manage_one, new_one, switch_one
 from ..mode import set_mode
@@ -241,11 +241,17 @@ def main_line(name: str, label: str, about: str) -> Line:
                 partial(manage_one, kind=AGENTS, name=name, switch=Switch()), button="Edit")
 
 
+def from_mine(kind: str) -> Line:
+    return Line(f"{kind} mine", "From Claude Code", "your agents, skills and rules of ~/.claude and ~/.agents",
+                bring_mine, button="Bring")
+
+
 def agents(m: Chat) -> Iterator[Group]:
     known = m.config.agents
     yield Group("Sub-agents of the assistant, on or off for this project", (
         Line("new agent", "New agent", "with its own instructions, for a kind of work", partial(new_one, kind=AGENTS),
              button="Add"),
+        from_mine(AGENTS),
         *(shelf_line(m, AGENTS, a.name, agent_about(m, a), a.switch) for a in known)))
     yield Group("The ones you talk with", (
         main_line(ASSISTANT, "Assistant", "the instructions it starts from, in every project"),
@@ -264,7 +270,8 @@ def skills(m: Chat) -> Iterator[Group]:
         Line("new skill", "New skill", "the assistant reads it when the task fits; you call it with /name",
              partial(new_one, kind=SKILLS), button="Add"),
         Line("skill repository", "From a repository", "you read each one before it is kept", ask_address,
-             button="Bring")))
+             button="Bring"),
+        from_mine(SKILLS)))
     if m.config.skills:
         yield Group("On or off for this project", tuple(
             shelf_line(m, SKILLS, s.name, s.skill.about if s.skill else f"does not load: {s.error}", s.switch)
@@ -328,6 +335,7 @@ def rules(m: Chat) -> Iterator[Group]:
     yield Group("Rules: one subject each, on or off for this project", (
         Line("new rule", "New rule", "what every agent follows, such as how to write a commit",
              partial(new_one, kind=RULES), button="Add"),
+        from_mine(RULES),
         *(shelf_line(m, RULES, r.name, r.about, r.switch) for r in m.config.rules)))
     if m.instructions:
         yield Group("In the repository", (

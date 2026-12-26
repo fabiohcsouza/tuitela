@@ -13,6 +13,8 @@ change in any minor version.
   field as a marker that says where it came from; Ask in side chat asks about it apart.
 - Chat: the side chat (`alt+q`) answers about the conversation while the assistant works. It only reads, and the
   assistant does not see it.
+- Chat: "From Claude Code", in the settings, brings your agents, skills and rules of `~/.claude` and `~/.agents`. You see
+  the whole text of each one and keep those you accept.
 - Chat: `/usage` reports tokens and cost by day, week, month, conversation, project, model and block of five hours, and
   the side panel shows the totals of today and of the open block. It takes the place of `/tokens`.
 - Chat: `/tidy` also reads the conversation of Home, and goes on in a long conversation from where it stopped.

@@ -1186,6 +1186,11 @@ A list shows what the repository has, with the whole text of each skill and a wa
 it runs, only the ones you accept are kept, and they stay off until you turn them on. "Look for a new version" shows
 what changed before it takes the place of yours. What you remove goes to an archive.
 
+"From Claude Code", in the same settings, brings what you already wrote for it: the agents, the skills and the rules of
+`~/.claude` and `~/.agents`, with `CLAUDE.md`, `AGENTS.md` and `CONTRACT.md` as rules. The same list shows the whole text
+of each one. An agent that had no tool to edit there only reads here, and its model is not kept, since the names differ.
+What you accept is copied and is on in every project. Opening it again lists only what is new or changed there.
+
 The assistant can answer with something to look at instead of words: an artifact, made of components of tuitela. It has
 tables, bars, lines, heatmaps, diagrams, trees, steps, progress, code, differences, pixel drawings, boxes, columns and
 buttons that write a request in the field for you to send. It sends them as data, which the chat checks and draws; no

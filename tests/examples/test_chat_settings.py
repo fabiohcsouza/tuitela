@@ -59,7 +59,7 @@ def test_the_rows_have_names_of_their_own(root):
 
 @pytest.mark.parametrize("back", ["f2", "f6", ":q"])
 def test_the_editor_comes_back_to_the_row_that_opened_it(root, back):
-    t = chat(root).press("alt+i", "down", "down", "down", "enter")
+    t = chat(root).press("alt+i", "down", "down", "down", "down", "enter")
     assert "use nox" in t.screen() and "‹ Settings" in t.screen()
     if back == ":q":
         t.type(back).press("enter")
