@@ -502,6 +502,8 @@ class App(Commands, Dev, Drawing):
                 return self._tick(msg)
             case _Popped():  # a second pop from a screen already closed (two esc read together) is dropped
                 return self._pop(msg.value) if msg.screen is self._token else True
+            case Resize():  # it goes on to the app: the text under the selected cells moved, or left the screen
+                self._selection = MouseSelection()
             case _ToastGone():
                 self._toasts = tuple(t for t in self._toasts if t.id != msg.id)
                 return True

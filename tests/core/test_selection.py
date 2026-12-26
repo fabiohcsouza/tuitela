@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from tuitela import App, Button, Col, Key, Panel, Row, Text, Viewport
+from tuitela import App, Button, Col, Key, Panel, Row, Text, Viewport, fx
 from tuitela.core.app import Resize
 from tuitela.core.keys import Click, MouseMove, Release, Scroll
-from tuitela.core.selection import area_text
+from tuitela.core.selection import TextRange, area_text, highlight, selected_text
 from tuitela.demo.pages.app.selection import PAGE
 from tuitela.render.node import render
 from tuitela.testing import Tester
@@ -177,3 +177,25 @@ def test_pilot_frame_skip_counts_the_selection():
     app.run(autopilot=script, headless=True)
     assert app.selected_text == "alph"
     assert seen[0] != seen[1]  # drawn highlighted, then cleared
+
+
+def test_a_smaller_screen_drops_the_selection():
+    t = make(two_panels)
+    drag(t, (2, 1), (12, 2))
+    t.resize(10, 2)
+    assert t.app._selection.range is None
+
+
+def test_a_selection_is_dropped_by_a_resize_over_a_dialog():
+    t = make(two_panels)
+    drag(t, (2, 1), (12, 2))
+    t.app._effect(fx.alert("hello"))
+    t.resize(10, 2)
+    assert t.app._selection.range is None
+
+
+def test_a_range_out_of_the_frame_draws_and_reads_what_is_in_it():
+    buf = render(Text("abcd"), 4, 1)
+    rng = TextRange(Rect(0, 0, 8, 5), (1, 0), (7, 4))
+    highlight(buf, rng)
+    assert selected_text(buf, rng) == "bcd"

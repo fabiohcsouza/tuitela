@@ -74,11 +74,11 @@ def _rows(buf: Buffer, rng: TextRange) -> Iterator[tuple[int, int, int]]:
     """(y, x0, x1) of each selected row, x1 exclusive, widened to keep wide characters whole."""
     (sx, sy), (ex, ey) = sorted((rng.start, rng.end), key=lambda p: (p[1], p[0]))
     left, right = rng.area.x, rng.area.x + rng.area.w
-    chars = buf.chars
-    for y in range(sy, ey + 1):
+    right, chars = min(right, buf.w), buf.chars
+    for y in range(sy, min(ey + 1, buf.h)):  # an inline app can get shorter than when the text was selected
         row = y * buf.w
         x0 = sx if y == sy else left
-        x1 = ex + 1 if y == ey else right
+        x1 = min(ex + 1, right) if y == ey else right
         if x0 > left and chars[row + x0] == CONT:
             x0 -= 1
         if x1 < right and chars[row + x1] == CONT:
