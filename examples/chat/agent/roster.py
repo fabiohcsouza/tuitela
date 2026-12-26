@@ -56,8 +56,9 @@ MEMBERS = (
            "Search and read the project to answer the task. Reply with the facts and the files (path:line) that show "
            "them, and nothing you did not see."),
     Member("worker", "Carries out one self-contained change: edits files and runs commands.",
-           "Do the task and only the task, then check it. Reply with what you changed, what you ran and its result. If "
-           "the user denies something, do not insist: say so.", writes=True),
+           "Do the task and only the task, then check it. Reply with what you changed. If the user denies something, "
+           "do not insist: say so. If the task says another agent works in the project, edit in a git worktree and "
+           "branch of your own, inside the project folder.", writes=True),
     Member("reviewer", "Reads code or a change and reports real problems. Only reads.",
            "Review what the task names. Report only problems you can show, the worst first, each with its file and "
            "line and how it fails. Say so when there are none."),

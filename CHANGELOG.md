@@ -14,6 +14,10 @@ change in any minor version.
   (`alt+k`); Home hears that the task did not finish. It replaces the limit of 50 requests, shared with the sub-agents.
 - Chat: a tool that fails goes back to the model with the reason, and the turn ends only when the same call keeps failing
   the same way. `write_file` makes the folders it misses. A turn that fails keeps all it did.
+- Chat: the agents are reminded by the app of a list of steps left behind, and sub-agents that write keep one of
+  their own. The default instructions say when to keep a list, to use the file tools, to take a worktree when another
+  agent works in the project, and to say what was checked. The list no longer stands still: a step is updated by the
+  number the model sees.
 - The chat has read rules by path (deny, ask or allow) for its file tools and for the files a command names, in every
   mode and for sub-agents. `.env`, keys and `~/.ssh` are denied from the start; `.env.example` is not. The settings
   (Permissions) list them and add or remove yours.

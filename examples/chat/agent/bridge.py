@@ -17,11 +17,11 @@ from pydantic_ai import DeferredToolRequests, DeferredToolResults, RunContext
 from pydantic_ai_harness.ask_user import AskUserAnswer, AskUserRequest, AskUserResponse
 from pydantic_ai_harness.ask_user import Question as AskUserQuestion
 from pydantic_ai_harness.permissions import PermissionDecision, PermissionRequest
-from pydantic_ai_harness.planning import InMemoryPlanStore
 
 from .grants import is_allowed
 from .guardrails import is_final, masked, needless
 from .notes import GENERAL_WRITES
+from .nudge import NumberedPlanStore
 from .preview import Preview, preview
 from .prices import Apart
 
@@ -140,7 +140,7 @@ Step = Traced | Changed | Drawn | Shortened | GoalMet | LoopSaid | ServerSeen | 
 class Bridge:
     def __init__(self, run: int) -> None:
         self.run = run
-        self.plan = InMemoryPlanStore()  # the harness Planning writes it, the stream reads it
+        self.plan = NumberedPlanStore()  # the harness Planning writes it, the stream reads it
         self.queue: asyncio.Queue[Any] = asyncio.Queue()  # `Ask`, `Step`, and what the mail needs
         self.models: dict[str, Any] = {}  # name -> model, of those a sub-agent can run on
         self.used: dict[str, tuple[int, ...]] = {}  # name -> tokens
