@@ -12,7 +12,7 @@ from ...agent.copied import NOTE, SIDE_NOTE, WORKING
 from ...agent.env import HEADER
 from ...agent.lasting import ABOUT_THE_PAST
 from ...agent.limits import GO_ON
-from ...agent.nudge import CLOSING, GUIDANCE, NO_LIST, QUIET
+from ...agent.nudge import CLOSING, GUIDANCE, NO_LIST, QUIET, SUB_GUIDANCE
 from ...agent.prompts import GOALS_FIXED, LOOP_FREE_FIXED, LOOP_TIMED_FIXED, SUMMARY_FIXED, TIDY_FIXED
 from ...agent.roster import SIDE_FIXED
 from ...agent.skills import ABOUT, ABOUT_COMMANDS
@@ -64,7 +64,8 @@ FIXED = (
         ("Before a summary", SUMMARY_HEADER), ("After it, as the answer", SUMMARY_ACK),
         ("To another agent that was not there", PAST))),
     Fixed("List of steps", "the screen follows the list the agent writes", (
-        ("How to keep it", GUIDANCE), ("Quiet for too long", QUIET), ("No list yet", NO_LIST),
+        ("How to keep it", GUIDANCE), ("For a sub-agent", SUB_GUIDANCE), ("Quiet for too long", QUIET),
+        ("No list yet", NO_LIST),
         ("Ended with steps open", CLOSING))),
 )
 
