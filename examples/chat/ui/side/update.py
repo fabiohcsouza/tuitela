@@ -25,6 +25,7 @@ from ..config import HOME_KEY
 from ..draft import Message, cleaner, message
 from ..entries import joined, latest
 from ..home import cmd_home
+from ..pasted import show_pasted
 from ..roles import AGENTS_MODEL, role_model
 from ..state import BROKEN, DONE, RUNNING, STOPPED, Chat, Entry, Task
 from ..tasks import change_task, stop_task
@@ -45,6 +46,7 @@ def close_side(m: Chat):
 
 side.key(HOME_KEY, help="home")(cmd_home)
 side.key("ctrl+n", when="aside_mine")(new_side)
+side.key("alt+o")(show_pasted)
 
 
 @side.key("ctrl+c", when="agent_running")

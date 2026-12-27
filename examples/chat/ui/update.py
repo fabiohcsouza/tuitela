@@ -100,6 +100,7 @@ from .machine import LOOK_EVERY, look_again, looked, server_stopped
 from .mail import mail_waiting, mailed, reported, who_is_open
 from .mode import next_mode
 from .palette import Chosen, open_palette, run_option
+from .pasted import marker_clicked, show_pasted
 from .plan import current_step
 from .queue import SEND_KEY, delivered, flush, send_now, synced
 from .report import answer_for
@@ -529,6 +530,8 @@ update.key("alt+n")(cmd_memory)
 update.key("alt+e")(pick_file)
 update.key("alt+r")(cmd_voice)
 update.key("alt+m")(partial(run_option, name="model"))
+update.key("alt+o")(show_pasted)
+update.on(Click)(marker_clicked)  # in the field of the conversation or of the window over it
 
 
 @update.on(Chosen)

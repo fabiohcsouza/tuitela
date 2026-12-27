@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from tuitela import Clickable, Input, Modal, Panel, Row, Spacer, Spinner, Text
+from tuitela import Clickable, Modal, Panel, Row, Spacer, Spinner, Text
 from tuitela.widget import Node
 
 from ..crew import short_model
+from ..pasted import SideField
 from ..state import RUNNING, Chat
 from ..tasks import ICONS, seconds, stop_task
 from .update import close_side, write
@@ -21,7 +22,7 @@ def side_view(m: Chat, talk: Node) -> Node:
     """What it said, how it goes, and the field to write to it. `talk` comes from view.py, as in the conversation."""
     task = m.agent
     title = " · ".join(part for part in (task.name, short_model(task.model) if task.model else "") if part)
-    field = Input(m.aside.draft, placeholder=f"write to {task.name}…", on_submit=write, grow=1)
+    field = SideField(m.aside.draft, placeholder=f"write to {task.name}…", on_submit=write, grow=1)
     keys, width, edge = (SIDE_KEYS, SIDE_WIDTH, "right") if m.aside_mine else (KEYS, WIDTH, "center")
     return Modal(talk, Text(""), how_it_goes(m), Panel(field, border_style="$border", padding=(0, 1)),
                  title=title, subtitle=keys, width=width, height=TALL, side=edge, shadow=False)

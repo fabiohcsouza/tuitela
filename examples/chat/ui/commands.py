@@ -64,6 +64,7 @@ SHORTCUTS = (
     ("alt+s", "MCP servers: more tools, on or off for this project"),
     ("alt+h", "write Python that runs around the tools of the agent"),
     ("alt+r", "speak: it records, and again writes it in the field (needs OpenAI or Groq)"),
+    ("alt+o", "see the text behind a pasted or quoted marker (also a click on it, in the field or in a message)"),
     ("@", "mention a file (sent with the message)"),
     ("ctrl+o", "open/close the latest thinking (click opens any)"),
     ("ctrl+r", "show the latest answer as received (click the bullet of any message)"),

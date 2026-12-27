@@ -7,7 +7,6 @@ from functools import partial
 from operator import itemgetter
 
 from tuitela import (
-    Autocomplete,
     Box,
     Clickable,
     Code,
@@ -59,7 +58,7 @@ from .config import (
 )
 from .debug import debug_pane
 from .intro import intro_view
-from .mentions import MENTIONED
+from .pasted import PromptField, user_view
 from .queue import queue_rows
 from .settings.view import settings_view
 from .side.view import side_view
@@ -110,14 +109,6 @@ def thinking_view(e: Entry, i: int, live: bool):
     return Collapsible(Text("Thinking", style="italic $muted"), Text(e.text.strip(), style="italic $muted"),
                        open=e.open, summary=summary, on_toggle=toggle_entry, value=i, focusable=False,
                        id=("entry", i))
-
-
-def user_view(e: Entry):
-    parts, pos = [("> ", "$muted")], 0
-    for mt in MENTIONED.finditer(e.text):
-        parts += [e.text[pos : mt.start()], (mt.group(0), "$secondary")]
-        pos = mt.end()
-    return Box(Text(*parts, e.text[pos:]), style="on $surface", padding=(0, 1))
 
 
 def bullet(color: str, i: int):
@@ -222,9 +213,9 @@ def prompt_field(m: Chat):
     """The text field. While typing "/" or "@", the suggestions float next to it (the lib's Autocomplete)."""
     items = menu_items(m)
     rows = [(i.label, i.help) for i in items]
-    return Autocomplete(m.draft, suggestions=rows, index=min(m.menu, max(0, len(rows) - 1)), query=menu_query(m),
-                        placeholder=NEW_LINE_HINT, lines=FIELD_LINES, on_change=edited, keeps=("tab",),
-                        max_rows=MENU_ROWS, columns=True, id="menu", grow=1)
+    return PromptField(m.draft, suggestions=rows, index=min(m.menu, max(0, len(rows) - 1)), query=menu_query(m),
+                       placeholder=NEW_LINE_HINT, lines=FIELD_LINES, on_change=edited, keeps=("tab",),
+                       max_rows=MENU_ROWS, columns=True, id="menu", grow=1)
 
 
 def aside_view(m: Chat):

@@ -20,6 +20,8 @@ from .mentions import attach_files
 BIG_LINES = 3  # a paste of more lines than this, or of more characters, shows as a marker
 BIG_CHARS = 800
 PASTED, QUOTE = "Pasted text", "Quote from "  # how a marker begins
+# any marker, to split a sent message at them: its pastes are not kept apart there
+MARKER = re.compile(rf"(\[(?:{PASTED}|{QUOTE}[^\n]*?) #\d+ \+[\d,]+ (?:lines|characters)\])")
 DELETES = ("backspace", "delete", "ctrl+w", "ctrl+backspace", "alt+backspace", "ctrl+delete", "ctrl+u")
 
 
@@ -85,12 +87,15 @@ class Draft(Field):
         marker = f"[{label} #{number} +{size}]"
         return self.set(pasted=(*self.pasted, (marker, text)), last=number), marker
 
+    def markers(self) -> list[re.Match[str]]:
+        """The markers of its pastes that are in the text, in their order."""
+        return list(_markers(dict(self.pasted)).finditer(self.value)) if self.pasted else []
+
     def _around(self, start: int, end: int) -> tuple[int, int]:
         """The span, with the whole of the markers it cuts."""
-        if self.pasted:
-            for found in _markers(dict(self.pasted)).finditer(self.value):
-                if found.start() < end and start < found.end():
-                    start, end = min(start, found.start()), max(end, found.end())
+        for found in self.markers():
+            if found.start() < end and start < found.end():
+                start, end = min(start, found.start()), max(end, found.end())
         return start, end
 
     def _outside(self) -> Draft:

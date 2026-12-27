@@ -3,6 +3,18 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-26 (what is behind a paste marker)
+
+- Did: `ui/pasted.py`. A click on a marker of the field, or `alt+o`, opens its text in a window with line numbers that
+  only reads; keys are masked there. In a message already sent, the marker shows it as it was sent, and the rest
+  of the text can still be selected. It works in the
+  field of the side chat and of a sub-agent too. The click targets are the cells the markers take, from the same rows
+  the field draws.
+- Bug: `KeyParser` kept the `\r` that terminals send for each line break of a paste → a paste is checked in a real
+  terminal, since `Tester.paste` skips the parser → `test_the_line_breaks_of_a_paste_are_line_feeds`.
+- Checked: `test_chat_pasted.py`, and in tmux: a paste of 200 lines, `alt+o`, the clicks and `esc`. With a paste of 100,000 lines the window opened in about 250 ms and each scroll key
+  took about 10 ms.
+
 ## 2026-12-26 (the progress of each chat in the lists)
 
 - Did: the state of a chat comes with the steps done of its plan ("Working 3/7") in the list, in "Handed out" and in the

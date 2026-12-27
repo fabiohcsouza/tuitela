@@ -62,6 +62,7 @@ OPTIONS = (
         ("archive", "put chats or projects away", ""),
         ("bring back", "what you archived", ""),
         ("usage", "tokens and cost, by day and more", ""),
+        ("pasted", "what is behind a marker", "alt+o"),
     )),
     ("View", (
         ("files", "the files of the project", FILES_KEY),

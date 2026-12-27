@@ -1133,9 +1133,10 @@ frames.
 com `@`, roda `/comandos` sobre a conversa e o agente, e pergunta antes de gravar arquivos ou rodar comandos. Os
 comandos curtos que só leem o projeto (`ls`, `head`, `grep`, `cd`…) rodam sem perguntar. `ctrl+p`
 lista todas as opções por assunto, cada uma com a sua tecla. Uma colagem grande aparece no campo como um marcador,
-`[Pasted text #1 +120 lines]`, e é enviada inteira. As ferramentas de arquivo ficam dentro da pasta da
-conversa, e os comandos começam nela. No Python 3.15 (`uv run -p 3.15 --group chat python -m examples.chat`) ele abre
-em menos de um segundo: as bibliotecas do agente carregam depois da primeira tela. As versões anteriores carregam tudo
+`[Pasted text #1 +120 lines]`, e é enviada inteira. Um clique no marcador, ou `alt+o`, abre o texto numa janela só de
+leitura; numa mensagem já enviada, o marcador mostra a mensagem como foi. As ferramentas de arquivo ficam dentro da
+pasta da conversa, e os comandos começam nela. No Python 3.15 (`uv run -p 3.15 --group chat python -m examples.chat`)
+ele abre em menos de um segundo: as bibliotecas do agente carregam depois da primeira tela. As versões anteriores carregam tudo
 antes, o que leva alguns segundos.
 
 Antes de uma gravação, o diálogo mostra o que ela muda, com os números das linhas, ou diz por que não dá. Se o arquivo

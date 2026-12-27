@@ -1122,8 +1122,9 @@ charts at 60 fps and a long Markdown document, all at once, with the frame meter
 **Chat** (`uv run --group chat python -m examples.chat`): an AI chat that streams answers, mentions files with `@`, runs
 `/commands` on the conversation and the agent, and asks before writing files or running commands. Short commands that
 only read the project (`ls`, `head`, `grep`, `cd`…) run without asking. `ctrl+p` lists every option by subject, each with
-its key. A big paste shows in the field as a marker, `[Pasted text #1 +120 lines]`, and is sent whole. The file tools
-stay inside the folder of the conversation, and commands start there. On Python 3.15
+its key. A big paste shows in the field as a marker, `[Pasted text #1 +120 lines]`, and is sent whole. A click on the
+marker, or `alt+o`, opens its text in a window that only reads; in a message you sent, the marker shows it as it
+was sent. The file tools stay inside the folder of the conversation, and commands start there. On Python 3.15
 (`uv run -p 3.15 --group chat python -m examples.chat`) it opens in under a second: the libraries of the agent load
 after the first screen. Older versions load them first, which takes a few seconds.
 
