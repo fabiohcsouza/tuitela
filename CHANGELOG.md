@@ -290,7 +290,7 @@ change in any minor version.
 
 ### Added
 - A skill for AI coding agents that write apps with tuitela, in `skills/tuitela/`: which widget, layout or effect to
-  use for each case, the patterns and the mistakes to avoid. Install it with `npx skills add oornnery/tuitela`.
+  use for each case, the patterns and the mistakes to avoid. Install it with `npx skills add fabiohcsouza/tuitela`.
 - `Finder` and `fx.find`: `ListGroup` headers among the items, as in a `List`. They show until something is typed.
 
 ### Changed
@@ -719,13 +719,13 @@ The new API: the model stays immutable and the widgets wire themselves.
 - First version: Elm-style App, diff rendering, widgets as classes, the demo gallery, the chat example, and the
   pomodoro, explorer and monitor examples.
 
-[0.2.0]: https://github.com/oornnery/tuitela/compare/v0.1.1...v0.2.0
-[0.1.1]: https://github.com/oornnery/tuitela/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/oornnery/tuitela/compare/v0.0.7...v0.1.0
-[0.0.7]: https://github.com/oornnery/tuitela/compare/v0.0.6...v0.0.7
-[0.0.6]: https://github.com/oornnery/tuitela/compare/v0.0.5...v0.0.6
-[0.0.5]: https://github.com/oornnery/tuitela/compare/v0.0.4...v0.0.5
-[0.0.4]: https://github.com/oornnery/tuitela/compare/v0.0.3...v0.0.4
-[0.0.3]: https://github.com/oornnery/tuitela/compare/v0.0.2...v0.0.3
-[0.0.2]: https://github.com/oornnery/tuitela/compare/v0.0.1...v0.0.2
-[0.0.1]: https://github.com/oornnery/tuitela/releases/tag/v0.0.1
+[0.2.0]: https://github.com/fabiohcsouza/tuitela/compare/v0.1.1...v0.2.0
+[0.1.1]: https://github.com/fabiohcsouza/tuitela/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/fabiohcsouza/tuitela/compare/v0.0.7...v0.1.0
+[0.0.7]: https://github.com/fabiohcsouza/tuitela/compare/v0.0.6...v0.0.7
+[0.0.6]: https://github.com/fabiohcsouza/tuitela/compare/v0.0.5...v0.0.6
+[0.0.5]: https://github.com/fabiohcsouza/tuitela/compare/v0.0.4...v0.0.5
+[0.0.4]: https://github.com/fabiohcsouza/tuitela/compare/v0.0.3...v0.0.4
+[0.0.3]: https://github.com/fabiohcsouza/tuitela/compare/v0.0.2...v0.0.3
+[0.0.2]: https://github.com/fabiohcsouza/tuitela/compare/v0.0.1...v0.0.2
+[0.0.1]: https://github.com/fabiohcsouza/tuitela/releases/tag/v0.0.1

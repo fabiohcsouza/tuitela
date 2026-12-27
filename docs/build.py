@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT))  # run as a script: the package of this checkout, 
 import tuitela  # noqa: E402
 
 OUT = ROOT / "build" / "docs"
-SOURCE = "https://github.com/oornnery/tuitela/blob/main/"
+SOURCE = "https://github.com/fabiohcsouza/tuitela/blob/main/"
 POLL = 0.5  # seconds between two looks at the sources while serving
 
 RENAMED = {"docs/README.md": "gallery.md", "CHANGELOG.md": "changelog.md"}

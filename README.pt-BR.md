@@ -2,9 +2,9 @@
 
 ![tuitela](assets/images/banner.gif)
 
-[![lint](https://github.com/oornnery/tuitela/actions/workflows/lint.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/lint.yml)
-[![test](https://github.com/oornnery/tuitela/actions/workflows/test.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/test.yml)
-[![release](https://img.shields.io/github/v/release/oornnery/tuitela)](https://github.com/oornnery/tuitela/releases/latest)
+[![lint](https://github.com/fabiohcsouza/tuitela/actions/workflows/lint.yml/badge.svg)](https://github.com/fabiohcsouza/tuitela/actions/workflows/lint.yml)
+[![test](https://github.com/fabiohcsouza/tuitela/actions/workflows/test.yml/badge.svg)](https://github.com/fabiohcsouza/tuitela/actions/workflows/test.yml)
+[![release](https://img.shields.io/github/v/release/fabiohcsouza/tuitela)](https://github.com/fabiohcsouza/tuitela/releases/latest)
 [![PyPI](https://img.shields.io/pypi/v/tuitela.svg)](https://pypi.org/project/tuitela/)
 [![Python](https://img.shields.io/pypi/pyversions/tuitela.svg)](https://pypi.org/project/tuitela/)
 [![PyPI downloads](https://img.shields.io/pypi/dm/tuitela)](https://pypistats.org/packages/tuitela)
@@ -50,7 +50,7 @@ uvx tuitela
 A partir do código-fonte:
 
 ```bash
-git clone https://github.com/oornnery/tuitela
+git clone https://github.com/fabiohcsouza/tuitela
 cd tuitela
 uv sync              # ou: pip install .
 uv run tuitela       # o demo
@@ -60,7 +60,7 @@ Se um agente de IA escreve o seu app, dê a ele a [skill da tuitela](skills/tuit
 efeito usar em cada caso, os padrões que a biblioteca espera e os erros a evitar.
 
 ```bash
-npx skills add oornnery/tuitela
+npx skills add fabiohcsouza/tuitela
 ```
 
 ## Um primeiro app
@@ -775,7 +775,7 @@ ember = Theme("ember", bg="#101010", surface="#1c1c1c", fg="#e0e0e0", muted="#80
 
 
 def themed_view(m: Stopwatch):
-    link = Text(("docs", Style(link="https://github.com/oornnery/tuitela")))  # a clickable link (OSC 8)
+    link = Text(("docs", Style(link="https://github.com/fabiohcsouza/tuitela")))  # a clickable link (OSC 8)
     return Col(Text("ember", style="bold $primary"), link)
 
 

@@ -152,4 +152,5 @@ def test_the_keys_and_the_buttons_count():
 
 - [Model, update and view](guides/model-update-view.md): how the pieces of this app work together.
 - [Gallery](README.md): the widgets, with an image and a sample of each.
-- The [examples](https://github.com/oornnery/tuitela/tree/main/examples): whole apps, from a to-do list to a code editor.
+- The [examples](https://github.com/fabiohcsouza/tuitela/tree/main/examples): whole apps, from a to-do list to a code
+  editor.

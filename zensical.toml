@@ -3,9 +3,9 @@
 [project]
 site_name = "tuitela"
 site_description = "Terminal UIs in pure Python: an immutable model, a view, and widgets that wire themselves"
-site_url = "https://oornnery.github.io/tuitela/"
-repo_url = "https://github.com/oornnery/tuitela"
-repo_name = "oornnery/tuitela"
+site_url = "https://fabiohcsouza.github.io/tuitela/"
+repo_url = "https://github.com/fabiohcsouza/tuitela"
+repo_name = "fabiohcsouza/tuitela"
 docs_dir = "build/docs"
 site_dir = "build/site"
 nav = [
