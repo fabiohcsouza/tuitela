@@ -75,13 +75,13 @@ def stop_all(m: Chat, *, number: int):
 
 
 def asking(m: Chat, task: Task) -> bool:
-    """A permission or a question of its waits for you. The sub-agents of the answer share its run: the name tells
-    which."""
+    """A permission or a question of its waits for you. The sub-agents of the answer share its run: the id of the
+    task tells which."""
     if task.state != RUNNING or task.command:
         return False
     if task.token is not None:
         return any(a.run == task.run for _, a in m.asks)
-    return any(a.run == m.run and a.who == task.name for _, a in m.asks)
+    return any(a.run == m.run and a.task == task.id for _, a in m.asks)
 
 
 def stop_button(key: str, stop: dict):

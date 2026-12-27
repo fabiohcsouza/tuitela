@@ -17,6 +17,7 @@ from pydantic_ai import DeferredToolRequests, DeferredToolResults, RunContext
 from pydantic_ai_harness.ask_user import AskUserAnswer, AskUserRequest, AskUserResponse
 from pydantic_ai_harness.ask_user import Question as AskUserQuestion
 from pydantic_ai_harness.permissions import PermissionDecision, PermissionRequest
+from pydantic_ai_harness.sub_agents import DelegationTasks
 
 from .grants import is_allowed
 from .guardrails import is_final, masked, needless
@@ -44,6 +45,7 @@ class Ask:
     about: tuple[tuple[str, str], ...] = ()  # (option, description) of the options that have one
     many: bool = False  # the person can choose several options
     who: str = ""  # the sub-agent that asks; empty for the assistant
+    task: str = ""  # and its task: two of the same sub-agent can run at once
     preview: Preview | None = None  # of a write
     chats: tuple[str, ...] = ()  # those whose messages the turn answers, when it is not yours
     future: asyncio.Future = field(default=None, compare=False)  # type: ignore[assignment]
@@ -163,7 +165,7 @@ class Bridge:
 
     async def _ask(self, **fields) -> Any:
         future = asyncio.get_running_loop().create_future()
-        await self.queue.put(Ask(self.run, future=future, **fields))
+        await self.queue.put(Ask(self.run, future=future, task=DelegationTasks.child_id() or "", **fields))
         since = time.monotonic()
         answer = await future
         if isinstance(answer, str):  # it can be what the person wrote, and a key in it stays out of the conversation

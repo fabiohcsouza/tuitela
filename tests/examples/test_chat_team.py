@@ -25,6 +25,7 @@ from chat.agent.stream import Done, Failed, ToolCall, ToolResult
 from chat.agent.tasks import TaskAssigned, TaskEnded, TaskSaid
 from chat.ui import commands
 from chat.ui.mail import WAKE_LIMIT
+from chat.ui.running import asking
 from chat.ui.state import NEEDS_INPUT, WORKING, Chat, Entry
 from chat.ui.update import update
 from chat.ui.view import view
@@ -124,6 +125,41 @@ def test_a_request_says_which_agent_makes_it():
     future = asyncio.new_event_loop().create_future()
     t.send(Ask(run, "permission", "Run command?", "pytest", "", (YES, NO), who="worker", future=future))
     assert "worker wants to" in t.screen() and t.model.status == NEEDS_INPUT
+
+
+def test_only_the_subagent_that_asks_needs_you():
+    t, run = delegating()
+    t.send(TaskAssigned(run, "t2", "worker", "fix the lexer"))
+    future = asyncio.new_event_loop().create_future()
+    t.send(Ask(run, "permission", "Run command?", "pytest", "", (YES, NO), who="worker", task="t2", future=future))
+    assert [asking(t.model, task) for task in t.model.tasks] == [False, True]
+
+
+def test_a_request_of_a_subagent_carries_the_id_of_its_task():
+    async def script(messages, _info):
+        done = any(isinstance(p, ToolReturnPart) for m in messages for p in m.parts)
+        if done:
+            yield "went on"
+        elif messages[0].parts[-1].content == "SUBTASK":
+            yield {0: DeltaToolCall("run_command", json.dumps({"command": "touch x"}), tool_call_id="c1")}
+        else:
+            args = {"agent_name": "worker", "task": "SUBTASK"}
+            yield {0: DeltaToolCall("delegate_task", json.dumps(args), tool_call_id="c0")}
+
+    app = chat_app(model=FunctionModel(stream_function=script), mode="read-only")
+    seen = []
+
+    async def pilot(p):
+        await p.type("go")
+        await p.press("enter")
+        await until(p, lambda m: m.asks)
+        m = p.app.base_model()
+        seen.extend((a.task, asking(m, m.tasks[0])) for _, a in m.asks)
+        seen.append(m.tasks[0].id)
+        await p.press("esc")
+
+    app.run(autopilot=pilot, headless=True)
+    assert seen == [(seen[-1], True), seen[-1]] and seen[-1]
 
 
 def test_subagents_still_running_stop_with_the_answer():

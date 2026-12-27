@@ -179,7 +179,7 @@ def test_with_nothing_it_says_how_to_start():
 
 def test_a_task_that_waits_for_you_says_so():
     t, run = delegating()
-    request = Ask(run, "permission", "Run command?", "ls", "", (YES, NO), who="worker")
+    request = Ask(run, "permission", "Run command?", "ls", "", (YES, NO), who="worker", task="t1")
     task = t.model.tasks[0]
     assert not asking(t.model, task)
     t.app.model = t.model.set(asks=((1, request),))
