@@ -2782,7 +2782,7 @@ docs = [
     { name = "mkdocstrings-python", marker = "python_full_version >= '3.12'", specifier = ">=2.0.12" },
     { name = "ruff", marker = "python_full_version >= '3.12'" },
     { name = "zensical", marker = "python_full_version >= '3.12'", specifier = ">=0.1.7" },
-    { name = "zensical-folio", marker = "python_full_version >= '3.12'", specifier = ">=0.0.5" },
+    { name = "zensical-folio", marker = "python_full_version >= '3.12'", specifier = ">=0.0.6" },
 ]
 
 [[package]]
@@ -2917,14 +2917,14 @@ wheels = [
 
 [[package]]
 name = "zensical-folio"
-version = "0.0.5"
+version = "0.0.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "zensical" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a1/64/016f506f21416276bf1f409b10642bf66df54fe71ada554e0311f723765a/zensical_folio-0.0.5.tar.gz", hash = "sha256:d3616c00f48b094aab63a08e12b9fdf49326dd08907709d9db6ba6a24b483f82", size = 91516, upload-time = "2026-12-27T17:58:07.706Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/2c/41/02b686865a72e3443d9609bc5b4020cff0f5df66732f4ba0b516f94900f9/zensical_folio-0.0.6.tar.gz", hash = "sha256:e68552eec6d18e85f49b9ab40f3c5ee82f720fc396a7a753b8c3395ad5535787", size = 91928, upload-time = "2026-12-27T18:22:41.181Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d7/3f/33a266356fd063214b2aa4b08b37536e80bb7aa691126ce5770ba392948b/zensical_folio-0.0.5-py3-none-any.whl", hash = "sha256:7dd017a98f79b7832a832dd7b47ac563e0e67c91087aff594071aa806b02a02c", size = 101009, upload-time = "2026-12-27T17:58:06.626Z" },
+    { url = "https://files.pythonhosted.org/packages/6e/6d/08be5481c7596e4fc90cec03f17cbef98d1826f7b2aaf25c08808a86db86/zensical_folio-0.0.6-py3-none-any.whl", hash = "sha256:a9260b098f5b0accefa32aa6b83db383be576091eda5579d8611d2ba4fad5674", size = 101339, upload-time = "2026-12-27T18:22:39.897Z" },
 ]
 
 [[package]]

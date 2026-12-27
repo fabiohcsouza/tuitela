@@ -6,7 +6,7 @@ home:
   name: tuitela
   buttons:
     - { label: Get started, href: getting-started/ }
-    - { label: Components, href: components/button/ }
+    - { label: API, href: api/ }
     - { label: GitHub, href: "https://github.com/fabiohcsouza/tuitela" }
   picture:
     light: assets/images/demo.gif
