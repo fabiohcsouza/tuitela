@@ -353,15 +353,14 @@ def test_the_steps_of_a_subagent_carry_its_name(root):
     assert [s.kind for s in app.model.trace.items if s.who == "explorer"] == ["request", "answer"]
 
 
-@pytest.mark.parametrize("background", [False, True])
-def test_a_subagent_that_fails_leaves_its_error_in_the_trace(root, background):
+def test_a_subagent_that_fails_leaves_its_error_in_the_trace(root):
     async def script(messages, _info):
         if messages[0].parts[-1].content == "SUBTASK":
             raise RuntimeError("no such model")
         elif any(isinstance(p, ToolReturnPart) for m in messages for p in m.parts):
             yield "done"
         else:
-            args = {"agent_name": "explorer", "task": "SUBTASK", "background": background}
+            args = {"agent_name": "explorer", "task": "SUBTASK"}
             yield {0: DeltaToolCall("delegate_task", json.dumps(args), tool_call_id="c0")}
 
     app = chat_app(root, model=FunctionModel(stream_function=script))

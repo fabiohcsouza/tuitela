@@ -143,11 +143,11 @@ def at_work(m: Chat):
     if m.handed:
         yield side_section(m, "Handed out", counted(len(m.handed), "task"), *handed_rows(m))
     if m.tasks:
-        agents, commands = ([t for t in reversed(m.tasks) if t.command == one] for one in (False, True))
+        agents, behind = ([t for t in reversed(m.tasks) if (t.command or t.background) == one] for one in (False, True))
         if agents:
             yield side_section(m, "Sub-agents", tally(agents), *map(task_row, agents))
-        if commands:
-            yield side_section(m, "Background", tally(commands), *map(task_row, commands))
+        if behind:
+            yield side_section(m, "Background", tally(behind), *map(task_row, behind))
     if servers := servers_here(m):
         yield side_section(m, "Servers", str(len(servers)), *map(server_row, servers))
 

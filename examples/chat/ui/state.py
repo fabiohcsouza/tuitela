@@ -43,6 +43,10 @@ MINUTE = 60
 QUIET_AFTER = 3 * MINUTE  # seconds without a sign of an agent at work before the lists say so
 HEARD_EVERY = 1.0  # seconds: an answer comes in many pieces, and not each one is noted
 
+ONLY_HOME, A_CHAT = "home", "chat"  # Talk.peers
+WRITERS = "", ONLY_HOME, A_CHAT  # from the most to the least trusted
+YOU_WROTE: dict[str, Any] = {"woken": 0, "launched": 0, "peers": ""}  # what your word begins again, of a `Talk`
+
 T = TypeVar("T", bound="Talk")
 
 
@@ -87,13 +91,12 @@ class Edit(Model):
 
 
 class Task(Model):
-    """Work beside the answer: a sub-agent, or a command left running in the background."""
+    """Work beside the answer: a sub-agent, one that works in the background, or a command left running there."""
 
     id: str
     name: str  # the sub-agent; "command" for a command
     title: str  # what it was asked to do; the command line
     command: bool = False
-    detached: bool = False  # the assistant does not wait for it
     model: str = ""  # of a sub-agent
     state: str = RUNNING
     entries: tuple[Entry, ...] = ()  # the chat of a sub-agent, from the work it was given
@@ -106,6 +109,32 @@ class Task(Model):
     run: int = 0  # of the turn you started in its chat
     token: Any = None  # and what stops it, while it goes
     draft: Draft | None = None  # what you were writing in its chat when you closed it; None while it is open
+    # of a background task, which no answer waits for
+    background: bool = False
+    edits: bool = False  # it can change its folder
+    ceiling: str = "read-only"  # the mode it was launched with, never above that of the turn that did
+    gate: Any = field(default=None, compare=False, repr=False)  # its Gate: the mode of now, never above the ceiling
+    guest: bool = False  # launched in a turn another chat started: so is the turn its report starts
+    home: bool = False  # and in one a message of Home did
+    chats: tuple[str, ...] | None = None  # those that wrote, in such a turn of Home
+    wakes: bool = False  # an agent launched it, and goes on with the report; else you did
+    owed: bool = False  # its report did not come yet
+
+
+class Report(Model):
+    """What a background task answered, until the conversation is idle and its agent can know.
+
+    shortcut: kept in memory: when the app closes before that, the report is on the screen and the agent does not know
+    it. Save it with the conversation if people miss it.
+    """
+
+    task: str  # its id
+    agent: str
+    text: str
+    outcome: str | None = None  # None: done
+    wakes: bool = False
+    guest: bool = False
+    home: bool = False
 
 
 class Aside(Model):
@@ -219,13 +248,16 @@ class Talk(Model):
     quest: Quest | None = None  # the goals of /goals
     loop: Loop | None = None  # the prompt of /loop
     trace: ListState = ListState()  # every step of the agents, for the debug pane
-    tasks: tuple[Task, ...] = ()  # sub-agents and background commands
+    tasks: tuple[Task, ...] = ()  # sub-agents, background tasks and background commands
+    reports: tuple[Report, ...] = ()  # of background tasks, still to go into the history
     mail: Mailbox = field(default_factory=Mailbox, compare=False, repr=False)  # what other conversations wrote
     handed: tuple[tuple[str, str], ...] = ()  # (session, task) of the chats this one gave a task to
     owes: bool = False  # home gave it a task and still has no answer
     paused: str = ""  # the app closed on it: GOING, WAITS or MAIL
     careful: bool = False  # its turn goes on asking before every write and command
-    woken: int = 0  # turns started by messages of other conversations since you last wrote
+    woken: int = 0  # turns started by messages of other conversations and by reports, since you last wrote
+    launched: int = 0  # background tasks its agent started since then
+    peers: str = ""  # who else wrote in its history since then: ONLY_HOME, or A_CHAT that is not Home
     draft: Draft = Draft(multiline=True)
     queued: tuple[Queued, ...] = ()  # written while it worked, as `outbox` has them
     outbox: Outbox = field(default_factory=Outbox, compare=False, repr=False)
@@ -279,10 +311,18 @@ class Talk(Model):
         return general_dir() if self.home else self.root
 
     def works_in(self, folder: Path) -> bool:
-        """Whether its agents are at work there, over it or under it."""
-        going = not self.idle or self.running_tasks or self.turns_aside or self.loop or self.paused == GOING
-        return bool(not self.home and going
-                    and (self.root.is_relative_to(folder) or folder.is_relative_to(self.root)))
+        """Whether its agents are at work there, over it or under it. A background task counts where it can write, and
+        that can be another project than the one of the conversation."""
+        others = any(not t.background for t in (*self.running_tasks, *self.turns_aside))
+        going = not self.idle or others or self.loop or self.paused == GOING
+        places = [t.root for t in self.jobs if t.edits]
+        if going and not self.home:
+            places.append(self.root)
+        return any(place.is_relative_to(folder) or folder.is_relative_to(place) for place in places)
+
+    def heard_from(self: T, who: str) -> T:
+        """The least trusted of those who wrote since you did counts."""
+        return self.set(peers=max(self.peers, who, key=WRITERS.index))
 
     @property
     def acting_mode(self) -> str:
@@ -309,6 +349,11 @@ class Talk(Model):
     def commands(self) -> tuple[Task, ...]:
         """The background commands still running."""
         return tuple(t for t in self.running_tasks if t.command)
+
+    @property
+    def jobs(self) -> tuple[Task, ...]:
+        """The background tasks still at work."""
+        return tuple(t for t in self.running_tasks if t.background)
 
     @property
     def turns_aside(self) -> tuple[Task, ...]:
@@ -463,6 +508,10 @@ class Chat(Talk):
     @property
     def commands_running(self) -> bool:
         return any(t.commands for t in self.talks)
+
+    @property
+    def reporting(self) -> bool:
+        return any(t.reports for t in self.talks)
 
     @property
     def looping(self) -> bool:

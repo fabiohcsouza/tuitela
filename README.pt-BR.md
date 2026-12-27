@@ -1133,9 +1133,10 @@ frames.
 com `@`, roda `/comandos` sobre a conversa e o agente, e pergunta antes de gravar arquivos ou rodar comandos. Os
 comandos curtos que só leem o projeto (`ls`, `head`, `grep`, `cd`…) rodam sem perguntar. `ctrl+p`
 lista todas as opções por assunto, cada uma com a sua tecla. Uma colagem grande aparece no campo como um marcador,
-`[Pasted text #1 +120 lines]`, e é enviada inteira. As ferramentas de arquivo ficam dentro da pasta da
-conversa, e os comandos começam nela. No Python 3.15 (`uv run -p 3.15 --group chat python -m examples.chat`) ele abre
-em menos de um segundo: as bibliotecas do agente carregam depois da primeira tela. As versões anteriores carregam tudo
+`[Pasted text #1 +120 lines]`, e é enviada inteira. Um clique no marcador, ou `alt+o`, abre o texto numa janela só de
+leitura; numa mensagem já enviada, o marcador mostra a mensagem como foi. As ferramentas de arquivo ficam dentro da
+pasta da conversa, e os comandos começam nela. No Python 3.15 (`uv run -p 3.15 --group chat python -m examples.chat`)
+ele abre em menos de um segundo: as bibliotecas do agente carregam depois da primeira tela. As versões anteriores carregam tudo
 antes, o que leva alguns segundos.
 
 Antes de uma gravação, o diálogo mostra o que ela muda, com os números das linhas, ou diz por que não dá. Se o arquivo
@@ -1235,11 +1236,32 @@ comandos rodando, como um servidor de desenvolvimento. O trabalho curto ele mesm
 ou pode seguir à parte. O painel da direita e `/tasks` mostram o que cada um está
 fazendo, com um botão para parar; os comandos param quando o chat fecha.
 
-Cada subagente é um chat. Um clique nele abre uma janela sobre a conversa com o que foi pedido a ele, o que ele pensou,
+O assistente espera esses subagentes antes de responder, e cada um é um chat. Um clique nele abre uma janela sobre a
+conversa com o que foi pedido a ele, o que ele pensou,
 as ferramentas e a resposta, e um campo para escrever para ele. Enquanto ele trabalha, sua mensagem chega no próximo
 passo; depois disso, ele continua de onde terminou, com as permissões da conversa, e o assistente não fica sabendo. Ele
 começa com a tarefa que o assistente escreveu e, quando o assistente acha que é preciso, com uma cópia da conversa.
 `esc` volta e `ctrl+c` para o subagente.
+
+Um trabalho longo também pode rodar em segundo plano: um subagente faz sozinho, e a conversa continua. Você começa um com
+`/bg revise o último commit`. A primeira palavra pode ser o agente (`/bg reviewer revise o último commit`); sem ela, quem
+faz é o worker. O assistente e o Home também começam essas tarefas, e uma conversa roda até quatro ao mesmo tempo. Uma
+tarefa em segundo plano não entra na lista de chats: fica na seção Background do painel da direita, com o que está
+fazendo, o tempo e um botão para parar. Quando termina, um aviso aparece e o relatório entra na conversa. O agente que
+começou a tarefa lê o relatório e segue o trabalho assim que a conversa fica livre. Numa que você começou com `/bg`,
+nenhum turno começa, e o agente conhece o relatório a partir da sua próxima mensagem. Um clique na tarefa mostra tudo o
+que ela fez, e depois do fim um botão ali a transforma num chat próprio.
+
+Uma tarefa em segundo plano tem o modo que a conversa tinha quando ela começou. Quando você baixa o modo da conversa, o
+da tarefa baixa junto, e volta a subir quando você sobe, nunca acima daquele em que ela começou. Os pedidos dela aparecem
+no mesmo diálogo, que diz quem está pedindo. O que você disse à conversa para não perguntar de novo, a tarefa ainda
+pergunta. Uma que edita não começa numa pasta em que outro chat está trabalhando. As tarefas param quando o chat delas ou
+o app fecha, e a pergunta antes de fechar diz quantas são.
+
+Cada tarefa em segundo plano tem o próprio limite de dinheiro e tokens, por isso os agentes começam no máximo dez numa
+conversa até você escrever de novo. As que você começa com `/bg` não contam. E se outro chat escreveu para a conversa
+desde a sua última mensagem, o turno que um relatório começa pergunta antes de cada escrita e comando, como um turno
+daquele chat, até você escrever.
 
 Selecione um texto com o mouse, na conversa, no terminal, num arquivo ou num artefato, e dois botões aparecem ao lado.
 Reply põe o texto no campo como um marcador, depois do que você já escreveu (`[Quote from the terminal #1 +5 lines]`), e
@@ -1260,7 +1282,9 @@ fechar está lá quando a conversa dela abre de novo.
 O app abre no Home, um chat que está sempre lá, o primeiro da lista e separado dos projetos, do jeito que você o
 deixou. `alt+a` volta para ele de qualquer chat (enquanto o agente trabalha, enter põe a mensagem
 na fila do próximo passo, `alt+g` a envia já, e shift+enter, alt+enter ou `\` e enter começam uma linha nova), e é o `/clear` que o esvazia. Converse com ele sobre qualquer coisa, ou peça para passar uma
-tarefa a um projeto: ele abre um chat lá, em segundo plano, e a resposta volta para ele como mensagem. Ele também faz
+tarefa a um projeto. Ele roda uma tarefa em segundo plano lá, sem um chat para você cuidar, ou abre um chat quando você
+pede ou quando o trabalho é longo e você quer acompanhar; nos dois casos a resposta volta para ele. Uma tarefa em segundo
+plano do Home que edita tem no máximo o modo dos chats que ele abre (abaixo). Ele também faz
 sozinho o que é pequeno: lê, busca e edita arquivos e roda comandos curtos nos projetos que você já abriu e na pasta
 geral dele, dizendo o projeto em cada chamada, com as regras de leitura, os comandos permitidos, o diálogo de aprovação
 e o sandbox daquele projeto, no modo do Home (`read-only` se você não mudar). Num turno iniciado por outro chat ele é
@@ -1291,8 +1315,8 @@ permissões e tarefa. O texto aparece primeiro, e dá para escrever em um assim 
 depois. Um agente que estava trabalhando continua, um a cada poucos segundos. O que estava rodando não é
 executado de novo: a chamada aparece como interrompida e o agente confere antes de repetir, e o que esperava sua
 permissão ou resposta volta a perguntar. Nas configurações (`f2`) você pode escolher que ele pergunte antes, ou que
-esperem por você. Os agentes não trabalham com o app fechado; comandos em segundo plano, subagentes, loops e metas
-terminam com ele.
+esperem por você. Os agentes não trabalham com o app fechado; comandos e tarefas em segundo plano, subagentes, loops
+e metas terminam com ele.
 
 `f6` abre os arquivos do projeto ao lado da conversa (no lugar dela com menos de 114 colunas): a árvore e as prévias
 do exemplo explorer, e `enter` ou `alt+e` abre um arquivo no editor modal, que só abre e grava dentro do projeto. Um
@@ -1308,7 +1332,8 @@ embaixo do campo, desliga isso numa conversa.
 `f7` é o modo foco: só a conversa, os arquivos quando estão abertos, o campo e o modo de permissão.
 
 O painel da direita (`ctrl+b`) mostra quanto do contexto está em uso, com o quê e quanto falta para um resumo, o plano,
-os subagentes e os comandos, os arquivos que o assistente criou, mudou e leu, as ferramentas que usou, quais servidores
+os subagentes, as tarefas e os comandos em segundo plano, os arquivos que o assistente criou, mudou e leu, as
+ferramentas que usou, quais servidores
 MCP conectaram, as instruções que segue e o que ele lembra. No Linux também tem a CPU, a memória e o disco, e os
 servidores que rodam na pasta do projeto, seja quem for que os iniciou, cada um com a porta e um botão que pergunta
 antes de parar. Um arquivo mudado

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..agent.config import MODES
+from ..agent.config import lowest
 from ..agent.home import HOME
 from ..agent.mail import Mailed, MailWaiting, Peer, PeerInfo, Reported, WhoIsOpen, handle, look_at_mail
 from .chats import WAITING, autosave, switch
@@ -74,5 +74,4 @@ def home_turn(m: Chat, there: Chat) -> str:
     home = next((t for t in m.talks if t.home), None)
     if home is None or all(session != there.session for session, _ in home.handed):
         return ""
-    names = tuple(dict(MODES))  # from the one that asks most to the one that asks least
-    return min(there.acting_mode, handed_mode(m), key=names.index)
+    return lowest(there.acting_mode, handed_mode(m))

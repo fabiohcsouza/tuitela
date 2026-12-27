@@ -10,6 +10,13 @@ change in any minor version.
   again there; only a turn that a message of Home starts in a chat it opened has them, as before.
 
 ### Added
+- Chat: background tasks. `/bg <task>` gives work to a sub-agent (`/bg reviewer review the last commit` names it) and
+  the conversation goes on; the assistant and Home start them too, up to four at once. They are in the Background
+  section of the side panel and not in the list of chats, their report enters the conversation at the end, and a button
+  turns one that ended into a chat. Agents start at most ten until you write again. The answer of the assistant no
+  longer waits for a sub-agent in the background.
+- Chat: a click on a paste or quote marker, or `alt+o`, shows its text; in a message already sent, it shows the message
+  as it was sent.
 - Chat: the list of chats, "Handed out" and the chat finder (`ctrl+g`) show how many steps of its plan each chat has
   done ("Working 3/7"), and Home hears it when it asks how its tasks are going.
 - Chat: a command that only does the work of a file tool (`cat` on a file, `sed -i`, `echo`, `tee` or a heredoc into
@@ -163,6 +170,11 @@ change in any minor version.
   and the welcome card goes away with the first message.
 
 ### Fixed
+- A dialog that opened over another, from a message the screen under them took, showed the text of the first and sent the
+  answer to the second, or ended the app when they were of different kinds. In the chat, two requests of agents at the
+  same time could show one command and allow the other.
+- A text of several lines pasted in a terminal keeps its line breaks: most terminals send them as `\r`, and a field
+  showed the text in one line, with `␍` in place of each break.
 - A selection made with the mouse no longer ends the app with an `IndexError` when the terminal gets smaller.
 - Chat: the conversations show about two seconds after the app opens. They waited for all the libraries of the agent,
   more than ten seconds; now their text comes first and their history a few seconds later.

@@ -81,7 +81,7 @@ def put_project_away(m: Chat, *, root: Path):
 
 
 def working(t: Talk) -> bool:
-    return bool(not t.idle or t.commands or t.turns_aside or t.loop or t.running_tasks or t.queued)
+    return bool(not t.idle or t.commands or t.turns_aside or t.loop or t.running_tasks or t.reports or t.queued)
 
 
 def put_off(m: Chat, open_ones: list[Talk], archive, *what):

@@ -348,4 +348,5 @@ class KeyParser:
             return None, tail
         text = "".join(chunks) + s[i:end]
         self._paste = None
+        text = text.replace("\r\n", "\n").replace("\r", "\n")  # most terminals send a line break as the enter key does
         return Paste(text), end + len(PASTE_END)

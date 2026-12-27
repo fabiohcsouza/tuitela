@@ -5,7 +5,8 @@
 - Permissions: asks before writes/commands according to the mode; "don't ask again" lasts for the conversation
 - AskUser: the model can ask multiple-choice questions
 - CurrentTime and web search (DuckDuckGo), which asks for permission through an 'ask' rule
-- SubAgents: hands work to the team in team.py, also in the background, with the same permissions
+- SubAgents: hands work to the team in team.py and waits for it, with the same permissions
+- jobs.py: starts background tasks, whose reports come later
 - RepoContext: follows the project's AGENTS.md or CLAUDE.md; Memory: notes kept between conversations (notes.py)
 - reads.py: what the agents may not read, by your rules, in every mode
 - guardrails.py: what holds in every mode, such as keys that never reach the model
@@ -16,7 +17,7 @@
 - board.py: shows what is better seen than read, made of components of tuitela
 - Planning: a list of steps, shown in the side panel
 - Trace: what the agents do, for the debug pane (trace.py)
-- home.py: the chat that is always there hands out tasks, and has no sub-agents
+- home.py: the chat that is always there hands out tasks, to chats and to the background
 - hands.py: its files and commands, each call in the project it names, under the guards of that project
 - Peers: finds the other open conversations and writes to them (mail.py)
 """
@@ -82,6 +83,7 @@ from .guardrails import final_rules, guardrails
 from .hands import Hands
 from .home import archive_tool, menu_text, projects_text, rename_tool, start_tool, tasks_tool, waits_on_chats
 from .hooks import load_hooks
+from .jobs import AsksReads, home_job_tools, job_tools
 from .lasting import ABOUT_THE_PAST, past_tool, shortening
 from .library import OWN
 from .limits import Ceiling, Stretch
@@ -210,13 +212,13 @@ def hook_said(bridge: Bridge, text: str) -> None:
     bridge.note(Traced(bridge.run, "hook", text.partition("\n")[0], text))
 
 
-def watch(bridge: Bridge, root: Path, more: list, who: str) -> list:
+def watch(bridge: Bridge, root: Path, more: list, who: str, *, far: bool = False) -> list:
     """What goes on a sub-agent as on the assistant: the record of what it does, the guardrails and `more`, your hooks
-    and the limit of money."""
+    and the limit of money. `far`: the conversation is in another folder."""
     store = NumberedPlanStore()  # its own list, one for the agent built here
     spent = [one for one in more if isinstance(one, Ceiling | Purse)]
     return [*more, *guardrails(secrets_of()), ForgivingTools(), planning(store, sub=True),
-            PlanReminders(store, spent=spent), Trace(bridge, root, who)]
+            PlanReminders(store, spent=spent), Trace(bridge, root, who, full=far)]
 
 
 def told(mine: list[str], about_env: str, skills: Known, commands: bool) -> list[str]:
@@ -227,26 +229,29 @@ def told(mine: list[str], about_env: str, skills: Known, commands: bool) -> list
 
 
 def staff(ask_first: Callable[[str], list], more: list, bridge: Bridge, root: Path, crew: Crew, skills: Known,
-          who: Sequence[Member]) -> list[Agent]:
+          who: Sequence[Member], *, far: bool = False) -> list[Agent]:
     """The sub-agents, `who` they are. `more`: the capabilities that go on them as on the assistant."""
     known = in_effect(variables(root))
     instructed = partial(told, own_instructions(root), env_text(known), skills)
     files = partial(file_tools, ReadRules(root), denied=closed(root))
-    return members(ask_first, partial(watch, bridge, root, [*more, *skills.ability]), instructed, partial(shell, known),
-                   partial(secret_tools, known, bridge), files, crew, bridge.models, who)
+    return members(ask_first, partial(watch, bridge, root, [*more, *skills.ability], far=far), instructed,
+                   partial(shell, known), partial(secret_tools, known, bridge), files, crew, bridge.models, who)
 
 
 def build_member(name: str, bridge: Bridge, *, mode: str | Gate, remembered: MutableSet, root: Path,
-                 limits: TaskLimits = DEFAULT_LIMITS) -> Agent:
-    """A sub-agent alone, for you to go on talking with it after the work the assistant gave it; or the one of the side
-    chat."""
-    ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered, root=root)
+                 limits: TaskLimits = DEFAULT_LIMITS, guest: bool = False, chats: tuple[str, ...] | None = None,
+                 far: bool = False) -> Agent:
+    """A sub-agent alone: a background task, one you go on talking with after the work the assistant gave it, or the one
+    of the side chat. `guest`, `chats` and `far` are in `request.Request`."""
+    allowed = () if guest else allowed_commands(root)
+    ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered, root=root, allowed=allowed,
+                        where=str(root) if far else "", chats=chats)
     # the folder comes from the assistant, when it is the one that starts it
     skills = skills_for(root)
-    more = [ProjectWorkspace(root, shown=skills.folders), *load_hooks(root, partial(hook_said, bridge))]
+    more = [ProjectWorkspace(root, shown=skills.folders), *load_hooks(root, partial(hook_said, bridge)),
+            *([] if chats is None else [AsksReads(bridge, root, chats)])]
     who = (SIDE,) if name == SIDE.name else roster(root)
-    crowd = staff(ask_first, [*more, Ceiling(limits, bridge)], bridge, root, NO_CHOICE, skills, who)
-    bridge.allowed = allowed_commands(root)  # you are the one who talks with it
+    crowd = staff(ask_first, [*more, Ceiling(limits, bridge)], bridge, root, NO_CHOICE, skills, who, far=far)
     found = next((agent for agent in crowd if agent.name == name), None)
     if found is None:
         raise ValueError(f"the agent {name} is off in this project, or was removed (/agents)")
@@ -287,18 +292,20 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
                 session: str = "new", inbox: Any = None, said: tuple[tuple[str, str], ...] = (), window: int = 0,
                 work: Work | None = None, projects: tuple[Path, ...] | None = None, crew: Crew = NO_CHOICE,
                 off: tuple[str, ...] = (), manual: Callable[[str], str] | None = None,
-                limits: TaskLimits = DEFAULT_LIMITS) -> Agent:
+                limits: TaskLimits = DEFAULT_LIMITS, unasked: bool = False) -> Agent:
     """One agent per question: the bridge (queue of requests to the screen) belongs to that run. `session` and
-    `inbox` are those of the conversation, for the other agents to write to it; `said`, `window` and `work` are in
-    `stream.Request`. `projects`: only for the chat that is always there, those it can hand a task to. `crew`: the
-    models of the sub-agents, or of the chats it opens. `off`: the tools you turned off in this conversation."""
+    `inbox` are those of the conversation, for the other agents to write to it; `said`, `window`, `work` and
+    `unasked` are in `request.Request`. `projects`: only for the chat that is always there, those it can hand a
+    task to. `crew`: the models of the sub-agents, or of the chats it opens. `off`: the tools you turned off in this
+    conversation."""
     ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered, root=root)
     known = in_effect(variables(root))
     about_env, mine = env_text(known), own_instructions(root)
     hooks = load_hooks(root, partial(hook_said, bridge))  # after `ask_first`: they run once, for what will run
     purse = [Ceiling(limits, bridge), *([Purse(work, bridge)] if work else [])]
     skills = skills_for(root)
-    office = Office(bridge, session, root, yours=inbox is None and work is None)
+    yours = inbox is None and work is None and not unasked
+    office = Office(bridge, session, root, yours=yours)
     # not in a turn that another chat started: what is in the terminal is yours
     sees = inbox is None and TERMINAL not in off
     bridge.allowed = listed(root, inbox)
@@ -309,18 +316,20 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
         hands = [ProjectWorkspace(root, shown=skills.folders), *file_tools(ReadRules(root), denied=closed(root)),
                  shell(known)]
         bridge.models = crew.models(resolve_model)
-        guest, waiting = False, None
+        guest = False
         crowd = staff(ask_first, [*hooks, *purse], bridge, root, crew, skills, roster(root))
+        tools += job_tools(bridge, crowd, inbox, work)
         helpers = [*([Lends(), team(crowd, crew, bridge.models)] if crowd else []), RepoContext()]
     else:
         main = (main_text(HOME_CHAT), COMMANDS, projects_text(projects), menu_text(crew.menu), skills.told)
         hands, helpers = [], []
-        guest, waiting = inbox is not None, partial(waits_on_chats, bridge)
-        asks = guest or work is not None
-        one = partial(home_hand, bridge=bridge, mode=mode, remembered=remembered, yours=not asks)
+        guest = inbox is not None
+        asks = not yours
+        one = partial(home_hand, bridge=bridge, mode=mode, remembered=remembered, yours=yours)
+        far = Hands(bridge, projects, one, guest=guest)
         tools = [start_tool(bridge, office, projects, crew.menu, asks=asks), archive_tool(bridge, asks=asks),
                  rename_tool(bridge, asks=asks), tasks_tool(bridge),
-                 *Hands(bridge, projects, one, guest=guest).tools()]
+                 *home_job_tools(bridge, far, work, asks=asks), *far.tools()]
     if manual is not None:
         main, tools = (*main, ABOUT_APP), [*tools, help_tool(manual)]
     return Agent(
@@ -348,7 +357,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
             ForgivingTools(),
             *memories(root),
             planning(bridge.plan),
-            PlanReminders(bridge.plan, spent=purse, waiting=waiting),
+            PlanReminders(bridge.plan, spent=purse, waiting=partial(waits_on_chats, bridge)),
             Trace(bridge, root),
             Peers(office, inbox=inbox),
         ],

@@ -203,7 +203,8 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   (`agent/mine.py`) is read only when they ask, from their home folder and never from a project, without following a link
   to a secret; it passes by the same window, and starts on. An artifact (`agent/board.py`) is data checked against a closed list of components, with limits of size and depth, and is checked again when read from disk;
   its buttons only write in the field, one visible line that is not a / command, and never send. The
-  chat that is always there (`agent/home.py`) has no sub-agents; it reads its own terminal. Its file and shell tools (`agent/hands.py`) name a project in each call,
+  chat that is always there (`agent/home.py`) has no sub-agents it waits for, only background tasks; it reads its own
+  terminal. Its file and shell tools (`agent/hands.py`) name a project in each call,
   one of those it can open chats in, and each runs as a chat of that project would, with its guards; in a turn another
   chat started they are `read-only`, with nothing you allowed, every read and command asks, for that call alone
   and never with "don't ask again", and they change no project where a chat works. It opens
@@ -218,6 +219,21 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   the person writes to a sub-agent (`ui/side/`) is masked as in a message, and its turn has the guards it had with the
   assistant. The side chat (`SIDE` in `agent/roster.py`) has no tool that writes or runs, in any mode, and a text
   selected on the screen reaches a field only by a click on its button, and is masked when sent.
+  A background task (`agent/jobs.py`, `ui/jobs.py`) is a sub-agent in a turn of its own. Its mode is never above that
+  of the turn that launched it, nor, for Home, above `Prefs.handed_mode`: that is its ceiling (`Task.ceiling`). When
+  the person changes the mode of the conversation it goes down and up with it, never above the ceiling. Nothing said
+  with "don't ask again" goes to a task. The app decides this from the turn, never from what the model says. In a turn
+  another chat started, the task is `read-only`, with nothing you allowed, and so is the turn its report starts; one of
+  Home then asks before each read too. Home names a project as in `agent/hands.py`. A task has no tool to start another
+  one, nor to give work to anyone, and the side chat, other agents, `/goals` and `/loop` do not start any. One that
+  edits does not start in a folder where another chat works, and counts as work there (`works_in`). Its report is
+  masked and goes to the model as data. The turns that reports start count with those of messages (`WAKE_LIMIT`), and
+  none starts after the person stopped the task or the assistant. What another chat wrote stays in the history, so such
+  a turn has the rights of the person only when nobody else wrote since they did: `Talk.peers` keeps who did, it is
+  saved with the chat, and only a word of the person clears it (`YOU_WROTE`). After another chat it is a turn of that
+  chat, `read-only` and asking; after Home alone, one of Home. Each task has its own limit of money and tokens, so
+  agents start at most `MAX_LAUNCHED` in a conversation until the person writes. In Home such a turn asks before each
+  chat and task, as one of `/goals` does, and what it sends is not marked as the person's (`unasked`).
   The worktree of a chat (`agent/tree/`) has the grants, read rules, variables, servers and notes of its project, by a
   record in the state folder and never by a file of the worktree. What the read rules do not let be read is not copied
   to it, git runs there without your keys, the state folder in sight (where bubblewrap runs) or hooks, and it is removed

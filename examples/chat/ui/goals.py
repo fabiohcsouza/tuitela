@@ -11,7 +11,7 @@ from ..agent.bridge import GoalMet
 from ..agent.config import MODES
 from ..agent.goals import ALONE, Work
 from .draft import cleaner
-from .state import Chat, Entry, Quest, counted
+from .state import YOU_WROTE, Chat, Entry, Quest, counted
 from .turns import begin
 
 FORM_WIDTH = 72
@@ -77,7 +77,7 @@ def start(m: Chat, values: dict | None = None):
     goals = tuple(line.strip() for line in cleaner()(values["goals"]).splitlines() if line.strip())
     dollars = values["dollars"].strip()
     m = m.add(Entry("user", "\n".join(goals)))
-    return next_turn(m.set(woken=0, scroll=0, quest=Quest(
+    return next_turn(m.set(**YOU_WROTE, scroll=0, quest=Quest(
         goals=goals, turns=int(values["turns"]), dollars=float(dollars) if dollars else None, cost_before=m.cost,
         mode=values["mode"])))
 

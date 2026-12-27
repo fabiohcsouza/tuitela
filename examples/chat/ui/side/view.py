@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from tuitela import Clickable, Input, Modal, Panel, Row, Spacer, Spinner, Text
+from tuitela import Clickable, Modal, Panel, Row, Spacer, Spinner, Text
 from tuitela.widget import Node
 
 from ..crew import short_model
+from ..jobs import to_chat
+from ..pasted import SideField
 from ..state import RUNNING, Chat
 from ..tasks import ICONS, seconds, stop_task
 from .update import close_side, write
@@ -21,7 +23,7 @@ def side_view(m: Chat, talk: Node) -> Node:
     """What it said, how it goes, and the field to write to it. `talk` comes from view.py, as in the conversation."""
     task = m.agent
     title = " · ".join(part for part in (task.name, short_model(task.model) if task.model else "") if part)
-    field = Input(m.aside.draft, placeholder=f"write to {task.name}…", on_submit=write, grow=1)
+    field = SideField(m.aside.draft, placeholder=f"write to {task.name}…", on_submit=write, grow=1)
     keys, width, edge = (SIDE_KEYS, SIDE_WIDTH, "right") if m.aside_mine else (KEYS, WIDTH, "center")
     return Modal(talk, Text(""), how_it_goes(m), Panel(field, border_style="$border", padding=(0, 1)),
                  title=title, subtitle=keys, width=width, height=TALL, side=edge, shadow=False)
@@ -32,7 +34,8 @@ def state_line(m: Chat) -> str:
     if m.aside_mine and not task.entries:
         return "knows this conversation · only reads"
     state = "Waiting for you…" if task.state == RUNNING and m.asks else task.state
-    return f"{state} · {seconds(task)} · {'only reads' if m.aside_mine else m.mode}"
+    mode = task.gate.mode if task.background else "only reads" if m.aside_mine else m.mode
+    return f"{state} · {seconds(task)} · {mode}"
 
 
 def how_it_goes(m: Chat):
@@ -46,5 +49,8 @@ def how_it_goes(m: Chat):
         if working:
             yield Clickable(Text("■ stop", style="$error", wrap=False), on_click=stop_task, value=task.id,
                             key="stop-agent", tip="stop it (ctrl+c)")
+        elif task.background:
+            yield Clickable(Text("→ a chat of its own", style="$primary", wrap=False), on_click=to_chat, value=task.id,
+                            key="to-chat", tip="go on with it as a chat")
         yield Text("  ")
         yield Clickable(Text("× close", style="$muted", wrap=False), on_click=close_side, key="close-agent")

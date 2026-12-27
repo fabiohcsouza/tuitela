@@ -32,6 +32,7 @@ from .chats import autosave, cmd_close, cmd_new, dropped, new_run, stop_asides
 from .config import SIDE_CHAT_KEY
 from .connect import use_model
 from .goals import cmd_goals
+from .jobs import cmd_bg
 from .loop import cmd_loop
 from .mentions import match_files, mention_at_cursor
 from .mode import set_mode
@@ -39,7 +40,7 @@ from .plan import cmd_plan
 from .report import answer_for
 from .roles import FAST, role_model
 from .settings.page import cmd_agents, cmd_memory, cmd_skills
-from .state import RESUME, Chat, Entry, counted
+from .state import RESUME, YOU_WROTE, Chat, Entry, counted
 from .tasks import change_task, cmd_tasks
 from .tidy import cmd_tidy
 from .usage import cmd_usage
@@ -64,6 +65,7 @@ SHORTCUTS = (
     ("alt+s", "MCP servers: more tools, on or off for this project"),
     ("alt+h", "write Python that runs around the tools of the agent"),
     ("alt+r", "speak: it records, and again writes it in the field (needs OpenAI or Groq)"),
+    ("alt+o", "see the text behind a pasted or quoted marker (also a click on it, in the field or in a message)"),
     ("@", "mention a file (sent with the message)"),
     ("ctrl+o", "open/close the latest thinking (click opens any)"),
     ("ctrl+r", "show the latest answer as received (click the bullet of any message)"),
@@ -123,7 +125,7 @@ def edited(m: Chat, text: str):
 
 def exit_question(m: Chat) -> str:
     """`App(confirm_quit=...)`: ctrl+c and exit ask first."""
-    working = sum(t.busy or bool(t.turns_aside) for t in m.talks)
+    working = sum(t.busy or any(not one.background for one in t.turns_aside) for t in m.talks)
     if m.shelf is None:
         lost = (" 1 chat is still working: that answer is lost." if working == 1
                 else f" {working} chats are still working: those answers are lost.")
@@ -132,6 +134,8 @@ def exit_question(m: Chat) -> str:
                 + ("to go on" if m.prefs.resume == RESUME else "kept") + " when you open the chat again.")
     left = sum(len(t.commands) for t in m.talks)
     stops = f" {counted(left, 'background command')} will be stopped." if left else ""
+    behind = sum(len(t.jobs) for t in m.talks)
+    stops += f" {counted(behind, 'background task')} will be stopped." if behind else ""
     loops = sum(t.loop is not None for t in m.talks)
     stops += f" {counted(loops, 'loop')} will end." if loops else ""
     changed = unsaved(m)
@@ -142,20 +146,20 @@ def exit_question(m: Chat) -> str:
 def cmd_clear(m: Chat, _arg: str):
     if not m.entries:
         return m
-    return m, fx.confirm("Delete all messages and the history sent to the model?", title="Clear conversation",
+    stops = f" {counted(len(m.jobs), 'background task')} will be stopped." if m.jobs else ""
+    return m, fx.confirm(f"Delete all messages and the history sent to the model?{stops}", title="Clear conversation",
                       yes="Clear", danger=True, on_yes=do_clear)
 
 
 def do_clear(m: Chat):
     stop_asides(m)
-    if m.busy:  # a loop or a message began a turn while the question was open
-        m = dropped(m)
+    m = dropped(m)  # a loop or a message can begin a turn, and a task ask something, while the question is open
     m, told = answer_for(m, m, "The user cleared the chat.")
     # a background command goes on, so it stays in sight
     m = m.set(entries=(), history=(), tokens=(0, 0), context=0, cost=0.0, last_cost=0.0, worked=0.0, shares=(),
               scroll=0, title="", edits=(), failed=False, limited=False, unseen=False, tasks=m.commands,
-              plan=(), trace=ListState(), woken=0, quest=None, loop=None, handed=(), aside=None, artifact="",
-              queued=(), outbox=Outbox())
+              plan=(), trace=ListState(), **YOU_WROTE, quest=None, loop=None, handed=(), aside=None, artifact="",
+              queued=(), outbox=Outbox(), reports=())
     if told is not None:
         return m, told
     return (m, autosave(m)) if m.home else m  # home opens again with what its file has
@@ -313,7 +317,8 @@ COMMANDS = (
     Command("tidy", "read the conversations that ended and look after the memory", cmd_tidy, anytime=True),
     Command("goals", "let the assistant go on by itself through a list of goals", cmd_goals),
     Command("loop", "run a prompt again and again: /loop 5m look at the tests", cmd_loop, anytime=True),
-    Command("tasks", "see the sub-agents and background commands, or stop one", cmd_tasks, anytime=True),
+    Command("bg", "run a task in the background: /bg reviewer review the last commit", cmd_bg, anytime=True),
+    Command("tasks", "see the sub-agents, background tasks and commands, or stop one", cmd_tasks, anytime=True),
     Command("plan", "see the steps the assistant wrote for itself", cmd_plan, anytime=True),
     Command("changes", "see the files the assistant changed", cmd_changes, anytime=True),
     Command("memory", "what the assistant remembers, of this project and of every one", cmd_memory, anytime=True),

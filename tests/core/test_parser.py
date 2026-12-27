@@ -41,6 +41,13 @@ def test_a_paste_keeps_text_that_only_looks_like_the_end_marker():
     assert parser.feed(b"0x\x1b[201~") == [Paste("a\x1b[20x")]
 
 
+def test_the_line_breaks_of_a_paste_are_line_feeds():
+    """Terminals send them as the enter key does (\\r); a break may come in two reads."""
+    parser = KeyParser()
+    assert parser.feed(b"\x1b[200~a\rb\r\nc\nd\r") == []
+    assert parser.feed(b"\ne\r\r\x1b[201~") == [Paste("a\nb\nc\nd\ne\n\n")]
+
+
 def test_mouse_click_split_after_esc():
     parser = KeyParser()
     assert parser.feed(b"\x1b") == []

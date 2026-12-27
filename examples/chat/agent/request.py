@@ -43,9 +43,13 @@ class Request:
     steered: bool = True  # this turn reads it
     manual: Callable[[str], str] | None = None  # what app_help says about the chat itself
     member: str = ""  # the sub-agent that answers, by its name, instead of the assistant
+    guest: bool = False  # another chat started the turn that launched it: nothing the person allowed holds
+    chats: tuple[str, ...] | None = None  # those that wrote, when a turn of Home launched it: every call asks
+    far: bool = False  # Home launched it, in a project it named: what asks says where
     tasks: DelegationTasks = field(default_factory=DelegationTasks)  # its sub-agents: `tasks.cancel(id)` stops one
     gate: Gate | None = None  # what the screen changes; None: `mode` for the whole turn
     home: bool = False  # a message of Home to a chat it opened started it: it reads those alone
     checkpoint: Any = None  # the `Checkpoint` that writes the turn at each step, for it to go on after a restart
     limits: TaskLimits = TaskLimits()
     moved: bool = False  # `root` is a worktree made for this turn: what was said before was about another folder
+    unasked: bool = False  # the report of a background task started it, and not a message of the person

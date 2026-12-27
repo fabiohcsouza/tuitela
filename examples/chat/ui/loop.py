@@ -14,7 +14,7 @@ from ..agent.mail import look_at_mail
 from .chats import switch
 from .draft import cleaner
 from .mentions import attach_files
-from .state import Chat, Entry, Loop, counted
+from .state import YOU_WROTE, Chat, Entry, Loop, counted
 from .turns import begin
 
 LOOK = 1.0  # seconds between two looks at the clock
@@ -47,7 +47,7 @@ def cmd_loop(m: Chat, arg: str = ""):
     money = "" if dollars is None else f" or ${dollars:.2f}"
     pace = f"every {span(every)}" if every else "when the assistant thinks it is time"
     m = m.add(Entry("info", f"loop: {pace}, for {TURNS} turns{money} at most. /loop stop ends it"))
-    return look_at_loops(m.set(loop=Loop(prompt=prompt, every=every, dollars=dollars), scroll=0, woken=0))
+    return look_at_loops(m.set(loop=Loop(prompt=prompt, every=every, dollars=dollars), scroll=0, **YOU_WROTE))
 
 
 def look_at_loops(m: Chat):

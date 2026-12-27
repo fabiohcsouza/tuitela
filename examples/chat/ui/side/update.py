@@ -5,31 +5,24 @@ the assistant hears nothing of it."""
 from __future__ import annotations
 
 import time
-from dataclasses import replace
-
-from pydantic_ai import CancellationToken
 
 from tuitela import Click, Update, fx
 from tuitela.layout.overlay import BACKDROP
 
-from ...agent.build import resolve_model
-from ...agent.copied import lent, repaired
-from ...agent.prices import Limits
-from ...agent.request import Request
-from ...agent.roster import SIDE
-from ...agent.stream import SAID, Done, Failed, ask
+from ...agent.stream import SAID, Done, Failed, Planned
 from ...agent.stream import STOPPED as ENDED_BY_YOU
 from ..chats import autosave
 from ..commands import toggle_entry, toggle_raw
 from ..config import HOME_KEY
-from ..draft import Message, cleaner, message
+from ..draft import Message, message
 from ..entries import joined, latest
 from ..home import cmd_home
+from ..jobs import follow, model_for, occupied, settled
+from ..pasted import show_pasted
+from ..requests import settle
 from ..roles import AGENTS_MODEL, role_model
 from ..state import BROKEN, DONE, RUNNING, STOPPED, Chat, Entry, Task
 from ..tasks import change_task, stop_task
-from ..turns import said as spoken
-from ..turns import task_limits
 from ..usage import charge
 from .talk import new_side
 
@@ -45,6 +38,7 @@ def close_side(m: Chat):
 
 side.key(HOME_KEY, help="home")(cmd_home)
 side.key("ctrl+n", when="aside_mine")(new_side)
+side.key("alt+o")(show_pasted)
 
 
 @side.key("ctrl+c", when="agent_running")
@@ -75,6 +69,8 @@ def write(m: Chat, text: str):
         if task.team is None or not task.team.steer(task.id, full):
             return m, fx.toast("it is ending: enter again in a moment")
         return sent(m, task, said)
+    if task.edits and (why := occupied(m, task.root)):
+        return m, fx.toast(why, "warning")
     if m.lack(model_for(m, task)) and (spare := role_model(m, AGENTS_MODEL)):
         m = change_task(m, task.id, model=spare)
         task = m.agent
@@ -91,46 +87,16 @@ def sent(m: Chat, task: Task, said: Message) -> Chat:
     return m.set(aside=m.aside.set(draft=m.aside.draft.clear()))
 
 
-def model_for(m: Chat, task: Task):
-    """The task has the name of its model; a ready Model has only the conversation's."""
-    return m.model if task.model == m.model_name else task.model
-
-
-def follow(m: Chat, task_id: str, prompt: str):
-    """A turn of the sub-agent alone, with the permissions of the conversation: you are the one who asks."""
-    task = next(t for t in m.tasks if t.id == task_id)
-    history = task.history
-    if history is None:
-        history = lent(m.history, turn_so_far(m)) if task.name == SIDE.name else past(task)
-    run = 1 + max(m.run_seq, m.run)
-    req = Request(resolve_model(model_for(m, task), m.providers), prompt, history, run, CancellationToken(), m.effort,
-                  m.mode, m.remembered, m.root, f"{m.session}-{task.id}", member=task.name,
-                  limits=replace(task_limits(m), price=m.limits.get(task.model, Limits())))
-    m = change_task(m.set(run_seq=run), task_id, state=RUNNING, run=run, token=req.token, history=history,
-                    started=time.monotonic(), ended=0.0)
-    return m, ask(req)
-
-
-def past(task: Task) -> tuple:
-    """What it did for the assistant, ready to go on from."""
-    return repaired(task.team.history(task.id)) if task.team is not None else ()
-
-
-def turn_so_far(m: Chat) -> str:
-    """What was said since you last wrote, while the assistant works."""
-    if not m.busy:
-        return ""
-    since = latest(m.entries, "user") or 0
-    return cleaner()("\n\n".join(f"{who}: {text}" for who, text in spoken(m.entries[since:])))
-
-
 # ---------------------------------------------------------------- what comes from it
 
 
 def follow_up(m: Chat, task: Task, msg):
-    """A message of a turn you started here. None: what it asks and changes goes the way of the assistant's."""
+    """A message of a sub-agent that works alone, in the background or because you wrote to it. None: what it asks and
+    changes goes the way of the assistant's."""
     if isinstance(msg, SAID):
         return change_task(m, task.id, entries=joined(task.entries, msg))
+    if isinstance(msg, Planned):  # the plan of the conversation is that of the assistant
+        return m
     if not isinstance(msg, (Done, Failed)):
         return None
     i, o = msg.tokens[:2]
@@ -141,4 +107,8 @@ def follow_up(m: Chat, task: Task, msg):
         entries = (*entries, Entry("error", msg.error))
     m = change_task(m, task.id, state=state, entries=entries, token=None, history=msg.history or task.history,
                     ended=time.monotonic())
-    return m, [paid, autosave(m)]
+    for request in [request for _, request in m.asks if request.run == msg.run]:
+        settle(request)  # nobody waits for it now
+    m = m.set(asks=tuple(a for a in m.asks if a[1].run != msg.run))
+    m, news = settled(m, task.set(state=state, entries=entries))
+    return m, [paid, autosave(m), news]

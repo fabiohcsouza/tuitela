@@ -132,7 +132,7 @@ def test_what_you_write_reaches_a_subagent_at_work():
 
 @pytest.fixture
 def following(monkeypatch):
-    monkeypatch.setattr("chat.ui.side.update.past", lambda _task: ())
+    monkeypatch.setattr("chat.ui.jobs.past", lambda _task: ())
     return just_written_to
 
 
@@ -181,7 +181,7 @@ def test_its_messages_find_a_conversation_that_is_not_on_the_screen(following):
 def test_a_key_in_a_file_you_mention_to_it_is_masked(following, monkeypatch, tmp_path):
     (tmp_path / "conf.txt").write_text("key = sk-or-v1-" + "a1" * 32, encoding="utf-8")
     asked = []
-    monkeypatch.setattr("chat.ui.side.update.ask", asked.append)
+    monkeypatch.setattr("chat.ui.jobs.ask", asked.append)
     t, run = following()
     t.send(Done(run, (), (1, 1)))
     t.app.model = t.model.set(root=tmp_path)

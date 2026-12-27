@@ -3,6 +3,42 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-26 (background tasks in the chat)
+
+- Did: `agent/jobs.py` and `ui/jobs.py`. `/bg`, the assistant and Home start a sub-agent in a turn of its own, the one
+  that already served to write to a sub-agent. Before, the background mode of the harness held the answer of the
+  assistant until the last sub-agent ended, and Home could only open a chat for each task.
+- Decided: one way to run in the background. The one of the harness is off (`background`, `resume` and its control tools
+  are taken from the model), and `delegate_task` always waits.
+- Decided: a report shows at once and enters the history when the conversation is idle, all that wait together, so one
+  turn reads them. A task over the limit of four is refused with the reason; a queue would hide work that did not start.
+- Decided: a turn that a report starts in Home asks before each chat and task. A report can repeat what a file says, and
+  nobody wrote a message there. A chat that Home waits for goes on after a restart that stopped its tasks.
+- Bug: a member of the team that made a plan in a turn of its own replaced the plan of the conversation, and its
+  request stayed on the screen when it ended first → its turns shared the handlers of the assistant →
+  `test_its_plan_is_not_that_of_the_conversation`, `test_its_request_goes_when_it_ends`.
+- Decided: a report starts a turn with the rights of the person only when nobody else wrote since they did
+  (`Talk.peers`). What another chat wrote stays in the history, and a turn with nobody there would act on it.
+- Decided: a task keeps the mode it began with as a ceiling. `shift+tab` goes round the modes, so a task that only went
+  down was left in `read-only` by someone going from `auto` to `edit`.
+- Decided: agents start at most ten tasks until the person writes, since each one has its own limit of money.
+- Bug: with two requests at once, the dialog showed the first and the answer went to the second → the update of the
+  dialog underneath put its own model back over the new one (`_dialog_update` in `core/routing.py`) →
+  `tests/widgets/dialogs/test_stacked.py`.
+- Checked: all tests, and `task lint`, `type` and `sec`.
+
+## 2026-12-26 (what is behind a paste marker)
+
+- Did: `ui/pasted.py`. A click on a marker of the field, or `alt+o`, opens its text in a window with line numbers that
+  only reads; keys are masked there. In a message already sent, the marker shows it as it was sent, and the rest
+  of the text can still be selected. It works in the
+  field of the side chat and of a sub-agent too. The click targets are the cells the markers take, from the same rows
+  the field draws.
+- Bug: `KeyParser` kept the `\r` that terminals send for each line break of a paste → a paste is checked in a real
+  terminal, since `Tester.paste` skips the parser → `test_the_line_breaks_of_a_paste_are_line_feeds`.
+- Checked: `test_chat_pasted.py`, and in tmux: a paste of 200 lines, `alt+o`, the clicks and `esc`. With a paste of 100,000 lines the window opened in about 250 ms and each scroll key
+  took about 10 ms.
+
 ## 2026-12-26 (the progress of each chat in the lists)
 
 - Did: the state of a chat comes with the steps done of its plan ("Working 3/7") in the list, in "Handed out" and in the

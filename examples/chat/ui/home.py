@@ -103,7 +103,8 @@ def look_at_tasks(m: Chat, msg: LookAtTasks) -> Chat:
     if not msg.future.done():
         chats = {t.session: t for t in m.talks}
         if msg.waiting:
-            msg.future.set_result(any(session in chats and chats[session].owes for session, _ in m.handed))
+            owed = any(session in chats and chats[session].owes for session, _ in m.handed)
+            msg.future.set_result(bool(owed or m.jobs or m.reports))
             return m
         msg.future.set_result(tuple(
             (session, chats[session].name, how_it_goes(chats[session])) if session in chats else (session, title, "")

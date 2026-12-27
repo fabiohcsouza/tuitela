@@ -72,7 +72,9 @@ def elsewhere(m: Chat, there: Talk, msg: Any, update: Callable[[Chat, Any], Any]
     when it needs you or ends. A request waits there: its dialog opens with the conversation."""
     result = update(switch(m, there.number), msg)
     moved, effects = result if isinstance(result, tuple) else (result, None)
-    ended = isinstance(msg, (Done, Failed, Compacted)) and not moved.busy  # with goals, the next turn began
+    # with goals, the next turn began; the report of a background task is told by itself
+    behind = any(t.background and t.run == msg.run for t in there.tasks)
+    ended = isinstance(msg, (Done, Failed, Compacted)) and not moved.busy and not behind
     if ended:
         moved = moved.set(unseen=True)
     news = fx.toast(moved.name, TOAST_KINDS.get(moved.status, "success"), moved.status)
@@ -87,7 +89,7 @@ def open_chat(m: Chat, number: int):
     if number == m.number:
         return m
     m = switch(m, number).set(unseen=False, menu=0, hist_pos=-1)
-    return m, [fx.focus("draft"), *(request_dialog(aid, request, m.acting_mode) for aid, request in m.asks)]
+    return m, [fx.focus("draft"), *(request_dialog(m, aid, request) for aid, request in m.asks)]
 
 
 def step(m: Chat, by: int):
@@ -214,7 +216,10 @@ def cmd_close(m: Chat, _arg: str = ""):
     typed = unsaved_in(m, m)
     if m.idle and not m.commands and not m.turns_aside and not m.loop and not m.queued and not typed:
         return close(m)
-    lost = [] if m.idle and not m.turns_aside else ["The answer being written stops there."]
+    writing = not m.idle or any(not t.background for t in m.turns_aside)
+    lost = ["The answer being written stops there."] if writing else []
+    if m.jobs:
+        lost.append(f"{counted(len(m.jobs), 'background task')} will be stopped.")
     if m.commands:
         lost.append(f"{counted(len(m.commands), 'background command')} will be stopped.")
     if m.loop:
@@ -306,7 +311,7 @@ def close(m: Chat):
     before = [t.number for t in m.talks if t.number < number] or [t.number for t in m.others]
     m = switch(m, before[-1] if before[-1] < number else before[0]) if before else new_talk(m, m.base)
     m = m.set(others=tuple(t for t in m.others if t.number != number), unseen=False)
-    again = (request_dialog(aid, request, m.acting_mode) for aid, request in m.asks)
+    again = (request_dialog(m, aid, request) for aid, request in m.asks)
     return m, [save, told, *stop, tree, fx.focus("draft"), *again]
 
 

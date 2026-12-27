@@ -42,7 +42,8 @@ OPTIONS = (
         ("goals", "let it go on by itself", ""),
         ("loop", "run a prompt again and again", ""),
         ("plan", "the steps it wrote", ""),
-        ("tasks", "sub-agents and commands", ""),
+        ("bg", "run a task in the background", ""),
+        ("tasks", "sub-agents, background tasks and commands", ""),
         ("changes", "the files it changed", ""),
         ("tidy", "look after its memory", ""),
     )),
@@ -62,6 +63,7 @@ OPTIONS = (
         ("archive", "put chats or projects away", ""),
         ("bring back", "what you archived", ""),
         ("usage", "tokens and cost, by day and more", ""),
+        ("pasted", "what is behind a marker", "alt+o"),
     )),
     ("View", (
         ("files", "the files of the project", FILES_KEY),

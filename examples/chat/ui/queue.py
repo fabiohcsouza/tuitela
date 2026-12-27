@@ -9,7 +9,7 @@ from tuitela import Clickable, Col, Row, Text, fx
 from ..agent.bridge import Delivered
 from .chats import autosave
 from .draft import cleaner, message, used_pastes
-from .state import Chat, Entry, counted
+from .state import YOU_WROTE, Chat, Entry, counted
 from .turns import begin
 
 SEND_KEY = "alt+g"  # go now
@@ -28,7 +28,7 @@ def told(m: Chat, items) -> Chat:
         m = m.add(Entry("user", q.shown, received=q.received))
         for name, part in q.read:
             m = m.add(Entry("read", name, part))
-    return synced(m).set(woken=0, scroll=0)
+    return synced(m).set(**YOU_WROTE, scroll=0)
 
 
 def delivered(m: Chat, msg: Delivered):
@@ -55,7 +55,7 @@ def send_now(m: Chat):
         return m, [answer, autosave(m)]
     if m.token is None:
         return m, fx.toast("it goes when the conversation is compacted")
-    if m.asks or m.outbox.tools or any(not t.command for t in m.running_tasks):
+    if m.asks or m.outbox.tools or any(not (t.command or t.background) for t in m.running_tasks):
         return m, fx.toast(LATER)
     m.outbox.interrupted = True
     m.token.cancel()  # side effect on purpose: the turn ends, and its end sends them

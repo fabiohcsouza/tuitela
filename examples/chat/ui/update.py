@@ -24,7 +24,7 @@ from ..agent.resume import OpenLoaded, OpenSeen
 from ..agent.skills import called
 from ..agent.store import Archived, NotSaved, SessionFailed, SessionLoaded, save_prompt
 from ..agent.stream import STOPPED, Compacted, Delta, Done, Failed, Planned, Thought, ToolCall, ToolResult, WentOn
-from ..agent.tasks import TaskAssigned, TaskDetached, TaskEnded, TaskSaid
+from ..agent.tasks import NewTask, TaskAssigned, TaskEnded, TaskSaid
 from ..agent.terminal import LookAtTerminal
 from ..agent.tree.make import leave
 from ..agent.tree.place import TreeKept, TreeMade, project_of
@@ -95,11 +95,13 @@ from .goals import after_turn, goal_met
 from .goals import ended as goals_ended
 from .home import chat_wanted, cmd_home, home_loaded, look_at_tasks, naming_chats, rename_wanted, who_works
 from .intro import end_intro
+from .jobs import LOOK_REPORTS, bring_reports, job_wanted
 from .loop import LOOK, after_run, look_at_loops, loop_said, run_stopped
 from .machine import LOOK_EVERY, look_again, looked, server_stopped
 from .mail import mail_waiting, mailed, reported, who_is_open
 from .mode import next_mode
 from .palette import Chosen, open_palette, run_option
+from .pasted import marker_clicked, show_pasted
 from .plan import current_step
 from .queue import SEND_KEY, delivered, flush, send_now, synced
 from .report import answer_for
@@ -124,7 +126,6 @@ from .tasks import (
     agent_said,
     assigned,
     command_seen,
-    detached,
     ended,
     follow_command,
     lasted,
@@ -140,6 +141,8 @@ from .voice import cmd_voice, heard, recording
 
 MAX_PROMPTS = 500
 KEY_HIDDEN = "Your message had a key: the agent got it masked. alt+v keeps one for its commands."
+# what a tool of an answer already dropped waits for: nothing
+ANSWERED_NONE = NewChat, NewTask, LookAtTerminal, ArchiveChat, RenameChat, LookAtTasks
 COMMAND_POLL = 2.0  # seconds between two looks at the background commands
 
 update = Keeping()
@@ -200,7 +203,7 @@ def send_prompt(m: Chat):
 
 
 @update.on((Delta, Thought, ToolCall, ToolResult, Changed, Drawn, Ask, Done, Failed, Compacted, TaskAssigned, TaskSaid,
-            TaskDetached, TaskEnded, WhoIsOpen, Mailed, Traced, Planned,
+            TaskEnded, NewTask, WhoIsOpen, Mailed, Traced, Planned,
             Shortened, GoalMet, LoopSaid, NewChat, ServerSeen, LookAtTerminal,
             ArchiveChat, RenameChat, LookAtTasks, Delivered, WhoWorks, WentOn, TreeMade))
 def by_run(m: Chat, msg):
@@ -219,7 +222,7 @@ def by_run(m: Chat, msg):
         settle(msg)  # deny it, so the agent can finish
     if isinstance(msg, (WhoIsOpen, WhoWorks)) and not msg.future.done():
         msg.future.set_result(())
-    if isinstance(msg, (NewChat, LookAtTerminal, ArchiveChat, RenameChat, LookAtTasks)) and not msg.future.done():
+    if isinstance(msg, ANSWERED_NONE) and not msg.future.done():
         msg.future.set_result(None)
     if isinstance(msg, TreeMade) and not msg.problem:  # its chat closed meanwhile
         return m, leave(msg.root)
@@ -227,7 +230,7 @@ def by_run(m: Chat, msg):
 
 
 def answering(t: Talk, run: int) -> Task | None:
-    """The sub-agent of this conversation that you made start this run."""
+    """The sub-agent of this conversation that works alone in this run."""
     return next((task for task in t.turns_aside if task.run == run), None)
 
 
@@ -308,7 +311,8 @@ def on_done(m: Chat, msg: Done):
     if not m.busy:
         m, answer = wake(m)
     told = None
-    if m.owes and not m.busy and not m.mail.left():  # with a message to read, it is not over
+    # with a message to read or a background task, it is not over
+    if m.owes and not (m.busy or m.mail.left() or m.jobs or m.reports):
         m, told = answer_for(m, m, "It ended its turn without writing to you.")
     return m, [answer, autosave(m), None if m.busy else look_at_mail(m.number, m.mail), upkeep, told, paid]
 
@@ -363,8 +367,9 @@ update.on(Delivered)(delivered)
 update.on(Traced)(traced)
 update.on(TaskAssigned)(assigned)
 update.on(TaskSaid)(agent_said)
-update.on(TaskDetached)(detached)
 update.on(TaskEnded)(ended)
+update.on(NewTask)(job_wanted)
+update.every(LOOK_REPORTS, when="reporting")(bring_reports)
 update.on(CommandSeen)(command_seen)
 update.every(COMMAND_POLL, when="commands_running")(look_at_commands)
 update.on(GoalMet)(goal_met)
@@ -392,7 +397,7 @@ update.on(MailWaiting)(mail_waiting)
 @update.on(Ask)
 def on_ask(m: Chat, msg: Ask):
     aid, msg = m.ask_seq + 1, naming_chats(m, msg)
-    return m.set(ask_seq=aid, asks=m.asks + ((aid, msg),)), request_dialog(aid, msg, m.acting_mode)
+    return m.set(ask_seq=aid, asks=m.asks + ((aid, msg),)), request_dialog(m, aid, msg)
 
 
 # ---------------------------------------------------------------- cmd replies
@@ -529,6 +534,8 @@ update.key("alt+n")(cmd_memory)
 update.key("alt+e")(pick_file)
 update.key("alt+r")(cmd_voice)
 update.key("alt+m")(partial(run_option, name="model"))
+update.key("alt+o")(show_pasted)
+update.on(Click)(marker_clicked)  # in the field of the conversation or of the window over it
 
 
 @update.on(Chosen)

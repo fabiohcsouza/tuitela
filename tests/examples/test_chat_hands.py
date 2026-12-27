@@ -139,8 +139,8 @@ def test_what_can_run_beside_a_chat_at_work(project):
     assert not only_looks("git status && touch x", project)
 
 
-@pytest.mark.parametrize("unfinished", [{"paused": GOING}, {"tasks": (Task("1", "explorer", "look", detached=True),)}],
-                         ids=["a turn about to go on", "a sub-agent in the background"])
+@pytest.mark.parametrize("unfinished", [{"paused": GOING}, {"tasks": (Task("1", "explorer", "look"),)}],
+                         ids=["a turn about to go on", "a sub-agent at work"])
 def test_a_chat_between_turns_still_works_in_its_folder(unfinished):
     t = opened(model=TestModel())
     here = next(c for c in t.model.talks if not c.home)
