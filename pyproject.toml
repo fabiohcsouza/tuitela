@@ -59,7 +59,7 @@ docs = [
     "zensical>=0.1.7; python_version >= '3.12'",
     "mkdocstrings-python>=2.0.12; python_version >= '3.12'",
     "ruff; python_version >= '3.12'",  # breaks the long signatures of the API into lines
-    "zensical-folio ; python_full_version >= '3.12'",
+    "zensical-folio>=0.0.5; python_full_version >= '3.12'",
 ]
 
 # `uv run --group chat task check` runs them all; the workflows in .github/ run the same tasks.
@@ -69,8 +69,7 @@ lint = "uvx ruff check && uvx complexipy@9.0.0 --failed"
 type = "uvx ty@0.0.108 check && uvx mypy@2.4.1"
 sec = "uvx bandit -c pyproject.toml -r tuitela examples -ll -q && task audit"
 # the package has no dependencies: these are the ones of the tests and of the chat example
-# zensical-folio comes from git, with no hash for pip-audit to read
-audit = "uv export -q --all-groups --no-emit-project --no-emit-package zensical-folio -o .venv/audit.txt && uvx pip-audit -r .venv/audit.txt --disable-pip"
+audit = "uv export -q --all-groups --no-emit-project -o .venv/audit.txt && uvx pip-audit -r .venv/audit.txt --disable-pip"
 test = "pytest -q"
 check = "task lint && task type && task sec && task test"
 docs = "python docs/build.py serve"          # needs `--group docs`; http://localhost:8000
@@ -205,6 +204,3 @@ exclude_also = [
     "if __name__ == .__main__.:",
     "if TYPE_CHECKING:",
 ]
-
-[tool.uv.sources]
-zensical-folio = { git = "https://github.com/fabiohcsouza/zensical-folio", rev = "v0.0.1" }
