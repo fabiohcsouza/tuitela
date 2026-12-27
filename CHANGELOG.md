@@ -165,6 +165,9 @@ change in any minor version.
   and the welcome card goes away with the first message.
 
 ### Fixed
+- A dialog that opened over another, from a message the screen under them took, showed the text of the first and sent the
+  answer to the second, or ended the app when they were of different kinds. In the chat, two requests of agents at the
+  same time could show one command and allow the other.
 - A text of several lines pasted in a terminal keeps its line breaks: most terminals send them as `\r`, and a field
   showed the text in one line, with `␍` in place of each break.
 - A selection made with the mouse no longer ends the app with an `IndexError` when the terminal gets smaller.

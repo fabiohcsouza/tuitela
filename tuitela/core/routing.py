@@ -197,6 +197,7 @@ class Router:
             return model, Pop()
         if not isinstance(msg, INPUT):
             self._pass_down(msg)
+            return self.model  # not `model`: a dialog that opened there is on top now, with a model of its own
         return model
 
     def _pass_down(self, msg: Any) -> None:
