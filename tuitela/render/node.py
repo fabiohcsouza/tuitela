@@ -823,6 +823,7 @@ def each(items: Iterable[Any], fn: Callable[..., Child], *shared: Any,
 
 
 def render(node: Child, w: int, h: int, base: CellStyle | None = None, ctx: RenderContext | None = None) -> Buffer:
+    """Draw a node alone into a Buffer of `w` by `h` cells: `render(Text("hi"), 10, 1).lines()`."""
     node = as_node(node)
     buf = Buffer(w, h, ctx=ctx) if base is None else Buffer(w, h, base, ctx)
     outer, RenderContext.active = RenderContext.active, ctx

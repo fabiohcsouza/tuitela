@@ -89,6 +89,12 @@ def find_target(buf: Buffer | None, target: Any) -> Rect:
 
 
 class Pilot:
+    """Drives a running App as a person would, from a script it is given.
+
+    An `async def script(pilot)` passed as `app.run(autopilot=script, headless=True)` awaits `pilot.press("enter")`,
+    `pilot.type("milk")` or `pilot.wait_for("added")`, and reads `pilot.screen()` or `pilot.model`.
+    """
+
     def __init__(self, app: Any) -> None:
         self.app = app
 

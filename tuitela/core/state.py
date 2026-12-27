@@ -65,14 +65,17 @@ def clamp(value: int, low: int, high: int) -> int:
 
 
 def set_at(items: tuple[T, ...], i: int, value: T) -> tuple[T, ...]:
+    """A copy of `items` with `value` at `i`: `set_at(("a", "b"), 0, "z")` is `("z", "b")`."""
     return items[:i] + (value,) + items[i + 1 :]
 
 
 def remove_at(items: tuple[T, ...], i: int) -> tuple[T, ...]:
+    """A copy of `items` without the one at `i`: `remove_at(("a", "b"), 0)` is `("b",)`."""
     return items[:i] + items[i + 1 :]
 
 
 def insert_at(items: tuple[T, ...], i: int, value: T) -> tuple[T, ...]:
+    """A copy of `items` with `value` before `i`: `insert_at(("a",), 0, "z")` is `("z", "a")`."""
     return items[:i] + (value,) + items[i:]
 
 

@@ -15,6 +15,12 @@ from .style import DEFAULT_COLORS, use_palette
 
 @dataclass(frozen=True, slots=True)
 class Theme:
+    """A named set of colors, which styles use by token: `$primary`, `$muted`, `$surface`, `$border`...
+
+    Pick a built-in one with `look.set(theme="nord")`, or change some colors of the current one:
+    `look.set(theme=dataclasses.replace(look.theme, primary="#ff8800"))`.
+    """
+
     name: str
     bg: str
     surface: str
