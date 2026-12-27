@@ -45,7 +45,8 @@ def blocks(path: str) -> list[str]:
 
 
 def test_every_public_name_has_one_entry_in_the_api():
-    entries = re.findall(r"^::: tuitela\.(\w+)$", "\n".join(PAGES.values()), re.MULTILINE)
+    listed = "\n".join(PAGES[f"api/{file}.md"] for file in build.API)
+    entries = re.findall(r"^::: tuitela\.(?:[\w.]+\.)?(\w+)$", listed, re.MULTILINE)
     modules = {"fx", "widget"}  # pages of their own
     assert sorted(entries) == sorted(set(tuitela.__all__) - modules)
 

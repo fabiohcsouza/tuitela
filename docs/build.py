@@ -91,7 +91,8 @@ def api_pages() -> dict[str, str]:
     """The API pages: the path of each one in the site and its Markdown."""
     pages, rows = {}, []
     for file, (title, about, prefixes) in API.items():
-        entries = "\n\n".join(f"::: tuitela.{name}" for name in names_of(prefixes))
+        # the module that defines it: mkdocstrings reads the code, and not every name is imported in `tuitela` itself
+        entries = "\n\n".join(f"::: tuitela.{tuitela._SOURCES[name]}.{name}" for name in names_of(prefixes))
         pages[f"api/{file}.md"] = f"# {title}\n\n{about}\n\n{entries}\n"
         rows.append(f"| [{title}]({file}.md) | {about} |")
     for file, (title, module, names) in MODULES.items():
@@ -137,7 +138,8 @@ def framed(svg: str, background: str) -> str:
 def pictures_of(code: str, size: str, press: str) -> dict[str, str]:
     """Run the program of a preview and draw its `app`, once for each color scheme."""
     space: dict = {"__name__": "__preview__"}
-    exec(compile(code, "<preview>", "exec"), space)  # noqa: S102 (our own pages)
+    # without the annotations future of this file: a `Model` in a preview needs real annotations before 3.15
+    exec(compile(code, "<preview>", "exec", dont_inherit=True), space)  # noqa: S102 (our own pages)
     width, height = (int(n) for n in size.split("x")) if size else (WIDTH, 0)
     tester = Tester(space["app"], (width, height or TALLEST))
     if press:
