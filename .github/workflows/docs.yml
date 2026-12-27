@@ -21,7 +21,7 @@ jobs:
       - run: uv run --group docs python -m zensical_folio.facts
         env:
           GITHUB_TOKEN: ${{ github.token }}
-      - run: uv run --group docs python docs/build.py build
+      - run: uv run --group docs python scripts/docs.py build
       - uses: actions/upload-pages-artifact@v5
         with:
           path: build/site

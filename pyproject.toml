@@ -72,8 +72,8 @@ sec = "uvx bandit -c pyproject.toml -r tuitela examples -ll -q && task audit"
 audit = "uv export -q --all-groups --no-emit-project -o .venv/audit.txt && uvx pip-audit -r .venv/audit.txt --disable-pip"
 test = "pytest -q"
 check = "task lint && task type && task sec && task test"
-docs = "python docs/build.py serve"          # needs `--group docs`; http://localhost:8000
-docs-build = "python docs/build.py build"    # the same, written to build/site
+docs = "python scripts/docs.py serve"          # needs `--group docs`; http://localhost:8000
+docs-build = "python scripts/docs.py build"    # the same, written to build/site
 
 # Automatic discovery: without it the wheel loses tuitela.demo and tuitela.demo.pages and the `tuitela` command breaks.
 [tool.setuptools.packages.find]

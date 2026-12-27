@@ -859,7 +859,7 @@ export_gif("tour.cast", "tour.gif")  # a GIF, through the external `agg` when it
 ```
 
 Um arquivo de tour guarda os passos como dados, para a gravação ser refeita com um comando
-(`uv run tuitela tour docs/tours/todo.toml`, Python 3.11 ou mais novo):
+(`uv run tuitela tour examples/tours/todo.toml`, Python 3.11 ou mais novo):
 
 ```toml
 app = "../../examples/todo.py:Todos"   # a .py file or a module, and an App or the model's class in it

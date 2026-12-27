@@ -1,4 +1,4 @@
-"""The documentation site: what `docs/build.py` gathers is complete and linked, and the code of its pages runs."""
+"""The documentation site: what `scripts/docs.py` gathers is complete and linked, and the code of its pages runs."""
 
 import ast
 import importlib.util
@@ -24,7 +24,7 @@ CRAMPED = re.compile(
 
 
 def load_build() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("docs_build", ROOT / "docs" / "build.py")
+    spec = importlib.util.spec_from_file_location("docs_build", ROOT / "scripts" / "docs.py")
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
