@@ -1,6 +1,7 @@
 # Getting started
 
-This page installs tuitela, writes a counter with two buttons and tests it.
+This page installs tuitela, writes a counter with two buttons and tests it. To see the widgets first, run
+`uvx tuitela`: it opens the demo without installing anything.
 
 ## Install
 
