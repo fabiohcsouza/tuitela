@@ -15,6 +15,7 @@ change in any minor version.
 - Chat: a command that only does the work of a file tool (`cat` on a file, `sed -i`, `echo`, `tee` or a heredoc into
   one, a script inside the command) is refused, and the assistant is told which tool to use.
 - Chat: Changes also shows the files a command changed, in a git repository.
+- Chat: while you read further up in the conversation, a button at the bottom, in the middle, goes back to the end.
 - Chat: a chat that edits a project where another one is working goes on in a git worktree of its own, with the changes
   that were not committed. Closing the chat removes it when there is nothing new in it.
 - Chat: another agent can answer in a chat, over the Agent Client Protocol: Codex, Antigravity or any program that
