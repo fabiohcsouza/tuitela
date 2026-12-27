@@ -26,7 +26,7 @@ nothing".
 | yes or no, applied at once | `Switch` | |
 | yes or no, part of a form | `Checkbox` | |
 | one of a few options, all visible | `RadioGroup` | |
-| one of many options | `Select`; `Autocomplete` when typing finds it faster | a `RadioGroup` of ten rows |
+| one of many options | `Select` (`look="box", label="Mode"` as `Input`, no `Panel` around it); `Autocomplete` when typing finds it faster | a `RadioGroup` of ten rows |
 | several of a list | `List(multi=True)` | a column of `Checkbox` |
 | free labels | `Tags` | |
 | a number in a range | `Slider` | |

@@ -333,7 +333,12 @@ def test_a_background_command_is_seen_and_stopped(root):
     script = Script("start_command", {"command": "echo up; sleep 20"})
     script.run(root)
     job = started_id(script.results[0])
-    seen = asyncio.run(command_tool(root, CHECK, job)())
+    deadline = time.monotonic() + 10
+    while True:  # on a busy machine the shell has not printed yet
+        seen = asyncio.run(command_tool(root, CHECK, job)())
+        if "up" in seen.output or time.monotonic() > deadline:
+            break
+        time.sleep(0.05)
     assert seen.running and "up" in seen.output
     assert not asyncio.run(command_tool(root, STOP, job)()).running
 

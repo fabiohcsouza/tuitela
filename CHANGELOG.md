@@ -10,6 +10,8 @@ change in any minor version.
   again there; only a turn that a message of Home starts in a chat it opened has them, as before.
 
 ### Added
+- `Select(look=, label=)`, as in `Input`: "box" draws its own border with the label as the title, and "underline" and
+  "filled" write the label before the value. A `Panel` around a `Select` for the border is no longer needed.
 - Chat: the assistant writes documents (a plan, a report, a script): one line in the conversation, the whole text on the
   whiteboard (`f9`), with a part of it to select and answer, Source, Copy and Save…. Nothing is a file of the project until you
   save it, and a file already there is replaced only after you confirm.
@@ -164,6 +166,8 @@ change in any minor version.
   comes from the cache of a provider counts at its own price.
 
 ### Changed
+- `Select` follows the library look (`look.input`), like `Input`. With the default, "plain", it shows the value and the
+  arrow with no `$surface` block and starts at its first column; `look="filled"` paints the block.
 - Chat: the Goals, Loop, Sub-agents and Background sections of the side panel are one Tasks line, which opens the tasks
   pane, and `/tasks` shows that pane in place of a search.
 - Chat: the assistant and Home do the short work themselves, and hand out only what is long or can go on apart.
@@ -181,6 +185,8 @@ change in any minor version.
 ### Fixed
 - A click on a `Clickable` was lost when the model had changed since the last frame: in the chat, a link such as the
   `tasks` count could ignore the mouse.
+- An `Input` or `Select` with the "box" look drew nothing where it gets a single row (`Autocomplete`, `Finder`, a cell of
+  `Table`, the ":" line of the editor). It shows without the border there.
 - `Markdown`: a text of many `[`, one very long word, a very wide table cell or a table with many empty columns froze the
   screen for seconds or minutes. A link whose text has a bracket in it, as `[x [y](url)`, now links only `y`.
 - A dialog that opened over another, from a message the screen under them took, showed the text of the first and sent the

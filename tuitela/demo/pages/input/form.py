@@ -60,12 +60,12 @@ def line(label: str, widget, height: int = 1):
 
 def view(s: State):
     with Panel(title="Form", padding=(1, 2), grow=1), Col(gap=1):
-        yield line("Name", Box(Input(s.name, placeholder="your name", on_submit=save), style=SURFACE, padding=(0, 1),
-                               grow=1))
+        yield line("Name", Box(Input(s.name, placeholder="your name", look="plain", on_submit=save), style=SURFACE,
+                               padding=(0, 1), grow=1))
         yield line("Notes", Box(TextArea(s.notes, placeholder="write something… (esc leaves)", on_cancel=leave_notes),
                                 style=SURFACE, padding=(0, 1), grow=1), height=4)
         yield line("Active", Switch(s.active, "get notifications", on_change=set_active, key="active"))
-        yield line("Mode", Select(s.mode, width=20))
+        yield line("Mode", Box(Select(s.mode, look="plain"), style=SURFACE, padding=(0, 1), width=20))
         yield line("", Checkbox(s.agree, "I accept the terms", on_change=set_agree))
         yield line("", Button("Save", variant="primary", on_click=save, key="save", width=12))
 

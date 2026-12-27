@@ -794,7 +794,7 @@ one (tabs, input, progress, spinner, table grid, tree guides, paginator) are the
 from tuitela import fx, look
 
 look.set(theme="nord", border="rounded", solid=True, colors="256")
-look.set(tabs="pill", input="box", grid="full", spinner="arc")  # every Tabs, Input... that does not say
+look.set(tabs="pill", input="box", grid="full", spinner="arc")  # every Tabs, Input, Select... that does not say
 print(look.theme.name, look.border, look.solid, look.tabs)  # nord rounded True pill
 print(look.choices["tabs"])  # ("line", "box", "pill"): what each of these accepts
 
@@ -969,7 +969,7 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 - `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `look="box"`, `"underline"` or `"filled"` with a `label=`;
   `unmask`), `TextArea` (tab indents, enter keeps the indentation; shift+tab always leaves it).
 - `Button` (`link="https://..."`: a focusable link), `Clickable`, `Checkbox`, `Switch`, `Slider`, `RadioGroup`.
-- `Select`, `SelectState`; `Autocomplete`, `AutocompleteState`; `Tags`, `TagsState`; `Calendar`, `CalendarState`.
+- `Select` (the `look=` and `label=` of `Input`), `SelectState`; `Autocomplete`, `AutocompleteState`; `Tags`, `TagsState`; `Calendar`, `CalendarState`.
 - `Form`, `FormState`, `FormItem`, `FormField`: declarative forms with validation; `kind="multi"` (a tuple of
   options) and `page=` (a form in steps, with Back and Next).
 - `KeyValueEditor`, `KeyValueState`, `KeyValueRow`: editable key-value rows.

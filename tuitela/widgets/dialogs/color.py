@@ -196,8 +196,8 @@ def _hex_line(c: ColorPick) -> Node:
     if c.hex is None:
         return Text(("# ", "bold $primary"), ("type a hex color", "$muted"), wrap=False)
     return Row(Text("# ", style="bold $primary"),
-               Input(c.hex, placeholder="rrggbb", width=HEX_DIGITS + 1, on_change=_typed, on_submit=_picked,
-                     on_cancel=_stop_typing))
+               Input(c.hex, placeholder="rrggbb", width=HEX_DIGITS + 1, look="plain", on_change=_typed,
+                     on_submit=_picked, on_cancel=_stop_typing))
 
 
 def _view(c: ColorPick) -> Modal:
