@@ -30,7 +30,7 @@ tests/                mirrors the package; snapshots in tests/snapshots/
 assets/images/        the pictures of the READMEs and of docs/
 docs/                 the gallery (README.md), the reference (one file per demo group), the pages of the site (index.md,
                       getting-started.md, components/, tutorials/, guides/), its build (build.py, with zensical.toml),
-                      the log and the RFCs
+                      the RFCs
 skills/tuitela/       the skill for agents that write apps with tuitela (`npx skills add fabiohcsouza/tuitela`)
 ```
 
@@ -141,7 +141,6 @@ uv run --group chat task check    # lint, type, sec and test, in this order; eac
 ```
 
 The commands are in `[tool.taskipy.tasks]` of `pyproject.toml`. Judge each by its exit code, not by its output.
-At the end of a work session, add an entry at the top of `docs/log.md`: what changed and why, and what was checked.
 
 ## Performance
 

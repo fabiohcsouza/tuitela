@@ -43,8 +43,6 @@ Some choices are settled, so a change does not need to raise them again:
 - No automatic formatting (`ruff format`, `rumdl`): it would rewrite most files at once.
 - No `tach`, `vulture` or `semgrep`.
 
-[docs/log.md](docs/log.md) records what each work session did, and how it was checked.
-
 ## Branches
 
 Work lands on `dev`, and pull requests target it. `main` holds what is released: it gets `dev` through a pull

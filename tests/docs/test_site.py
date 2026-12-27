@@ -64,8 +64,8 @@ def test_the_menu_has_every_page():
 
 def test_only_the_pages_of_the_menu_are_published():
     assert not set(SOURCES.values()) - set(build.menu())
-    assert not [path for path in SOURCES if path.startswith(("docs/log.md", "docs/rfc/", "docs/README.md"))]
-    assert "log.md" not in PAGES and not any(name.startswith("rfc") for name in PAGES)
+    assert not [path for path in SOURCES if path.startswith(("docs/rfc/", "docs/README.md"))]
+    assert not any(name.startswith("rfc") for name in PAGES)
 
 
 def test_every_link_reaches_a_file_of_the_site():
