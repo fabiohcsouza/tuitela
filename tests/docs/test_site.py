@@ -172,6 +172,15 @@ def test_a_preview_becomes_two_tabs_with_a_light_and_a_dark_picture():
     assert "(../previews/components/hello-1-dark.svg#only-dark)" in out
 
 
+def test_a_preview_leaves_the_look_of_the_library_as_it_was():
+    look.set(border="square")  # the gather at import may have changed it
+    files: dict[str, bytes] = {}
+    page = PAGE.replace("Model, Text", "Model, Panel, Text")
+    page = page.replace('return Text(f"n={m.n}")', 'return Panel(title="n")')
+    build.expanded(page.replace('view)\n```', 'view, border="rounded")\n```'), "a.md", files)
+    assert "\u256d" in files["previews/a-1-light.svg"].decode() and look.border == "square"
+
+
 def test_space_is_written_as_a_word_in_press():
     files: dict[str, bytes] = {}
     build.expanded(PAGE.replace("press=+", "press=space").replace('"+"', '" "'), "a.md", files)

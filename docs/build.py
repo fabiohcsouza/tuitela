@@ -27,6 +27,9 @@ import subprocess
 import sys
 import textwrap
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import asdict
 from functools import cache, reduce
 from itertools import count
 from pathlib import Path
@@ -38,6 +41,7 @@ import tuitela  # noqa: E402
 from tuitela import App, Diagram, Model  # noqa: E402
 from tuitela.graphics.diagram import parse_diagram  # noqa: E402
 from tuitela.render.export import to_svg  # noqa: E402
+from tuitela.render.look import defaults, look, set_defaults  # noqa: E402
 from tuitela.render.theme import current_theme, set_theme  # noqa: E402
 from tuitela.testing import Tester  # noqa: E402
 
@@ -134,7 +138,19 @@ def framed(svg: str, background: str) -> str:
             f'viewBox="0 0 {width} {height}"><rect width="100%" height="100%" fill="{background}"/>{inner}</svg>')
 
 
+@contextmanager
+def kept_look() -> Iterator[None]:
+    """A preview may change the look of the whole library (`App(border=)`): put it back for what is drawn next."""
+    theme, border, solid, colors, widgets = look.theme, look.border, look.solid, look.colors, defaults()
+    try:
+        yield
+    finally:
+        look.set(theme=theme, border=border, solid=solid, colors=colors)
+        set_defaults(**asdict(widgets))
+
+
 @cache  # `serve` gathers twice a second, and a preview runs a whole app
+@kept_look()
 def pictures_of(code: str, size: str, press: str) -> dict[str, str]:
     """Run the program of a preview and draw its `app`, once for each color scheme."""
     space: dict = {"__name__": "__preview__"}
@@ -160,6 +176,7 @@ def shots(app: App, width: int, height: int) -> dict[str, str]:
 
 
 @cache
+@kept_look()
 def diagram_pictures(source: str) -> dict[str, str]:
     """A Mermaid text drawn by `Diagram`, as large as the drawing."""
     parse_diagram(source)  # raises on a mistake, which `Diagram` would only show in red
