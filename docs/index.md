@@ -1,57 +1,25 @@
 ---
-hide: [navigation, toc]
+title: tuitela
+description: Terminal UIs in pure Python, with no dependencies.
+template: home.html
+home:
+  name: tuitela
+  buttons:
+    - { label: Get started, href: getting-started/ }
+    - { label: Components, href: components/button/ }
+    - { label: GitHub, href: "https://github.com/fabiohcsouza/tuitela" }
+  picture:
+    light: assets/images/demo.gif
+    dark: assets/images/demo.gif
+    alt: The demo of tuitela, moving through its pages, filling in a form and opening a dialog
+  highlights:
+    - { icon: lucide/refresh-cw, title: "Model, update, view", text: "All the state is one value. A function draws it." }
+    - { icon: lucide/layout-grid, title: Widgets that wire themselves, text: "A widget takes its state from your model. There is no binding code." }
+    - { icon: lucide/flask-conical, title: Tests without a terminal, text: "A test presses keys and reads the screen." }
+    - { icon: lucide/package, title: Nothing else to install, text: "Standard library only, on Linux, macOS and Windows." }
+  install:
+    - { label: uv, command: uv add tuitela }
+    - { label: pip, command: pip install tuitela }
 ---
 
-# tuitela
-
-Terminal UIs in pure Python. Your app is one immutable model, an `update` that turns messages into a new model, and a
-`view` that draws the model as a tree of widgets.
-
-Python 3.10 or newer, no dependencies, on Linux, macOS and Windows 10 or newer.
-
-=== "uv"
-
-    ```bash
-    uv add tuitela
-    ```
-
-=== "pip"
-
-    ```bash
-    pip install tuitela
-    ```
-
-[Getting started](getting-started.md){ .md-button .md-button--primary }
-[Gallery](README.md){ .md-button }
-
-![The demo of tuitela: moving through its pages, typing in a form and opening a dialog](../assets/images/demo.gif)
-
-To try this demo without installing anything, run `uvx tuitela`.
-
-<div class="grid cards" markdown>
-
--   :lucide-refresh-cw:{ .lg .middle } **Model, update and view**
-
-    ---
-
-    How an app works: where a message goes, how a key finds its function, what an effect is.
-
-    [Read the guide](guides/model-update-view.md)
-
--   :lucide-layout-grid:{ .lg .middle } **Gallery**
-
-    ---
-
-    Every widget in use, with the code of each sample.
-
-    [See the widgets](README.md)
-
--   :lucide-book-open:{ .lg .middle } **API**
-
-    ---
-
-    Every public name, from the docstrings of the code.
-
-    [Look up a name](api/index.md)
-
-</div>
+To see every widget before you install anything, run `uvx tuitela`.

@@ -11,3 +11,4 @@ dist/
 .coverage
 build/
 scripts/
+overrides/partials/folio/facts.html

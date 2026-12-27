@@ -32,6 +32,10 @@ FILES: dict[str, bytes] = build.gather()
 PAGES = {name: data.decode() for name, data in FILES.items() if name.endswith(".md")}
 
 
+SOURCES: dict[str, str] = build.sources()  # the pages written by hand: path in the repository -> path in the site
+STEPS = ("docs/tutorials/", "docs/guides/")  # their blocks go on from one another; elsewhere each one stands alone
+
+
 def blocks(path: str) -> list[str]:
     return CODE.findall((ROOT / "docs" / path).read_text(encoding="utf-8"))
 
@@ -50,11 +54,12 @@ def test_type_checkers_and_the_api_see_every_public_name():
 
 
 def test_the_menu_has_every_page():
-    menu = re.findall(r'"([\w/-]+\.md)"', (ROOT / "zensical.toml").read_text(encoding="utf-8"))
-    assert sorted(menu) == sorted(PAGES)
+    assert sorted(build.menu()) == sorted(PAGES)
 
 
-def test_the_records_of_the_project_stay_out():
+def test_only_the_pages_of_the_menu_are_published():
+    assert not set(SOURCES.values()) - set(build.menu())
+    assert not [path for path in SOURCES if path.startswith(("docs/log.md", "docs/rfc/", "docs/README.md"))]
     assert "log.md" not in PAGES and not any(name.startswith("rfc") for name in PAGES)
 
 
@@ -104,13 +109,69 @@ def test_getting_started_runs_and_its_test_passes(monkeypatch: pytest.MonkeyPatc
     space["test_the_keys_and_the_buttons_count"]()
 
 
-def test_the_code_of_the_guide_runs(monkeypatch: pytest.MonkeyPatch):
+@pytest.mark.parametrize("path", [p for p in SOURCES if p not in ("CHANGELOG.md", "docs/getting-started.md")])
+def test_the_code_of_a_page_runs(path: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     monkeypatch.setattr(App, "run", lambda self, **_: self)
-    space: dict[str, Any] = {"__name__": "guide"}
-    exec("\n".join(blocks("guides/model-update-view.md")), space)  # noqa: S102
-    note = Tester(App(space["Note"](), space["notes"], space["note_view"]), (60, 10))
-    note.type("hi").press("ctrl+s")
-    assert note.model.saved == "hi" and "saved" in note.toasts
-    names = Tester(App(space["Names"](), space["names_view"]), (60, 10))
-    names.type("Ada").press("enter").click(text="Remove")
-    assert names.model.saved == ()
+    monkeypatch.chdir(tmp_path)  # an example may write a file of its own
+    space: dict[str, Any] = {"__name__": "page"}
+    for code in blocks(path.removeprefix("docs/")):
+        if not path.startswith(STEPS):
+            space = {"__name__": "page"}
+        exec(code, space)  # noqa: S102 (our own text)
+        for name, check in list(space.items()):
+            if name.startswith("test_"):
+                check()
+                del space[name]
+
+
+PAGE = """# Hello
+
+```python preview size=20x3 press=+
+from tuitela import App, Model, Text
+
+
+class Count(Model):
+    n: int = 0
+
+
+def inc(m: Count) -> Count:
+    return m.set(n=m.n + 1)
+
+
+def view(m: Count):
+    return Text(f"n={m.n}")
+
+
+app = App(Count(), {"+": inc}, view)
+```
+"""
+
+
+def test_a_preview_becomes_two_tabs_with_a_light_and_a_dark_picture():
+    files: dict[str, bytes] = {}
+    out = build.expanded(PAGE, "components/hello.md", files)
+    assert '===! "Preview"' in out and '=== "Code"' in out and "    class Count(Model):" in out
+    light, dark = (files[f"previews/components/hello-1-{mode}.svg"].decode() for mode in ("light", "dark"))
+    assert "n=1" in light and "n=1" in dark and light != dark  # the key was pressed
+    assert "(../previews/components/hello-1-light.svg#only-light)" in out
+    assert "(../previews/components/hello-1-dark.svg#only-dark)" in out
+
+
+def test_a_preview_without_a_size_is_as_tall_as_what_it_draws():
+    files: dict[str, bytes] = {}
+    build.expanded(PAGE.replace(" size=20x3 press=+", ""), "a.md", files)
+    assert b'height="17"' in files["previews/a-1-light.svg"]  # one row
+
+
+def test_an_api_marker_becomes_a_table_of_the_signature():
+    out = build.expanded("<!-- api: Checkbox -->\n", "components/checkbox.md", {})
+    assert "| Argument | Type | Default |" in out
+    assert "| `checked` | `bool` | `False` |" in out and "| `**layout` |" in out
+    assert "| `value` | `Any` | not set |" in out and "object at 0x" not in out
+    assert "`confirm(" not in out and "| `question` | `str` | required |" in build.expanded(
+        "<!-- api: fx.confirm -->", "a.md", {})
+
+
+def test_no_marker_is_left_in_a_page_of_the_site():
+    left = [name for name, text in PAGES.items() if "python preview" in text or "<!-- api:" in text]
+    assert not left

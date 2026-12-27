@@ -5,30 +5,47 @@
 
 The site generator serves only what is inside one folder, and the pictures live in `assets/`, where the READMEs find
 them. So the pages are gathered in `build/docs` (never committed), with the pictures they use and with their links
-adjusted: the same Markdown works on GitHub and on the site. The API pages are written here too, one entry per public
-name, and mkdocstrings fills them from the docstrings.
+adjusted: the same Markdown works on GitHub and on the site. Only the pages in `nav` of zensical.toml are gathered.
+
+Two markers keep a page true to the code (GitHub shows a normal block and nothing):
+
+    ```python preview             # the block is a whole program with `app = App(...)`: it runs, and becomes the tabs
+    ```python preview size=60x12 press=tab,enter       "Preview" (a light and a dark picture of it) and "Code"
+    <!-- api: Button -->          # a table of the arguments of `tuitela.Button`, from its signature
+
+The API pages are written here too, one entry per public name, and mkdocstrings fills them from the docstrings.
 """
 
 from __future__ import annotations
 
+import inspect
 import os
 import re
 import subprocess
 import sys
+import textwrap
 import time
+from functools import lru_cache, reduce
+from itertools import count
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))  # run as a script: the package of this checkout, not an installed one
 
 import tuitela  # noqa: E402
+from tuitela.render.export import to_svg  # noqa: E402
+from tuitela.render.theme import set_theme  # noqa: E402
+from tuitela.testing import Tester  # noqa: E402
 
 OUT = ROOT / "build" / "docs"
 SOURCE = "https://github.com/fabiohcsouza/tuitela/blob/main/"
 POLL = 0.5  # seconds between two looks at the sources while serving
 
-RENAMED = {"docs/README.md": "gallery.md", "CHANGELOG.md": "changelog.md"}
-PRIVATE = ("docs/log.md", "docs/rfc/")  # records of the project, not documentation of the library
+RENAMED = {"CHANGELOG.md": "changelog.md"}
+THEMES = {"light": "light", "dark": "tokyo-night"}  # the pictures of a preview, for each color scheme of the site
+WIDTH, TALLEST = 60, 40  # cells of a preview: its width, and the most rows of one that gives no size
+PREVIEW = re.compile(r"^```python preview(?P<options>[^\n]*)\n(?P<code>.*?)^```$", re.MULTILINE | re.DOTALL)
+API_MARKER = re.compile(r"^<!-- api: (?P<name>[\w.]+) -->$", re.MULTILINE)
 LINK = re.compile(r"(?P<image>!?)\[(?P<text>[^\]\n]*)\]\((?P<path>[^)\s#]+)(?P<anchor>#[^)\s]*)?\)")
 FENCE = re.compile(r"^( *```.*?^ *```)", re.MULTILINE | re.DOTALL)
 
@@ -73,16 +90,96 @@ def api_pages() -> dict[str, str]:
         rows.append(f"| [{title}]({file}.md) | Names of `{module}`. |")
     pages["api/index.md"] = "\n".join((
         "# API reference", "",
-        "Every public name, from the docstrings of the code. The [gallery](../gallery.md) has pictures and samples.",
+        "Every public name, from the docstrings of the code. The component pages have pictures and examples.",
         "", "| Page | What it holds |", "|---|---|", *rows, ""))
     return pages
 
 
+def menu() -> list[str]:
+    """The pages of `nav` in zensical.toml, as they are named in the site."""
+    options = (ROOT / "zensical.toml").read_text(encoding="utf-8")  # no tomllib: the tests run on Python 3.10
+    nav = options.partition("\nnav = [")[2].partition("\n]\n")[0]
+    return re.findall(r'"([\w/-]+\.md)"', nav)
+
+
 def sources() -> dict[str, str]:
-    """The pages written by hand or by the tests: the path in the repository -> the path in the site."""
+    """The pages written by hand: the path in the repository -> the path in the site. Only those of the menu: a
+    record or an internal document in docs/ is not published for being there."""
     paths = [path.relative_to(ROOT).as_posix() for path in sorted((ROOT / "docs").rglob("*.md"))]
-    kept = [path for path in (*paths, "CHANGELOG.md") if not path.startswith(PRIVATE)]
-    return {path: RENAMED.get(path, path.removeprefix("docs/")) for path in kept}
+    published = set(menu())
+    named = {path: RENAMED.get(path, path.removeprefix("docs/")) for path in (*paths, "CHANGELOG.md")}
+    return {path: name for path, name in named.items() if name in published}
+
+
+def used_rows(lines: list[str]) -> int:
+    return max((row + 1 for row, line in enumerate(lines) if line.strip()), default=1)
+
+
+@lru_cache(maxsize=None)  # `serve` gathers twice a second, and a preview runs a whole app
+def pictures_of(code: str, size: str, press: str) -> dict[str, str]:
+    """Run the program of a preview and draw its `app`, once for each color scheme."""
+    space: dict = {"__name__": "__preview__"}
+    exec(compile(code, "<preview>", "exec"), space)  # noqa: S102 (our own pages)
+    width, height = (int(n) for n in size.split("x")) if size else (WIDTH, 0)
+    tester = Tester(space["app"], (width, height or TALLEST))
+    if press:
+        tester.press(*press.split(","))
+    if not height:
+        height = used_rows(space["app"].frame(tester.size).lines())
+        tester.resize(width, height)
+    pictures = {}
+    for mode, theme in THEMES.items():
+        set_theme(theme)
+        pictures[mode] = to_svg(space["app"].frame((width, height)))
+    return pictures
+
+
+def tabs(match: re.Match[str], stem: str, page: str, files: dict[str, bytes]) -> str:
+    """The "Preview" and "Code" tabs of one marked block; its pictures go into `files`."""
+    options = dict(option.partition("=")[::2] for option in match["options"].split())
+    for mode, svg in pictures_of(match["code"], options.get("size", ""), options.get("press", "")).items():
+        files[f"{stem}-{mode}.svg"] = svg.encode()
+    here = os.path.relpath(stem, Path(page).parent).replace(os.sep, "/")
+    shown = "".join(f"    ![Picture of the example]({here}-{mode}.svg#only-{mode})\n" for mode in THEMES)
+    code = textwrap.indent(f"```python\n{match['code']}```", "    ")
+    return f'===! "Preview"\n\n{shown}\n=== "Code"\n\n{code}'  # `!`: a group of its own, not one with the last
+
+
+def argument(p: inspect.Parameter) -> str:
+    """A row of the table of arguments."""
+    stars = {p.VAR_POSITIONAL: "*", p.VAR_KEYWORD: "**"}.get(p.kind, "")
+    kind = "" if p.annotation is p.empty else f"`{p.annotation}`"
+    if stars:
+        default = ""
+    elif p.default is p.empty:
+        default = "required"
+    elif repr(p.default) == "UNSET":
+        default = "not set"
+    elif callable(p.default):
+        default = f"`{p.default.__name__}`"
+    else:
+        default = f"`{re.sub(r', [a-z_]+=None', '', repr(p.default))}`"
+    return f"| `{stars}{p.name}` | {kind} | {default} |"
+
+
+def arguments(match: re.Match[str]) -> str:
+    """The table of the arguments of a public name, from its signature."""
+    target = reduce(getattr, match["name"].split("."), tuitela)
+    rows = [argument(p) for p in inspect.signature(target).parameters.values()]
+    return "\n".join(("| Argument | Type | Default |", "|---|---|---|", *rows))
+
+
+def expanded(markdown: str, page: str, files: dict[str, bytes]) -> str:
+    """The page with its markers filled in; `files` gets the pictures."""
+    stems = (f"previews/{page.removesuffix('.md')}-{n}" for n in count(1))
+    markdown = PREVIEW.sub(lambda match: tabs(match, next(stems), page, files), markdown)
+    return API_MARKER.sub(arguments, markdown)
+
+
+def front_pictures(markdown: str) -> set[str]:
+    """The pictures named in the front matter (the home page), which are not Markdown links."""
+    front = markdown.split("---\n", 2)[1] if markdown.startswith("---\n") else ""
+    return set(re.findall(r"assets/[\w./-]+\.(?:svg|gif|png)", front))
 
 
 def adjusted(markdown: str, path: str, pages: dict[str, str]) -> tuple[str, set[str]]:
@@ -111,8 +208,10 @@ def gather() -> dict[str, bytes]:
     """Every file of the site: its path and what it holds."""
     pages, files = sources(), {name: text.encode() for name, text in api_pages().items()}
     for path, name in pages.items():
-        text, pictures = adjusted((ROOT / path).read_text(encoding="utf-8"), path, pages)
-        files[name] = text.encode()
+        source = (ROOT / path).read_text(encoding="utf-8")
+        text, pictures = adjusted(source, path, pages)
+        files[name] = expanded(text, name, files).encode()
+        pictures |= front_pictures(source)
         files |= {picture: (ROOT / picture).read_bytes() for picture in pictures if picture not in files}
     return files
 
@@ -143,6 +242,7 @@ def write(files: dict[str, bytes], out: Path) -> None:
 
 def serve_until_the_code_changes(command: list[str]) -> bool:
     """Serve the site, following the pages. True to start again: the server reads each module only once."""
+    # shortcut: previews and tables keep the code this process loaded; restart `task docs` after changing tuitela
     stamp = last_change()
     write(stamped(gather(), stamp), OUT)
     with subprocess.Popen(command, cwd=ROOT) as server:  # noqa: S603 (a fixed command)
