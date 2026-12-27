@@ -2,7 +2,23 @@
 
 import pytest
 
-from tuitela import App, Click, Col, Field, Footer, Input, Key, Model, MouseMove, Text, Update, render, render_to_string
+from tuitela import (
+    App,
+    Click,
+    Clickable,
+    Col,
+    Field,
+    Footer,
+    Input,
+    Key,
+    Model,
+    MouseMove,
+    Row,
+    Text,
+    Update,
+    render,
+    render_to_string,
+)
 from tuitela.layout.menu import Menu, MenuItem, MenuState, menu
 from tuitela.testing import Tester
 
@@ -244,3 +260,57 @@ def test_bar_over_a_menu_state_in_the_model_still_draws_the_dropdown():
     t = Tester(App(Held(), Update(), view), (40, 6))
     t.send(Click(2, 0))
     assert "New" in t.screen() and "Open" in t.screen()
+
+
+class Picking(Model):
+    on: tuple[str, ...] = ("web",)
+
+
+def flip(m, label):
+    return m.set(on=tuple(t for t in m.on if t != label) if label in m.on else (*m.on, label))
+
+
+def switches(m):
+    return m, menu([MenuItem(t, checked=t in m.on) for t in ("web", "files", "mail")], on_pick=flip, by="tools")
+
+
+def beside(rows_above):
+    def view(m):
+        yield Text("\n" * rows_above)
+        yield Row(Text("left  "), Clickable(Text("tools"), on_click=switches, key="tools"))
+
+    return Tester(App(Picking(), view), (40, 12))
+
+
+def test_a_menu_opens_under_the_widget_it_belongs_to():
+    t = beside(0)
+    t.click("tools")
+    lines = t.screen().split("\n")
+    row = next(i for i, line in enumerate(lines) if "tools" in line)
+    assert lines[row + 1][6] == "┌" and "web" in lines[row + 2]
+
+
+def test_a_menu_opens_above_the_widget_when_there_is_no_room_under_it():
+    t = beside(9)
+    t.click("tools")
+    lines = t.screen().split("\n")
+    row = next(i for i, line in enumerate(lines) if "tools" in line)
+    assert lines[row - 1][6] == "└" and "mail" in lines[row - 2]
+
+
+def test_switches_of_a_menu_flip_without_closing_it():
+    t = beside(0)
+    t.click("tools")
+    assert "✓ web" in t.screen() and "✓ files" not in t.screen()
+    t.press("enter", "down", "enter")
+    assert "✓ files" in t.screen() and "✓ web" not in t.screen()
+    t.press("esc")
+    assert t.model.on == ("files",) and "✓" not in t.screen()
+
+
+def test_a_menu_starts_on_the_current_item():
+    update = Update()
+    update.key("o")(lambda m: (m, menu(["low", "medium", "high"], on_pick=lambda m, v: v, current="medium")))
+    t = Tester(App("", update, lambda m: Text("x")), (20, 8))
+    t.press("o", "enter")
+    assert t.model == "medium"

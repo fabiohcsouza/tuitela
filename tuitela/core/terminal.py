@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import asyncio
 import codecs
+import contextlib
+import io
 import os
 import subprocess
 import sys
 import threading
-from collections.abc import Callable
+from collections import deque
+from collections.abc import Callable, Generator
 
 if os.name == "nt":
     import ctypes
@@ -33,6 +36,37 @@ FOCUS_ON, FOCUS_OFF = "\x1b[?1004h", "\x1b[?1004l"
 # kitty keyboard protocol, "disambiguate escape codes" level; the flag stacks are per screen,
 # so it is pushed after entering the alternate screen and popped before leaving it
 KITTY_KEYS_ON, KITTY_KEYS_OFF = "\x1b[>1u", "\x1b[<u"
+
+HELD_WRITES = 1000  # of what went to stderr while the app was on the screen; the oldest go first
+
+
+class _Held(io.TextIOBase):
+    def __init__(self) -> None:
+        self.parts: deque[str] = deque(maxlen=HELD_WRITES)
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, text: str) -> int:
+        self.parts.append(text)
+        return len(text)
+
+
+@contextlib.contextmanager
+def held_stderr() -> Generator[None]:
+    """Keep what Python writes to stderr (a warning, a log, the error of a thread) until the screen is given back: it
+    would land over the frame, which never draws those cells again. One sent to a file goes there as always.
+
+    shortcut: only `sys.stderr`; what a C library or a child process writes to the descriptor still lands there"""
+    if sys.stderr is None or not sys.stderr.isatty():
+        yield
+        return
+    held = _Held()
+    try:
+        with contextlib.redirect_stderr(held):
+            yield
+    finally:
+        sys.stderr.write("".join(held.parts))
 
 
 class _Base:

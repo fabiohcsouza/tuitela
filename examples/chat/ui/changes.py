@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from functools import lru_cache, partial
+from pathlib import Path
 
 from tuitela import Clickable, Col, Row, Text, Viewport, fx
 
@@ -11,6 +12,7 @@ from .state import Chat, Edit, Entry
 
 LEAVE_IT, OPEN_IT = "Close", "Open the file"
 DIFF_WIDTH = 100
+SHOWN_FOLDERS = 2  # of a whole path, after the name of the file
 DIFF_ROWS = 16  # of the diff in the dialog, before it scrolls
 COLORS = {"@": "$secondary", "+": "$success", "-": "$error"}  # by the sign of a line
 
@@ -27,8 +29,16 @@ def summed(diff: str) -> tuple:
     return ((f" +{added}", "$success"), (f" -{removed}", "$error")) if added or removed else ((" changed", "$muted"),)
 
 
+def named(path: str, style: str) -> tuple:
+    """A whole path (Home, outside the folder of the chat) starts with the name: the panel cuts the end."""
+    file = Path(path)
+    if not file.is_absolute():
+        return ((path, style),)
+    return ((file.name, style), (f" {'/'.join(file.parent.parts[-SHOWN_FOLDERS:])}", "$muted"))
+
+
 def change_row(e: Edit):
-    name = Text(e.path, style="$fg" if e.seen else "bold $fg", wrap=False, grow=1)
+    name = Text(*named(e.path, "$fg" if e.seen else "bold $fg"), wrap=False, grow=1)
     row = Row(name, Text(*summed(e.diff), wrap=False))
     return Clickable(row, on_click=open_change, value=e.path, key=("change", e.path), tip="see what changed")
 

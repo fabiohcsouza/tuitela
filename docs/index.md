@@ -6,7 +6,7 @@ home:
   name: tuitela
   buttons:
     - { label: Get started, href: getting-started/ }
-    - { label: Components, href: components/button/ }
+    - { label: API, href: api/ }
     - { label: GitHub, href: "https://github.com/fabiohcsouza/tuitela" }
   picture:
     light: assets/images/demo.gif
@@ -17,6 +17,7 @@ home:
     - { icon: lucide/layout-grid, title: Widgets that wire themselves, text: "A widget takes its state from your model. There is no binding code." }
     - { icon: lucide/flask-conical, title: Tests without a terminal, text: "A test presses keys and reads the screen." }
   install:
+    - { label: Try it, command: uvx tuitela }
     - { label: uv, command: uv add tuitela }
     - { label: pip, command: pip install tuitela }
 ---

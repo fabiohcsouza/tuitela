@@ -22,7 +22,8 @@ import base64
 import inspect
 import sys
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -30,7 +31,7 @@ from typing import Any
 from ..render.buffer import Buffer
 from ..render.look import SetLook, look
 from ..render.meter import profiling
-from ..render.node import Child
+from ..render.node import Child, Widget
 from ..render.options import Border, ToastKind, ToastPlace
 from ..render.record import Recorder
 from ..render.settings import load as load_settings
@@ -60,8 +61,17 @@ from .effects import (
 from .keys import ESC_DELAY, Click, Copies, Key, KeyParser, MouseMove, Paste, Press, Release, Scroll
 from .pilot import Pilot, Stop, Sync, Tour
 from .routing import AppKeys, Quit, quit
-from .selection import CLICK_SERIES_SECONDS, SERIES_LENGTH, MouseSelection, select_step
-from .terminal import HeadlessTerminal, open_terminal
+from .selection import (
+    CLICK_SERIES_SECONDS,
+    NO_CLICK,
+    SERIES_LENGTH,
+    MouseSelection,
+    Selected,
+    menu_buttons,
+    path_at,
+    select_step,
+)
+from .terminal import HeadlessTerminal, held_stderr, open_terminal
 from .update import Timer, Update
 from .worker import CancelWork, Jobs, Work, callback, end_jobs, run_job_now, start_job
 
@@ -166,6 +176,8 @@ class App(Commands, Dev, Drawing):
     `toast_bar=True` gives each one a line that runs down with the time it has left.
     `settings="myapp"` (an app name: the user's config folder) or a `Path` keeps the look between runs: loaded at
     start, saved on each `fx.look` or theme pick; nothing is written without it.
+    `select=True`: a left drag in a `selectable` node selects its text and copies it. `select_menu=(("Reply", reply),)`
+    also shows those buttons beside it; a click calls `reply(model, selected)`, with its `text` and `path`.
     `accessible=True` (or TUITELA_ACCESSIBLE=1) writes plain lines a screen reader follows instead of the
     full-screen frame.
     """
@@ -184,6 +196,7 @@ class App(Commands, Dev, Drawing):
         mouse: bool | None = None,
         hover: bool = False,
         select: bool = False,
+        select_menu: Sequence[tuple[str, Callable[[Any, Selected], Any]]] = (),
         background: bool = True,
         hot_reload: bool = False,
         keys: AppKeys = AppKeys(),  # noqa: B008  # frozen: one shared default is safe
@@ -219,7 +232,8 @@ class App(Commands, Dev, Drawing):
         self.suspend = suspend  # ctrl+z stops the app and gives the shell back (POSIX); fg resumes it
         self.focus_events = focus_events  # FocusIn / FocusOut reach update when the window gains or loses focus
         self.kitty_keys = kitty_keys  # kitty keyboard protocol where supported: ctrl+i != tab, shift+enter...
-        self.select = select  # a left drag inside a `selectable` node selects its text and copies it on release
+        self.select_menu = tuple(select_menu)  # (label, fn(model, selected)): buttons beside what was selected
+        self.select = select or bool(select_menu)  # a left drag in a `selectable` node selects and copies
         self.background, self.hot_reload, self.alt_screen = background, hot_reload, alt_screen
         self.record = record  # the path of an asciicast of the whole session (`keys.record` records a part)
         self.frame_time = 1 / fps
@@ -254,7 +268,7 @@ class App(Commands, Dev, Drawing):
     def _init_state(self) -> None:
         """What the App keeps while it runs."""
         self._selection = MouseSelection()
-        self._click: tuple[float, int, int, int] = (0.0, -1, -1, 0)  # last left press: (time, x, y, place in series)
+        self._click = NO_CLICK  # the last left press
         self._tip: tuple[str, int, int] | None = None  # tooltip of the target under the mouse: (text, x, y)
         self.selected_text: str | None = None  # text of the last mouse selection
         self._queue: asyncio.Queue = asyncio.Queue()
@@ -289,7 +303,8 @@ class App(Commands, Dev, Drawing):
             raise ValueError("run: tour= sets the pace of an autopilot script: pass autopilot= too")
         self._cues = Cues(tour) if tour is not None else None
         try:
-            asyncio.run(self._main(autopilot, HeadlessTerminal(size) if headless else None))
+            with nullcontext() if headless else held_stderr():
+                asyncio.run(self._main(autopilot, HeadlessTerminal(size) if headless else None))
         finally:
             if self._meter is not None and profiling():
                 sys.stderr.write(self._meter.report())
@@ -446,6 +461,16 @@ class App(Commands, Dev, Drawing):
             return replace(msg, target=self._last.target_at(msg.x, msg.y))
         return msg
 
+    def _still_there(self, msg: Any) -> Any:
+        """A `Clickable` is its own target, and a frame built since the click has another object for it: that one
+        takes the click, only if it is the same one at the same place. A click never goes to what nobody saw yet."""
+        if not isinstance(msg, Click) or not isinstance(msg.target, Widget) or self._last is None:
+            return msg
+        seen, now = msg.target, self._last.target_at(msg.x, msg.y)
+        if not isinstance(now, Widget) or type(now) is not type(seen) or (now.key, now.value) != (seen.key, seen.value):
+            return msg
+        return replace(msg, target=now) if seen.key is not None or now.on == seen.on else msg
+
     def _apply(self, msg: Any) -> bool:
         """Process one message. Return False to stop."""
         if isinstance(msg, (Key, Paste, Click)):
@@ -453,10 +478,10 @@ class App(Commands, Dev, Drawing):
         done = self._internal(msg)
         if done is None:
             done = self._own_key(msg)
+        if done is None and self.select and not self._modal:
+            done = self._select(msg)
         if done is not None:
             return done
-        if self.select and not self._modal and self._select(msg):
-            return True
         msg = self._target(msg)
         self._track_tip(msg)
         if isinstance(msg, Click) and isinstance(msg.target, Press):
@@ -471,6 +496,7 @@ class App(Commands, Dev, Drawing):
             msg.apply()
             self._save_settings()
         self._redraw_before(msg)
+        msg = self._still_there(msg)
         routed = self._route(msg)
         return routed if routed is not None else self._run(self._update, self.model, msg)
 
@@ -500,6 +526,8 @@ class App(Commands, Dev, Drawing):
                 return self._tick(msg)
             case _Popped():  # a second pop from a screen already closed (two esc read together) is dropped
                 return self._pop(msg.value) if msg.screen is self._token else True
+            case Resize():  # it goes on to the app: the text under the selected cells moved, or left the screen
+                self._selection = MouseSelection()
             case _ToastGone():
                 self._toasts = tuple(t for t in self._toasts if t.id != msg.id)
                 return True
@@ -554,8 +582,11 @@ class App(Commands, Dev, Drawing):
         self._effect(Pop())  # dropped when esc already closed it
         return running
 
-    def _select(self, msg: Any) -> bool:
-        """Feed the mouse selection; True when it consumed `msg`. Copies the text when a drag ends."""
+    def _select(self, msg: Any) -> bool | None:
+        """Feed the mouse selection; None when `msg` is not for it. Copies the text when a drag ends."""
+        picked = self._menu_pick(msg)
+        if picked is not None:
+            return picked
         clicks = self._count_click(msg) if isinstance(msg, Click) and msg.button == "left" else 1
         self._selection, consumed, text = select_step(self._selection, msg, self._last, clicks)
         if text is not None:
@@ -565,7 +596,21 @@ class App(Commands, Dev, Drawing):
                 lines = text.count("\n") + 1
                 count = f"{len(text)} characters" + (f" in {lines} lines" if lines > 1 else "")
                 self.notify(count, "success", "Copied")
-        return consumed
+        return consumed or None
+
+    def _menu_pick(self, msg: Any) -> bool | None:
+        """A click on an option beside the selection runs it; None: `msg` was not one."""
+        rng = self._offered()
+        if rng is None or self._last is None or not isinstance(msg, Click) or msg.button != "left":
+            return None
+        places = menu_buttons(self._last, rng, [label for label, _ in self.select_menu])
+        i = next((i for i, (_, rect) in enumerate(places) if rect.contains(msg.x, msg.y)), None)
+        if i is None:
+            return None
+        selected = Selected(self.selected_text or "", path_at(self._last, rng.area))
+        self._selection = MouseSelection()
+        self._click = NO_CLICK  # a press where the drag began is a new one, not the second of a double click
+        return self._run(self.select_menu[i][1], self.model, selected)
 
     def _count_click(self, msg: Click) -> int:
         """Place of this left press in a series of presses on the same cell (1, 2 or 3)."""

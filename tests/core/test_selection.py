@@ -2,10 +2,26 @@
 
 from __future__ import annotations
 
-from tuitela import App, Button, Col, Key, Panel, Row, Text, Viewport
+import pytest
+
+from tuitela import (
+    App,
+    Button,
+    Col,
+    Key,
+    ModalEditor,
+    ModalEditorState,
+    Model,
+    Panel,
+    Row,
+    Selected,
+    Text,
+    Viewport,
+    fx,
+)
 from tuitela.core.app import Resize
 from tuitela.core.keys import Click, MouseMove, Release, Scroll
-from tuitela.core.selection import area_text
+from tuitela.core.selection import TextRange, area_text, highlight, selected_text
 from tuitela.demo.pages.app.selection import PAGE
 from tuitela.render.node import render
 from tuitela.testing import Tester
@@ -177,3 +193,108 @@ def test_pilot_frame_skip_counts_the_selection():
     app.run(autopilot=script, headless=True)
     assert app.selected_text == "alph"
     assert seen[0] != seen[1]  # drawn highlighted, then cleared
+
+
+def test_a_smaller_screen_drops_the_selection():
+    t = make(two_panels)
+    drag(t, (2, 1), (12, 2))
+    t.resize(10, 2)
+    assert t.app._selection.range is None
+
+
+def test_a_selection_is_dropped_by_a_resize_over_a_dialog():
+    t = make(two_panels)
+    drag(t, (2, 1), (12, 2))
+    t.app._effect(fx.alert("hello"))
+    t.resize(10, 2)
+    assert t.app._selection.range is None
+
+
+def test_a_range_out_of_the_frame_draws_and_reads_what_is_in_it():
+    buf = render(Text("abcd"), 4, 1)
+    rng = TextRange(Rect(0, 0, 8, 5), (1, 0), (7, 4))
+    highlight(buf, rng)
+    assert selected_text(buf, rng) == "bcd"
+
+
+def menu_app(node=None):
+    """Its model is what the options were called with."""
+    def reply(m, selected):
+        return (*m, ("reply", selected))
+
+    def ask(m, selected):
+        return (*m, ("ask", selected))
+
+    view = node or (lambda _: Viewport(Text("alpha beta\ngamma"), key="log", selectable=True, height=2))
+    return Tester(App((), lambda m, msg: m, view, select_menu=(("Reply", reply), ("Ask", ask))), (40, 6))
+
+
+def spot(t, text: str) -> tuple[int, int]:
+    y, line = next((y, line) for y, line in enumerate(t.screen().split("\n")) if text in line)
+    return line.index(text), y
+
+
+def test_the_menu_shows_when_the_selection_ends_and_calls_the_option():
+    t = menu_app()
+    t.send(Click(0, 0)).send(MouseMove(4, 0, "left"))
+    assert "Reply" not in t.screen()  # still dragging
+    t.send(Release(4, 0))
+    assert "Reply" in t.screen() and "Ask" in t.screen()
+    x, y = spot(t, "Ask")
+    t.send(Click(x, y))
+    assert t.model == (("ask", Selected("alpha", ("log",))),)
+    assert "Reply" not in t.screen()
+
+
+def test_selecting_the_same_text_again_after_an_option_is_a_new_drag():
+    t = menu_app()
+    for _ in range(2):  # fast: the second press where the first was is not a double click
+        t.send(Click(0, 0)).send(MouseMove(9, 0, "left")).send(Release(9, 0))
+        assert t.app.selected_text == "alpha beta"
+        t.send(Click(*spot(t, "Reply")))
+    assert [chosen.text for _, chosen in t.model] == ["alpha beta"] * 2
+
+
+@pytest.mark.parametrize("ends", [Key("x"), Click(30, 5), Scroll(1, 0, 0)])
+def test_the_menu_goes_with_the_selection(ends):
+    t = menu_app()
+    drag(t, (0, 0), (4, 0))
+    t.send(ends)
+    assert "Reply" not in t.screen() and t.model == ()
+
+
+def test_a_double_click_shows_the_menu_and_a_third_still_takes_the_line():
+    t = menu_app()
+    t.send(Click(1, 0)).send(Release(1, 0)).send(Click(1, 0)).send(Release(1, 0))
+    assert t.app.selected_text == "alpha" and "Reply" in t.screen()
+    t.send(Click(1, 0)).send(Release(1, 0))
+    assert t.app.selected_text == "alpha beta"
+
+
+def test_the_menu_stays_in_the_screen():
+    t = menu_app(lambda _: Text("\n".join(f"{'.' * 34}line{n}" for n in range(6)), selectable=True))
+    drag(t, (34, 5), (38, 5))
+    x, y = spot(t, "Reply")
+    assert y == 4 and x + len("Reply  Ask") < 40
+    t.send(Click(x, y))
+    assert t.model == (("reply", Selected("line5")),)
+
+
+def test_a_dialog_over_the_selection_hides_the_menu():
+    t = menu_app()
+    drag(t, (0, 0), (4, 0))
+    t.app._effect(fx.alert("hello"))
+    t.send(MouseMove(30, 5))
+    assert "Reply" not in t.screen()
+
+
+class Writing(Model):
+    editor: ModalEditorState = ModalEditorState().load("alpha beta\ngamma")
+
+
+def test_the_editor_selects_with_a_drag_and_a_click_still_moves_the_cursor():
+    t = Tester(App(Writing(), lambda m: ModalEditor(m.editor, grow=1), select=True), (40, 6))
+    drag(t, (2, 0), (6, 0))
+    assert t.app.selected_text == "alpha"
+    t.send(Click(4, 1)).send(Release(4, 1))
+    assert t.model.editor.position == (1, 2)

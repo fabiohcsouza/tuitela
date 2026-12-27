@@ -12,7 +12,8 @@ pytest.importorskip("pydantic_ai_harness")
 sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
 from chat.agent.bridge import Changed, Traced
-from chat.agent.project import instructions_of, look, memory_dir, notes_of, read_note
+from chat.agent.notes import FIRST, Note, archive_note, memory_dir, notes_of, read_note
+from chat.agent.project import instructions_of, look
 from chat.agent.store import load_session
 from chat.agent.stream import Planned
 from chat.agent.trace import COMPARED_BYTES, TOO_LARGE
@@ -34,11 +35,6 @@ SOON = 20.0  # seconds a scripted conversation may take
 DIFF = "@@ -1 +1,2 @@\n-old\n+new\n+more"
 
 
-@pytest.fixture(autouse=True)
-def state(tmp_path, monkeypatch):
-    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
-
-
 @pytest.fixture
 def root(tmp_path) -> Path:
     folder = tmp_path / "api"
@@ -55,8 +51,8 @@ def opened(root: Path, *, size: tuple[int, int] = (150, 50), **kw) -> Tester:
     return Tester(chat_app(root, **kw), size)
 
 
-def note(root: Path, name: str, text: str) -> None:
-    path = memory_dir(root) / "main" / name
+def note(root: Path, name: str, text: str, *, general: bool = False) -> None:
+    path = memory_dir(root, general=general) / "main" / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
 
@@ -142,7 +138,7 @@ def test_a_note_is_kept_for_the_next_conversation_outside_the_project(root):
     model, _ = calls(save)
     app = chat_app(root, model=model, mode="auto")
     talk(app)
-    assert app.model.notes == ("MEMORY.md",) and "nox" in read_note(root, "MEMORY.md")
+    assert app.model.notes == (Note(FIRST),) and "nox" in read_note(root, Note(FIRST))
     assert list(root.iterdir()) == []
     model, seen = calls()
     talk(chat_app(root, model=model, session="s2"))
@@ -160,7 +156,7 @@ def test_each_project_has_its_own_notes(root, tmp_path):
     note(root, "MEMORY.md", "of the first")
     other = tmp_path / "other" / "api"
     other.mkdir(parents=True)
-    assert notes_of(root) == ("MEMORY.md",) and notes_of(other) == ()
+    assert notes_of(root) == (Note(FIRST),) and notes_of(other) == ()
 
 
 def test_a_note_opens_from_the_panel_and_can_be_deleted(root):
@@ -168,10 +164,47 @@ def test_a_note_opens_from_the_panel_and_can_be_deleted(root):
     t = opened(root)
     t.click(("note", "MEMORY.md"))
     assert "the tests run with nox" in t.screen()
-    t.press("right", "enter")
+    t.press("right", "right", "right", "enter")
     assert "Delete MEMORY.md?" in t.screen() and notes_of(root)
     t.press("y")
     assert notes_of(root) == () and t.model.notes == ()
+
+
+@pytest.mark.parametrize("mode", ["read-only", "auto", "full"])
+def test_a_note_for_every_project_always_asks(root, mode):
+    write = ("general_write_memory", {"content": "answer in Portuguese"})
+    model, _ = calls(write)
+    app = chat_app(root, model=model, mode=mode)
+    talk(app, answers=("2",))
+    assert app.model.notes == ()
+    model, _ = calls(write)
+    app = chat_app(root, model=model, mode=mode)
+    talk(app, answers=("1",))
+    assert app.model.notes == (Note(FIRST, general=True),)
+
+
+def test_the_general_notes_are_read_in_every_project_and_the_archived_in_none(root, tmp_path):
+    note(root, FIRST, "answer in Portuguese", general=True)
+    note(root, FIRST, "the tests run with nox")
+    archive_note(root, Note(FIRST))
+    other = tmp_path / "other"
+    other.mkdir()
+    for folder in (root, other):
+        model, seen = calls()
+        talk(chat_app(folder, model=model))
+        assert "answer in Portuguese" in seen[0] and "nox" not in seen[0]
+
+
+def test_you_write_a_note_archive_it_and_bring_it_back(root):
+    t = opened(root)
+    t.type("/memory").press("enter", "enter", "enter").type("the tests run with nox").press("enter", "esc")
+    assert t.model.notes == (Note(FIRST),) and read_note(root, Note(FIRST)) == "- the tests run with nox\n"
+    t.click(("note", FIRST)).press("right", "right", "enter")
+    assert t.model.notes == () and notes_of(root, archived=True) == (Note(FIRST, archived=True),)
+    note(root, FIRST, "a new one")
+    t.type("/memory").press("enter", "/").type("archived").press("enter", "enter", "right", "right", "enter")
+    assert read_note(root, Note(FIRST)) == "a new one\n- the tests run with nox\n"
+    assert notes_of(root, archived=True) == ()
 
 
 # ---------------------------------------------------------------- plan
@@ -320,15 +353,14 @@ def test_the_steps_of_a_subagent_carry_its_name(root):
     assert [s.kind for s in app.model.trace.items if s.who == "explorer"] == ["request", "answer"]
 
 
-@pytest.mark.parametrize("background", [False, True])
-def test_a_subagent_that_fails_leaves_its_error_in_the_trace(root, background):
+def test_a_subagent_that_fails_leaves_its_error_in_the_trace(root):
     async def script(messages, _info):
         if messages[0].parts[-1].content == "SUBTASK":
             raise RuntimeError("no such model")
         elif any(isinstance(p, ToolReturnPart) for m in messages for p in m.parts):
             yield "done"
         else:
-            args = {"agent_name": "explorer", "task": "SUBTASK", "background": background}
+            args = {"agent_name": "explorer", "task": "SUBTASK"}
             yield {0: DeltaToolCall("delegate_task", json.dumps(args), tool_call_id="c0")}
 
     app = chat_app(root, model=FunctionModel(stream_function=script))
@@ -348,7 +380,7 @@ def test_a_state_folder_that_cannot_be_written_fails_the_turn_and_not_the_app(ro
         await until(p, lambda m: m.failed)
 
     app.run(autopilot=pilot, headless=True)
-    assert "NotADirectoryError" in app.model.entries[-1].text
+    assert any("NotADirectoryError" in e.text for e in app.model.entries)
 
 
 def test_the_terminal_and_the_debug_pane_take_turns(root):
@@ -356,6 +388,18 @@ def test_the_terminal_and_the_debug_pane_take_turns(root):
     assert "┌─ debug" not in t.screen()
     m = cmd_debug(t.model)
     assert m.debugging and not m.term_open
+
+
+@pytest.mark.parametrize("width", [80, 100, 130])
+@pytest.mark.parametrize("focused", [False, True])
+@pytest.mark.parametrize(("pane", "title"), [("term_open", "terminal"), ("debugging", "debug")])
+def test_the_terminal_and_the_debug_pane_are_under_the_field(root, width, focused, pane, title):
+    t = opened(root, size=(width, 40), term=TerminalState(id="x"), focused=focused, **{pane: True})
+    rows = t.screen().split("\n")
+    welcome, field, below = (next(i for i, row in enumerate(rows) if text in row)
+                             for text in ("Welcome to", "ask something", f"┌─ {title} ─"))
+    assert welcome < field < below
+    assert rows[field - 1].index("┌") == rows[below].index("┌")  # one column, not side by side
 
 
 def test_a_model_that_fails_leaves_its_error_in_the_trace(root):
@@ -389,7 +433,7 @@ def test_the_trace_keeps_the_last_steps_and_follows_the_end_until_you_move(root)
 def test_a_step_opens_with_its_full_text(root):
     t = opened(root, debugging=True)
     t.send(Traced(t.model.run, "tool", "read_file", '{"path": "a.txt"}\n\nthe whole result'))
-    t.click(next(target for target, _ in t.app._last.regions if isinstance(target, tuple) and target[1:] == (0,)))
+    t.click(text="read_file")
     assert "the whole result" in t.screen()
 
 
@@ -407,3 +451,11 @@ def test_a_cleared_conversation_forgets_its_plan_and_its_trace(root):
     assert m.plan == () and len(m.trace) == 0
 
 
+
+
+def test_a_note_is_edited_beside_the_conversation(root):
+    note(root, "MEMORY.md", "the tests run with nox")
+    t = Tester(chat_app(root), (150, 50), cmds=True)
+    t.click(("note", "MEMORY.md")).press("right", "enter")
+    t.press("i").type("Now ").press("esc").type(":w").press("enter")
+    assert read_note(root, Note(FIRST)).startswith("Now the tests")

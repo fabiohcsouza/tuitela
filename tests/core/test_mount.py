@@ -138,3 +138,27 @@ def test_keys_that_share_a_help_text_show_as_one_footer_entry():
     update.mount("players.0", player)
     assert update.bindings(Main())[-1] == ("+/-", "volume")
     assert update.bindings(Main())[0] == ("+", "louder")  # the mounted Update's shortcuts come first
+
+
+def test_a_page_that_takes_the_keys_leaves_none_for_the_shortcuts_around_it():
+    class Shell(Model):
+        page: Player = Player()
+        covered: bool = True
+        saved: int = 0
+
+    def save(m):
+        return m.set(saved=m.saved + 1)
+
+    def uncover(m):
+        return m.set(covered=not m.covered)
+
+    update = Update()
+    update.key("s", help="save")(save)
+    update.on(str)(uncover)
+    update.mount("page", player, when="covered", takes_keys=True)
+    t = Tester(App(Shell(), update, lambda m: Footer()), (80, 1))
+    assert "save" not in t.screen() and "louder" in t.screen()
+    t.press("s", "+")
+    assert t.model.saved == 0 and t.model.page.volume == 1
+    t.send("a message of the app").press("s")  # what is not a key still reaches the rest
+    assert t.model.saved == 1 and "save" in t.screen()

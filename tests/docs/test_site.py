@@ -1,5 +1,6 @@
 """The documentation site: what `docs/build.py` gathers is complete and linked, and the code of its pages runs."""
 
+import ast
 import importlib.util
 import posixpath
 import re
@@ -50,14 +51,21 @@ def test_every_public_name_has_one_entry_in_the_api():
     assert sorted(entries) == sorted(set(tuitela.__all__) - modules)
 
 
+def test_type_checkers_and_the_api_see_every_public_name():
+    tree = ast.parse((ROOT / "tuitela" / "__init__.py").read_text(encoding="utf-8"))
+    guarded = next(node for node in tree.body if isinstance(node, ast.If))
+    seen = {alias.name for node in guarded.body if isinstance(node, ast.ImportFrom) for alias in node.names}
+    assert set(tuitela.__all__) - seen == set()
+
+
 def test_the_menu_has_every_page():
     assert sorted(build.menu()) == sorted(PAGES)
 
 
 def test_only_the_pages_of_the_menu_are_published():
     assert not set(SOURCES.values()) - set(build.menu())
-    assert not [path for path in SOURCES if path.startswith(("docs/log.md", "docs/rfc/", "docs/README.md"))]
-    assert "log.md" not in PAGES and not any(name.startswith("rfc") for name in PAGES)
+    assert not [path for path in SOURCES if path.startswith(("docs/rfc/", "docs/README.md"))]
+    assert not any(name.startswith("rfc") for name in PAGES)
 
 
 def test_every_link_reaches_a_file_of_the_site():
@@ -162,6 +170,15 @@ def test_a_preview_becomes_two_tabs_with_a_light_and_a_dark_picture():
     assert "n=1" in light and "n=1" in dark and light != dark  # the key was pressed
     assert "(../previews/components/hello-1-light.svg#only-light)" in out
     assert "(../previews/components/hello-1-dark.svg#only-dark)" in out
+
+
+def test_a_preview_leaves_the_look_of_the_library_as_it_was():
+    look.set(border="square")  # the gather at import may have changed it
+    files: dict[str, bytes] = {}
+    page = PAGE.replace("Model, Text", "Model, Panel, Text")
+    page = page.replace('return Text(f"n={m.n}")', 'return Panel(title="n")')
+    build.expanded(page.replace('view)\n```', 'view, border="rounded")\n```'), "a.md", files)
+    assert "\u256d" in files["previews/a-1-light.svg"].decode() and look.border == "square"
 
 
 def test_space_is_written_as_a_word_in_press():

@@ -1,45 +1,46 @@
-"""What the agent knows about a project before you say anything: the instructions its repository keeps for agents, and
-the notes the agent wrote about it in other conversations.
-
-The notes are Markdown files in the chat's own folder ($XDG_STATE_HOME/tuitela-chat/memory), one folder per project:
-nothing is added to the repository, and no project sees the notes of another.
-"""
+"""What the agent knows about a project before you say anything: the instructions its repository keeps for agents, yours
+(library.py), and the notes in notes.py."""
 
 from __future__ import annotations
 
-import hashlib
-from functools import cache
+import glob
 from pathlib import Path
 from typing import Any
 
-from pydantic_ai.workspaces import LocalWorkspaceBackend
-from pydantic_ai_harness import Memory
-from pydantic_ai_harness.memory import FileMemoryStore
-
 from .config import git_branch
+from .library import OWN, own_path, own_text, rules_of
+from .notes import notes_of
+from .skills import commands_of
 from .store import state_dir
+from .tree.place import about, tree_of
 
 INSTRUCTION_FILES = ("AGENTS.md", "CLAUDE.md")  # the harness RepoContext loads the first one that exists
-MEMORY_WRITES = ("write_memory", "delete_memory")
-NOTEBOOK = "main"  # the folder the harness keeps the notes of an agent in
-HASH_CHARS = 12  # of the path: two folders with one name keep apart
+OWN_INSTRUCTIONS = "instructions.md"
+FOR_ALL, FOR_THIS = "Instructions of the user, for every project:", "Instructions of the user, for this project:"
 
 
-def memory_dir(root: Path) -> Path:
-    key = hashlib.sha256(str(root).encode()).hexdigest()[:HASH_CHARS]
-    return state_dir() / "memory" / f"{root.name or 'root'}-{key}"
+def own_inside(root: Path) -> tuple[str, ...]:
+    """The pattern of the state folder of the chat when it is inside the project (the home folder): your files, the
+    settings and the conversations. Raises ValueError for a project inside that of your files: there the file tools of
+    the agent would write its own hooks."""
+    base, state = root.resolve(), state_dir()
+    top = state / OWN
+    if top == base or top in base.parents:
+        raise ValueError(f"{root} has your hooks and instructions: open another folder")
+    if base not in top.parents:
+        return ()
+    shut = state if base in state.parents else top
+    return (f"{glob.escape(shut.relative_to(base).as_posix())}/**",)
 
 
-@cache
-def _store(folder: Path) -> FileMemoryStore:
-    """One per folder: two conversations of a project take turns to write."""
-    return FileMemoryStore(".", workspace=LocalWorkspaceBackend(folder))
-
-
-def memory(root: Path) -> Memory:
-    folder = memory_dir(root)
-    folder.mkdir(parents=True, exist_ok=True)
-    return Memory(_store(folder), agent_name=NOTEBOOK)
+def own_instructions(root: Path) -> list[str]:
+    """Your instructions for the agents, those for every project first, your rules, and what to know of a worktree.
+    Raises OSError or ValueError when they cannot be read."""
+    tree = tree_of(root)
+    found = [(title, own_path(at, OWN_INSTRUCTIONS)) for title, at in ((FOR_ALL, None), (FOR_THIS, root))]
+    texts = [(title, (own_text(path) or "").strip()) for title, path in found]
+    return [*(f"{title}\n\n{text}" for title, text in texts if text), *rules_of(root),
+            *([about(tree)] if tree else [])]
 
 
 def instructions_of(root: Path) -> str:
@@ -52,26 +53,7 @@ def instructions_of(root: Path) -> str:
     return ""
 
 
-def notes_of(root: Path) -> tuple[str, ...]:
-    folder = memory_dir(root) / NOTEBOOK
-    return tuple(sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*.md")))
-
-
 def look(root: Path) -> dict[str, Any]:
     """The fields of a conversation that come from its folder. Reads a few names: fast enough for the update."""
-    return {"branch": git_branch(root), "instructions": instructions_of(root), "notes": notes_of(root)}
-
-
-def note_path(root: Path, name: str) -> Path:
-    return memory_dir(root) / NOTEBOOK / name
-
-
-def read_note(root: Path, name: str) -> str:
-    try:
-        return note_path(root, name).read_text(encoding="utf-8", errors="replace")
-    except OSError as e:
-        return f"{type(e).__name__}: {e}"
-
-
-def forget_note(root: Path, name: str) -> None:
-    note_path(root, name).unlink(missing_ok=True)
+    return {"branch": git_branch(root), "instructions": instructions_of(root), "notes": notes_of(root),
+            "skills": commands_of(root)}

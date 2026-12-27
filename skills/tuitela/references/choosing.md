@@ -26,7 +26,7 @@ nothing".
 | yes or no, applied at once | `Switch` | |
 | yes or no, part of a form | `Checkbox` | |
 | one of a few options, all visible | `RadioGroup` | |
-| one of many options | `Select`; `Autocomplete` when typing finds it faster | a `RadioGroup` of ten rows |
+| one of many options | `Select` (`look="box", label="Mode"` as `Input`, no `Panel` around it); `Autocomplete` when typing finds it faster | a `RadioGroup` of ten rows |
 | several of a list | `List(multi=True)` | a column of `Checkbox` |
 | free labels | `Tags` | |
 | a number in a range | `Slider` | |
@@ -44,7 +44,7 @@ nothing".
 | something nested | `Tree`; `file_roots`, `json_tree` and `ast_tree` build the nodes |
 | search with a preview | `Finder` |
 | lines that keep arriving | `Log` with `LogState`; `LogHandler` for the `logging` module |
-| formatted text | `Markdown`; `Code` for source; `Diff` for changes |
+| formatted text | `Markdown` (`on_run=` runs its shell commands); `Code` for source; `Diff` for changes |
 | a Python value or an exception | `Pretty`, `Traceback` |
 | calls or messages between parties, in order | `SequenceView` with `aside=` for times and `detail=` for a line under the arrow; `compact=True` when there are many; when it grows, `sticky=True` and a `Viewport(anchor="bottom")` around it |
 | long content of any kind | `Viewport` around it |
@@ -90,10 +90,15 @@ nothing".
 | one line of text | `fx.prompt` |
 | one of a few answers | `fx.choose` |
 | one of many, with search; a command palette | `fx.find`, with `ListGroup` for headers |
-| a menu at a point | `fx.menu(items, at=(x, y))` |
+| a menu at a point, or next to a widget | `fx.menu(items, at=(x, y))`, `fx.menu(items, by="key")` |
+| a few on/off choices without a form | `fx.menu` with `MenuItem(label, checked=...)` |
 | a file, a color, a theme | `fx.pick_file`, `fx.pick_color`, `fx.pick_theme` |
+| the theme, the borders and the look of the widgets, for the user to choose | `fx.pick_look()` |
 | preferences | `fx.settings` with `Setting` |
 | a dialog of your own | `fx.push(model, view, on_close=fn, modal=True)` with a `Modal` |
+| a dialog that is part of the view, over a page that goes on | `Layers(page, Modal(...))`: what is under it takes no keys or clicks |
+| a window beside the page, not over its middle | `Modal(..., side="right")` |
+| actions on a text the user selects with the mouse | `App(select_menu=[("Reply", reply)])`, and `selectable=True` on the node |
 | a full screen to come back from | `fx.push` without `modal=` |
 | something slow, once | `fx.work(fn, name=, on_done=, on_error=)` |
 | something slow, with progress | the same, with a generator and `on_progress=` |

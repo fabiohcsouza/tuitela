@@ -9,6 +9,7 @@
 
 With the focus, keys (tab too), pastes, the wheel and the mouse go to the child, except the `escape` keys (ctrl+\
 by default), which go to the app's update so it keeps a way out. Output redraws by itself.
+With `App(select=True)` a drag selects the output and copies it, unless the program asked for the mouse.
 
 It runs on Linux, macOS and Windows 10 1809+ (a pseudo-console): on an older Windows the widget shows a
 "not supported" message and `start()` does nothing. On Windows the exit status is never negative.
@@ -16,8 +17,8 @@ On macOS the kernel discards what the child wrote and nobody read yet when it ex
 command that ends at once (`printf`, `ls`) can be missing; a shell, or anything that stays, is not affected.
 A basic VT100/xterm subset, enough for a shell, CLI tools and simple full-screen programs; not a full xterm.
 
-Design: the screen (`tuitela.core.pty.TerminalScreen`) is mutable and lives in the immutable `TerminalState` through a
-`TerminalSession` holder. The reader task feeds the screen as bytes arrive (on the event loop thread, the
+Design: the screen (`tuitela.core.screen.TerminalScreen`) is mutable and lives in the immutable `TerminalState`
+through a `TerminalSession` holder. The reader task feeds the screen as bytes arrive (on the event loop thread, the
 same one `update` and `view` run on, so there is no race) and sends one output call at a time; it finds the
 `TerminalState` in the model by its session and bumps `version`, so the model changes and the frame is
 redrawn. Output is never lost while the terminal is not drawn (a hidden page or tab), and a flood of output
@@ -53,7 +54,8 @@ from ..core.keys import (
     Scroll,
     is_wheel,
 )
-from ..core.pty import DEFAULT_PEN, SUPPORTED, Pen, PtyProcess, TerminalScreen
+from ..core.pty import SUPPORTED, PtyProcess
+from ..core.screen import DEFAULT_PEN, Pen, TerminalScreen
 from ..core.state import Model, clamp
 from ..core.wiring import call, get_path, index, set_path
 from ..render.buffer import Buffer
@@ -300,6 +302,11 @@ class TerminalState(Model):
         return self.session.process.running
 
     @property
+    def busy(self) -> bool:
+        """A program runs in the shell, which is not at its prompt. Always False on Windows, which does not say."""
+        return self.session.process.busy
+
+    @property
     def title(self) -> str:
         return self.screen.title
 
@@ -457,6 +464,8 @@ class Terminal(Widget):
             session.widget = self
         session.request_size(rect.w, rect.h)
         screen, scroll = self.state.screen, self.state.scroll
+        if not (screen.mouse and self.state.running):  # a program that wants the mouse gets the drags
+            buf.areas.append((rect, len(buf.regions)))
         for y, (chars, pens) in enumerate(screen.visible(scroll)[: rect.h]):
             _draw_row(buf, rect, rect.y + y, chars, pens)
         if scroll and not screen.alt:

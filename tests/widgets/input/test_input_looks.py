@@ -4,7 +4,21 @@ from pathlib import Path
 
 import pytest
 
-from tuitela import App, Col, Field, Input, Model, Style, render, render_to_string
+from tuitela import (
+    App,
+    Autocomplete,
+    AutocompleteState,
+    Col,
+    Field,
+    Finder,
+    FinderState,
+    Input,
+    Model,
+    Style,
+    look,
+    render,
+    render_to_string,
+)
 from tuitela.testing import Tester, assert_snapshot
 
 LOOK_ROWS = {"plain": 1, "underline": 2, "filled": 1}
@@ -83,3 +97,17 @@ def test_the_label_leads_the_text_in_the_looks_without_a_border(look):
 def test_the_label_comes_before_the_prefix():
     field = Input("5", label="Price", prefix="$").pin(False)
     assert render_to_string(field, 14, 1) == "Price $5"
+
+
+@pytest.mark.parametrize("rows", [1, 2])
+def test_a_box_with_no_rows_for_its_border_still_shows_the_text(rows):
+    assert render_to_string(Input("name", look="box").pin(False), 12, rows).startswith("name")
+
+
+def test_the_fields_inside_other_widgets_show_under_the_box_look():
+    look.set(input="box")
+    try:
+        assert "fix" in render_to_string(Autocomplete(AutocompleteState(field=Field("fix")), ()), 20, 3)
+        assert "fix" in render_to_string(Finder(FinderState(("fix it",), query=Field("fix"))), 30, 6).split("\n")[0]
+    finally:
+        look.set(input="plain")

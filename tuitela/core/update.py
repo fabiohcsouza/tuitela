@@ -168,6 +168,7 @@ class Mount:
     path: Callable[[Any], tuple]
     update: Any  # an Update, or a function of the model that returns one
     when: When | None
+    takes_keys: bool = False  # while it applies, no other shortcut works
 
     def active(self, model: Any) -> tuple[tuple, Update, Any] | None:
         """(path, Update, sub-model) when the mount applies to `model` now."""
@@ -293,7 +294,8 @@ class Update:
         self._fallback = Rule(object, (), None, fn, arity(fn) >= _MIN_ARGS_WITH_MSG)
         return fn
 
-    def mount(self, path: Any, sub: Any = None, *, when: Condition = None, unless: Condition = None) -> None:
+    def mount(self, path: Any, sub: Any = None, *, when: Condition = None, unless: Condition = None,
+              takes_keys: bool = False) -> None:
         """Run the sub-model at `path` with its own Update: messages, shortcuts (also in `Footer()`), timers.
 
             update.mount("settings", settings_update)       # a field name or a dotted path ("page.form")
@@ -302,12 +304,23 @@ class Update:
 
         The sub-update's result is written back at `path`; callbacks in its cmd (`confirm(on_yes=...)`,
         `work(on_done=...)`) and `focus(...)` paths work on the sub-model. What it does not handle moves on.
+
+        `takes_keys=True` is for a page that covers the others: while it applies, every key goes to it alone, and
+        the footer shows only its shortcuts. The other messages still reach the rest.
         """
         if sub is None:
             path, sub = (), path
-        self._mounts.append(Mount(_path_of(path), _update_of(sub), condition(when, unless)))
+        self._mounts.append(Mount(_path_of(path), _update_of(sub), condition(when, unless),
+                                  takes_keys))
 
     # ------------------------------------------------------------ use
+
+    def _cover(self, model: Any) -> tuple[Mount, tuple, Update, Any] | None:
+        """The mount that takes every key now, as `_active` gives it."""
+        for mount in self._mounts:
+            if mount.takes_keys and (found := mount.active(model)) is not None:
+                return mount, *found
+        return None
 
     def _active(self, model: Any) -> list[tuple[Mount, tuple, Update, Any]]:
         """The mounts that apply to `model` now: (mount, path, Update, sub-model)."""
@@ -323,12 +336,14 @@ class Update:
 
         A handler that returns None passes the message to the next one that matches.
         """
-        rules: Iterable[Rule | KeyRule] = chain(self._keys, self._rules) if isinstance(msg, Key) else self._rules
-        for rule in rules:  # for a key, its own rules come first
-            if rule.accepts(model, msg):
-                result = rule(model, msg)
-                if result is not None:
-                    return result
+        cover = self._cover(model) if isinstance(msg, Key) else None
+        if cover is not None:
+            mount, path, update, sub = cover
+            result = update.dispatch(sub, msg)
+            return result if result is UNHANDLED else mount.scoped(model, path, result)
+        result = self._by_rules(model, msg)
+        if result is not None:
+            return result
         for mount, path, update, sub in self._active(model):
             result = update.dispatch(sub, msg)
             if result is not UNHANDLED:
@@ -336,18 +351,32 @@ class Update:
         result = self._fallback(model, msg) if self._fallback is not None else None
         return result if result is not None else UNHANDLED
 
+    def _by_rules(self, model: Any, msg: Any) -> Any:
+        """What the first of its own handlers that takes the message returns, or None."""
+        rules: Iterable[Rule | KeyRule] = chain(self._keys, self._rules) if isinstance(msg, Key) else self._rules
+        for rule in rules:  # for a key, its own rules come first
+            if rule.accepts(model, msg):
+                result = rule(model, msg)
+                if result is not None:
+                    return result
+        return None
+
     def __call__(self, model: Any, msg: Any) -> Any:
         result = self.dispatch(model, msg)
         return model if result is UNHANDLED else result
 
     def has_shortcut(self, model: Any, key: Key) -> bool:
         """True when a shortcut (`key(...)`, here or in a mounted Update) is active for `key` now."""
+        if (cover := self._cover(model)) is not None:
+            return cover[2].has_shortcut(cover[3], key)
         return any(rule.accepts(model, key) for rule in self._keys) or any(
             update.has_shortcut(sub, key) for _, _, update, sub in self._active(model))
 
     def keeps(self, model: Any, key: Key) -> bool:
         """True when a shortcut given `keep=True` (here or in a mounted Update) is active for `key` now: the App
         runs it before the focused widget sees the key."""
+        if (cover := self._cover(model)) is not None:
+            return cover[2].keeps(cover[3], key)
         return any(rule.keep and rule.accepts(model, key) for rule in self._keys) or any(
             update.keeps(sub, key) for _, _, update, sub in self._active(model))
 
@@ -362,6 +391,8 @@ class Update:
     def bindings(self, model: Any = None) -> list[tuple[str, str]]:
         """(key, help) pairs of the shortcuts active for `model` (all of them, if model is None): the mounted
         Updates' first, then these. Keys that share a help text show as one ("+/- zoom")."""
+        if model is not None and (cover := self._cover(model)) is not None:
+            return cover[2].bindings(cover[3])
         if model is None:  # a mount's Update may depend on the model: only the fixed ones
             pairs = [p for m in self._mounts if isinstance(m.update, Update) for p in m.update.bindings()]
         else:

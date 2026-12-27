@@ -181,7 +181,7 @@ class RenderContext:
     draws again only when the pointer enters or leaves one of those rects."""
 
     __slots__ = ("_pointer", "calls", "count", "cursor_on", "focus", "focused", "frame", "hints", "meter", "now",
-                 "paths", "pointer_read", "real_cursor", "scope", "views", "watched")
+                 "paths", "pointer_read", "real_cursor", "scope", "under", "views", "watched")
     active: RenderContext | None = None  # the context of the frame being drawn (`measure` has no Buffer to ask)
 
     def __init__(self, paths: dict[int, tuple], focus: Hashable | None = None, *, views: dict | None = None,
@@ -206,6 +206,7 @@ class RenderContext:
         self.real_cursor = False  # the App shows the terminal's own cursor at `buf.cursor`: fields draw none
         self.cursor_on = True  # a drawn cursor is in its visible half of the blink
         self.meter: Any = None  # the App's frame meter (`App(meter=True)`), read by `FrameMeter`
+        self.under: dict[Hashable, Rect] = {}  # where the widgets of the screens below are: a menu opens by one
 
     @property
     def pointer(self) -> tuple[int, int] | None:
@@ -689,7 +690,7 @@ class Stack(Container):
 
     def _share(self, sizes: list[int], free: int, total_grow: int, last: int) -> None:
         """The children with grow (a negative size so far) share the `free` cells by their weight; the last
-        one takes what the rounding left. A row respects a child's `max_width`."""
+        one takes what the rounding left. The child's own minimum and maximum hold."""
         kids = self.children
         given = 0
         for i, s in enumerate(sizes):
@@ -697,7 +698,8 @@ class Stack(Container):
                 continue
             share = free - given if i == last else free * (-s) // total_grow
             limit = kids[i].max_width if self.horizontal else kids[i].max_height
-            sizes[i] = share if limit is None else min(share, limit)
+            least = kids[i].min_width if self.horizontal else kids[i].min_height
+            sizes[i] = max(least or 0, share if limit is None else min(share, limit))
             given += sizes[i]
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
@@ -828,7 +830,7 @@ def render(node: Child, w: int, h: int, base: CellStyle | None = None, ctx: Rend
         node.render(buf, Rect(0, 0, w, h))
         while buf.floats:  # a float may register another; draw until empty
             floating, rect = buf.floats.pop(0)
-            area = place_float(rect, w, h)
+            area = place_float(rect, w, h, getattr(floating, "field_rows", 1))
             hide_cursor(buf, area)
             floating.render(buf, area)
     finally:
@@ -842,12 +844,12 @@ def hide_cursor(buf: Buffer, area: Rect) -> None:
         buf.cursor = None
 
 
-def place_float(rect: Rect, w: int, h: int) -> Rect:
-    """Keep the float on screen: if it does not fit below, move it above the origin line."""
+def place_float(rect: Rect, w: int, h: int, field_rows: int = 1) -> Rect:
+    """Keep the float on screen: if it does not fit below, move it above the `field_rows` rows that opened it."""
     height = min(rect.h, h)
     y = rect.y
     if y + height > h:
-        above = rect.y - 1 - height  # rect.y is the line right below the field that opened the float
+        above = rect.y - field_rows - height  # rect.y is the line right below the field that opened the float
         y = above if above >= 0 else max(0, h - height)
     x = max(0, min(rect.x, w - rect.w))
     return Rect(x, y, min(rect.w, w), height)

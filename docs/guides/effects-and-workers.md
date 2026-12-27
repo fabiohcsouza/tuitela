@@ -102,5 +102,5 @@ def tick(m: Clock) -> Clock:
 
 ## Other effects
 
-The [dialogs](../components/dialogs.md), [toasts](../components/toast.md), and the
+See the [dialogs](../components/dialogs.md), the [toasts](../components/toast.md) and the
 [Effects reference](../api/fx.md).

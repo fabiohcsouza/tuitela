@@ -6,11 +6,11 @@
     return m, fx.confirm("Delete?", danger=True, on_yes=delete)
     return m, fx.work(fetch, name="load", on_done=loaded)
 
-Effects: `send`, `toast`, `copy`, `focus`, `focus_back`, `push`, `pop`, `run` (a program in the terminal),
-`screenshot` (the frame on screen to a file),
+Effects: `send`, `toast`, `copy`, `focus`, `focus_back`, `focus_next`, `focus_previous`, `push`, `pop`,
+`run` (a program in the terminal), `screenshot` (the frame on screen to a file),
 `work` and `cancel` (a job in a thread), `look` (the theme, border, solid look and colors) and `quit`.
 Dialogs: `alert`, `confirm`, `choose`, `prompt`, `find`, `menu`, `settings`, `pick_file`, `pick_date`,
-`pick_color` and `pick_theme`. Each name loads its module on first use, like the names of `tuitela`.
+`pick_color`, `pick_look` and `pick_theme`. Each name loads its module on first use, like the names of `tuitela`.
 """
 
 from __future__ import annotations
@@ -20,7 +20,20 @@ from typing import TYPE_CHECKING
 from .loader import loader
 
 if TYPE_CHECKING:  # re-exports: pyproject.toml lets F401 pass in this file
-    from .core.effects import copy, focus, focus_back, look, pop, push, run, screenshot, send, toast
+    from .core.effects import (
+        copy,
+        focus,
+        focus_back,
+        focus_next,
+        focus_previous,
+        look,
+        pop,
+        push,
+        run,
+        screenshot,
+        send,
+        toast,
+    )
     from .core.routing import quit
     from .core.worker import cancel, work
     from .layout.menu import menu
@@ -29,6 +42,7 @@ if TYPE_CHECKING:  # re-exports: pyproject.toml lets F401 pass in this file
     from .widgets.dialogs.color import pick_color
     from .widgets.dialogs.date import pick_date
     from .widgets.dialogs.file import pick_file
+    from .widgets.dialogs.look import pick_look
     from .widgets.dialogs.settings import settings
     from .widgets.dialogs.theme import pick_theme
 
@@ -37,6 +51,8 @@ _SOURCES = {
     "copy": "core.effects",
     "focus": "core.effects",
     "focus_back": "core.effects",
+    "focus_next": "core.effects",
+    "focus_previous": "core.effects",
     "look": "core.effects",
     "pop": "core.effects",
     "screenshot": "core.effects",
@@ -56,6 +72,7 @@ _SOURCES = {
     "pick_color": "widgets.dialogs.color",
     "pick_date": "widgets.dialogs.date",
     "pick_file": "widgets.dialogs.file",
+    "pick_look": "widgets.dialogs.look",
     "settings": "widgets.dialogs.settings",
     "pick_theme": "widgets.dialogs.theme",
 }

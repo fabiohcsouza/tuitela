@@ -44,6 +44,8 @@ class _Toggle(Widget):
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         mark, mark_style = self._mark()
+        if self.focused and not self.label:  # with no label to light up, the mark itself says it
+            mark_style = Style(fg="$bg", bg="$primary", bold=True)
         x = buf.put(rect.x, rect.y, mark, (self.style | mark_style).cell, rect)
         if self.label:
             label = self.style | (Style(fg="$primary", bold=True) if self.focused else Style())

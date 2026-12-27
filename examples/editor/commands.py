@@ -83,7 +83,7 @@ def open_file(m: Editor, name: str, line: int = 0):
 
 
 def refused(m: Editor, path: Path) -> bool:
-    return m.confined and not path.is_relative_to(m.root.resolve())
+    return bool(m.within) and not any(path.is_relative_to(folder.resolve()) for folder in m.within)
 
 
 def outside(m: Editor, path: Path):

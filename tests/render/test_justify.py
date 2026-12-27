@@ -68,3 +68,9 @@ def test_a_stretched_child_of_a_row_stops_at_its_max_height():
     row = Row(Panel(Text("a"), max_height=3, grow=1), Panel(Text("b"), grow=1), height=6)
     lines = render_to_string(row, 20, 6).split("\n")
     assert lines[2].startswith("└") and lines[5].endswith("┘")  # the first panel is 3 rows, the second fills the row
+
+
+def test_a_child_that_grows_keeps_its_minimum_when_there_is_no_room():
+    column = render_to_string(Col(Text("grown", grow=1, min_height=1), *[Text("row") for _ in range(4)]), 6, 3)
+    assert "grown" in column
+    assert render_to_string(Row(Text("grown", grow=1, min_width=3), Text("fixed")), 6, 1).startswith("gro")

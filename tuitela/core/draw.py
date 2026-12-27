@@ -29,7 +29,7 @@ from .cues import Clock, Cues
 from .effects import Call, Toast
 from .keys import Key
 from .routing import Behind
-from .selection import MouseSelection, highlight
+from .selection import MouseSelection, TextRange, draw_menu, highlight
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,9 +113,12 @@ class Drawing:
     _help: bool
     _queue: asyncio.Queue
     _screens: list
+    _modal: bool
     _toasts: tuple[Toast, ...]
     _tip: tuple[str, int, int] | None
     _selection: MouseSelection
+    select_menu: tuple
+    selected_text: str | None
     _sync: bool
     _token: object
     _focus: Any
@@ -205,11 +208,22 @@ class Drawing:
         buf = render(node, *size, base=base, ctx=ctx)
         if self._tip is not None:
             _draw_tip(buf, *self._tip)
-        if self._selection.range is not None:
-            highlight(buf, self._selection.range)
+        self._draw_selection(buf)
         if meter is not None:
             meter.lap("render")
         return buf
+
+    def _draw_selection(self, buf: Buffer) -> None:
+        if self._selection.range is not None:
+            highlight(buf, self._selection.range)
+        offered = self._offered()
+        if offered is not None:
+            draw_menu(buf, offered, [label for label, _ in self.select_menu])
+
+    def _offered(self) -> TextRange | None:
+        """The selection that shows `select_menu` beside it: one that ended, with a text."""
+        done = self._selection.anchor is None and self.selected_text and not self._modal
+        return self._selection.range if self.select_menu and done else None
 
     def _screen_state(self) -> tuple:
         """Everything `frame` reads: while it stays equal, the next frame would be identical. The pointer counts only

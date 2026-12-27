@@ -18,6 +18,7 @@ from tuitela import TreeNode, Update, fx, set_at
 from tuitela.widgets.editor.modal import EditorCommand
 
 from ..mentions import project_files
+from ..settings.page import come_back, going_to, waiting
 from ..state import Chat
 from .state import new_bench
 
@@ -80,8 +81,9 @@ def on_part(side: Update, m: Chat, fn: Callable) -> tuple[Chat, list]:
 def ready(m: Chat) -> tuple[Chat, list]:
     """The bench of this project on the screen, made the first time."""
     if m.bench is not None:
-        return m.set(bench_open=True), []
-    return on_part(in_editor, m.set(benches=(*m.benches, new_bench(m.root)), bench_open=True), index)
+        return m.set(bench_open=True, board_open=False, tasks_open=False), []
+    return on_part(in_editor, m.set(benches=(*m.benches, new_bench(m.folder)), bench_open=True,
+                                    board_open=False, tasks_open=False), index)
 
 
 def index(m: Editor):
@@ -89,8 +91,10 @@ def index(m: Editor):
     return m, fx.work(partial(scan, m.root), name=("index", str(m.root)), on_done=editing.scanned)
 
 
-def cmd_files(m: Chat, _arg: str = ""):
-    """/files (f6): show or hide the files of the project."""
+def cmd_files(m: Chat):
+    """f6: show or hide the files of the project."""
+    if m.bench_shown and waiting(m):
+        return come_back(m)
     if m.bench_shown:
         return m.set(bench_open=False), fx.focus("draft")
     m, first = ready(m)
@@ -122,6 +126,8 @@ def drop(m: Editor, index: int):
 
 
 def after_close(m: Chat):
+    if waiting(m) and m.bench is not None and m.bench.editor.index_of(m.config.away) is None:
+        return come_back(m)
     return show(change(m, editing=m.bench.on_editor)) if m.bench_shown else m
 
 
@@ -129,14 +135,17 @@ def after_close(m: Chat):
 
 
 def cmd_edit(m: Chat, name: str = ""):
-    """/edit file: open a file of the project in the editor."""
+    """Open a file of the project in the editor. The settings, when they opened it, show again after it closes."""
+    had = m.bench_open
     m, first = ready(m)
+    m = going_to(m, (m.bench.editor.root / name).resolve(), had)
     m, reading = on_part(in_editor, change(m, editing=True), partial(editing.open_file, name=name))
     return m, [first, reading]
 
 
-def edit_options(m: Chat) -> list[tuple[str, str]]:
-    return [(name, "") for name in project_files(m.root)]
+def pick_file(m: Chat):
+    """alt+e: find a file of the project and open it."""
+    return m, fx.find(project_files(m.folder), title="Open a file", on_pick=cmd_edit)
 
 
 def edit_marked(m: Chat):

@@ -101,7 +101,8 @@ App(Note(), notes, note_view).run()
 ```
 
 1.  `when=` names a field or a property of the model. While it is false the key does nothing and leaves the footer.
-2.  The next model and an effect. An effect is what happens outside the model: a toast, a dialog, a job, the focus.
+2.  The next model and an effect. An effect is what happens outside the model: a toast, a dialog, a job, the focus. See
+[Effects and workers](effects-and-workers.md).
 3.  Any message, by its type.
 4.  The field takes its state from the model. The App finds where `m.text` lives and writes the new text back there.
 

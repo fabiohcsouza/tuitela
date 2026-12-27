@@ -15,7 +15,7 @@ PANE_ROWS = 9  # height of the pane, with its border
 DETAIL_WIDTH = 100
 KIND_WIDTH = 8
 COLORS = {"request": "$primary", "answer": "$secondary", "tool": "$success", "retry": "$warning", "asked": "$warning",
-          "error": "$error"}
+          "error": "$error", "hook": "$warning"}
 
 
 class Step(Model):
@@ -34,7 +34,10 @@ def traced(m: Chat, msg: Traced) -> Chat:
     at_end = old.index >= len(old) - 1
     items = (*old.items, step)[-STEPS_KEPT:]
     trace = ListState(items, len(items) - 1) if at_end else old.with_items(items)
-    return m.set(trace=trace, context=msg.context if msg.context and not msg.who else m.context)
+    if not msg.context or msg.who:
+        return m.set(trace=trace)
+    tokens, seconds = m.wrote
+    return m.set(trace=trace, context=msg.context, shares=msg.shares, wrote=(tokens + msg.wrote, seconds + msg.seconds))
 
 
 def step_line(s: Step) -> Text:
@@ -49,8 +52,8 @@ def open_step(m: Chat, s: Step):
     return m, fx.alert(Viewport(Col(*map(Text, s.detail.split("\n"))), grow=1), title=title, width=DETAIL_WIDTH)
 
 
-def cmd_debug(m: Chat, _arg: str = "") -> Chat:
-    """/debug (f8): show or hide what the agents do, step by step. The terminal has the same place on the screen."""
+def cmd_debug(m: Chat) -> Chat:
+    """f8: show or hide what the agents do, step by step. The terminal has the same place on the screen."""
     return m.set(debugging=m.term_open or not m.debugging, term_open=False)
 
 

@@ -34,6 +34,8 @@ def view(m: Directory):
     yield Footer()
 ```
 
+Click a column header to sort by it.
+
 ## 2. Search
 
 What matches is worked out from the query. Do not store it: make it a `@property`, so it can never be stale.
@@ -83,8 +85,6 @@ app = App(Directory(), view)
 if __name__ == "__main__":
     app.run()
 ```
-
-Click a column header to sort by it.
 
 ## Test it
 

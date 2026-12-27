@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from pydantic_ai_harness.planning import PlanItem
 
 from tuitela import Col, Row, Text, Viewport, fx
 
-from .state import Chat, Entry
+from ..agent.store import steps_done
+from .state import Chat, Entry, Talk
 
 ICONS = {"pending": ("○", "$muted"), "in_progress": ("▸", "$secondary"), "completed": ("✓", "$success"),
          "cancelled": ("×", "$muted"), "blocked": ("■", "$warning")}
 
 
-def progress(m: Chat) -> str:
-    return f"{sum(s.status.value == 'completed' for s in m.plan)}/{len(m.plan)}"
+def progress(t: Talk) -> str:
+    return steps_done([s.status.value for s in t.plan])
 
 
 def step_row(s: PlanItem):
@@ -21,6 +24,11 @@ def step_row(s: PlanItem):
     now = s.status.value == "in_progress"
     text = (s.active_form if now else "") or s.content
     return Row(Text(f"{icon} ", style=color), Text(text, style="$fg" if now else "$muted", grow=1))
+
+
+def current_step(plan: Sequence[PlanItem]) -> str:
+    """What the agent is doing now; empty between two steps."""
+    return next((s.content for s in plan if s.status.value == "in_progress"), "")
 
 
 def cmd_plan(m: Chat, _arg: str = ""):

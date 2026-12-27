@@ -78,4 +78,5 @@ def view(m: Model):
 App(Model(), view)
 ```
 
-Check a screen at 80 by 24: many terminals open at that size.
+Check a screen at 80 by 24: many terminals open at that size. [Testing](testing.md)
+shows how to do it in a test.

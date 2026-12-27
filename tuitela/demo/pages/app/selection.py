@@ -56,6 +56,7 @@ def wheel(s: State, msg: Scroll) -> State:
 
 PAGE = Page("Selection", "App", "drag to select text inside a panel; copied on release", view, '''
 App(model, update, view, select=True)               # turns mouse selection on
+App(m, update, view, select_menu=[("Reply", reply)])  # and buttons beside it
 Panel(text, title="notes", selectable=True)      # the selection stays in this panel
 Viewport(lines, m.scroll, selectable=True)          # selectable text that scrolls
 area_text(app._last, rect)                          # plain text of a whole area

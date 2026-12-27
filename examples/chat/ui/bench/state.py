@@ -11,6 +11,11 @@ from explorer.state import start as explore
 
 from tuitela import Model
 
+from ...agent.home import home_dir
+from ...agent.library import OWN
+from ...agent.notes import memory_dir
+from ...agent.store import state_dir
+
 
 class Bench(Model):
     root: Path  # of the conversations it serves
@@ -30,4 +35,5 @@ class Bench(Model):
 
 def new_bench(root: Path) -> Bench:
     files = explore(root)
-    return Bench(root, files, Editor(root=files.root, confined=True))
+    yours = (state_dir() / OWN, memory_dir(root), memory_dir(root, general=True), memory_dir(home_dir()))
+    return Bench(root, files, Editor(root=files.root, within=(files.root, *yours)))

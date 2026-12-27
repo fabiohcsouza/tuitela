@@ -22,7 +22,7 @@ import subprocess
 from html import escape
 from pathlib import Path
 
-from ..core.pty import Pen, TerminalScreen
+from ..core.screen import Pen, TerminalScreen
 from .buffer import CONT
 from .export import CELL_H, CELL_W, DECORATIONS, FONT, REVERSE_BIT, TEXT_ATTRS, _join
 from .style import xterm_rgb

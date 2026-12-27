@@ -7,6 +7,7 @@ from typing import cast
 
 from ..render.buffer import Buffer
 from ..render.node import Child, Container, Node, Rect, as_node
+from ..render.options import Horizontal
 from ..render.style import Style
 from .box import Panel
 from .stack import Align
@@ -45,16 +46,17 @@ class Modal(Align):
     dialog (`push(..., modal=True)`), or a window drawn inside `Layers`.
 
     A click inside the window arrives as `target=id` ("dialog" by default) and outside it as `target=BACKDROP`.
+    `side="right"` (or "left") puts the window at that edge, and what is under it stays in sight.
     """
 
     __slots__ = ()
 
     def __init__(self, *children: Child, title: str | None = None, width: int = 60, id: Hashable = "dialog",
-                 shadow: bool = True, **panel) -> None:
+                 shadow: bool = True, side: Horizontal = "center", **panel) -> None:
         window = Panel(*children, title=title, focused=True, style=Style(fg="$fg", bg="$surface"), width=width,
                        padding=(1, 2), id=id, **panel)
         # grow: in the column of a view that yields, the Modal still takes the whole screen to center itself
-        super().__init__(window, "center", "middle", margin=1, backdrop=True, shadow=shadow, id=BACKDROP, grow=1)
+        super().__init__(window, side, "middle",margin=1, backdrop=True, shadow=shadow, id=BACKDROP, grow=1)
 
     # `with Modal(title=...)`: what is yielded inside goes in the window
     def _held(self) -> bool:

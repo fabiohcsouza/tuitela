@@ -176,6 +176,36 @@ def test_focus_effect_with_a_dotted_path_none_and_back():
     assert t.focus == ("form", "email")  # back to the field focused before focus(None)
 
 
+def test_the_arrows_can_walk_a_column_of_fields():
+    def down(m):
+        return m, fx.focus_next()
+
+    def up(m):
+        return m, fx.focus_previous()
+
+    update = Update()
+    update.key("down")(down)
+    update.key("up")(up)
+    t = app(Page(), lambda m: Col(Input(m.form.name), Input(m.form.email)), update)
+    assert t.focus == ("form", "name")
+    t.press("down")
+    assert t.focus == ("form", "email")
+    t.press("down")
+    assert t.focus == ("form", "name")  # around, like tab
+    t.press("up")
+    assert t.focus == ("form", "email")
+
+
+def test_moving_the_focus_with_nothing_to_focus_does_nothing():
+    update = Update()
+
+    @update.key("down")
+    def down(m):
+        return m, fx.focus_next()
+
+    assert app(Page(), lambda m: Text("empty"), update).press("down").focus is None
+
+
 def test_when_the_focused_widget_disappears_the_focus_moves_to_the_nearest():
     def view(m):
         return Col(Input(m.first), *(() if m.swapped else (Input(m.second),)), Button("ok", on_click=out))
@@ -706,3 +736,22 @@ def test_a_long_line_of_edits_is_forgotten_without_recursion(capsys):
         m = wiring.set_path(m, ("n",), i + 1)
     del first
     assert len(wiring._successors) == before and "RecursionError" not in capsys.readouterr().err
+
+
+def test_tick_also_fires_the_timers_of_the_screen_under_a_dialog():
+    class Clock(Model):
+        n: int = 0
+
+    update = Update()
+
+    @update.every(1)
+    def count(m: Clock) -> Clock:
+        return m.set(n=m.n + 1)
+
+    @update.key("q")
+    def ask(m: Clock):
+        return m, fx.confirm("Sure?")
+
+    t = Tester(App(Clock(), update, lambda m: Text(str(m.n))), (40, 10))
+    t.press("q").tick().press("esc")
+    assert t.model.n == 1

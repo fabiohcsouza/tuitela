@@ -142,6 +142,7 @@ class ModalEditor(Widget):
         for y, row in enumerate(rows, rect.y):
             last = row.b if row.b == row.end - row.start else row.b - 1  # a click past a wrapped row stays on that row
             buf.regions.append(((HERE, row.line, x, row.a, last), Rect(rect.x, y, rect.w, 1)))
+        buf.areas.append((area, len(buf.regions)))  # with App(select=True) a drag selects; a click goes to the row
 
     def _text(self, lines: Lines, rows: list[WrapRow]) -> TextArea:
         """The text area that draws `rows`, with the cursor and the visual span."""

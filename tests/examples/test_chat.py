@@ -11,9 +11,11 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
 from chat.agent import build, models, store
 from chat.agent.bridge import ALWAYS, NO, YES, Ask, Bridge
+from chat.agent.prices import Limits
 from chat.agent.stream import Compacted, Delta, Done, Failed, Thought, ToolCall, ToolResult, compact, failed_turn
-from chat.ui import commands, intro, mentions, tool_text
+from chat.ui import commands, intro, mentions, terminal, tool_text
 from chat.ui import view as chat_view
+from chat.ui.draft import Draft
 from chat.ui.requests import answer
 from chat.ui.state import Chat, Entry
 from chat.ui.update import update
@@ -22,15 +24,9 @@ from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserProm
 from pydantic_ai.models.test import TestModel
 from pydantic_ai_harness.ask_user import AskUserRequest, Question, QuestionOption
 
-from tuitela import App, AppKeys, Change, Field, Key, look
+from tuitela import App, AppKeys, Change, Key, look
 from tuitela.testing import Tester
 from tuitela.widget import Copies
-
-
-@pytest.fixture(autouse=True)
-def no_disk_writes(tmp_path, monkeypatch):
-    """No writing to the real ~/.local/state during the tests."""
-    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
 
 
 def make_tester(**kw):
@@ -48,7 +44,7 @@ def typed(*keys: str, **kw) -> Chat:
 
 def send(m: Chat, text: str):
     """Sends `text` as the prompt; returns (model, stream)."""
-    m, cmds = update(m.set(draft=Field(text)), Key("enter"))
+    m, cmds = update(m.set(draft=Draft(text)), Key("enter"))
     return m, cmds[0]
 
 
@@ -150,6 +146,42 @@ def test_question_with_several_answers_becomes_a_checklist():
     assert asyncio.run(go(" ", "esc")).cancelled
 
 
+@pytest.mark.parametrize(("many", "keys", "selected", "written"), [
+    (False, ("tab", *"no, 2"), (), "no, 2"),  # a digit there is text, not the number of an option
+    (False, ("tab", *"green"), ("green",), None),
+    (True, (" ", "tab", *"an a"), (), "blue, an a"),  # what was checked goes with it
+    (True, (" ", "tab"), ("blue",), None)])
+def test_a_question_takes_an_answer_of_your_own(many, keys, selected, written):
+    async def go():
+        bridge = Bridge(run=1)
+        request = AskUserRequest(questions=(Question(header="Color", question="Which?", multi_select=many, options=(
+            QuestionOption(label="blue"), QuestionOption(label="green"))),), id="q1")
+        task = asyncio.ensure_future(bridge.answer(request))
+        t = make_tester(run=1)
+        t.send(await bridge.queue.get())
+        t.press("tab", "enter")  # nothing written: it stays open
+        assert t.dialog is not None and "or write your answer" in t.screen()
+        t.press("shift+tab", *keys, "enter")
+        return (await task).answers[0]
+
+    answer = asyncio.run(go())
+    assert (answer.selected, answer.custom_answer) == (selected, written)
+
+
+def test_a_key_written_as_an_answer_does_not_enter_the_conversation():
+    key = "sk-proj-" + "a1B2" * 12
+
+    async def go():
+        bridge = Bridge(run=1)
+        task = asyncio.ensure_future(bridge.answer(AskUserRequest(id="q1", questions=(Question(
+            header="Key", question="Which?", options=(QuestionOption(label="a"), QuestionOption(label="b"))),))))
+        (await bridge.queue.get()).future.set_result(f"use {key}")
+        return repr(await task) + repr(await bridge.queue.get())  # what the agent gets, and the debug pane
+
+    said = asyncio.run(go())
+    assert key not in said and "use " in said
+
+
 @pytest.mark.parametrize("many", [False, True])
 def test_the_longest_question_fits_a_small_terminal(many):
     options = tuple(QuestionOption(label=f"option {i}", description="word " * 39) for i in range(6))
@@ -163,7 +195,7 @@ def test_the_longest_question_fits_a_small_terminal(many):
         t.send(await bridge.queue.get())
         assert all(f"option {i}" in t.screen() for i in range(6)) and "cancel" in t.screen()
         assert t.focus == ("options",) and "THE END" not in t.screen()
-        t.press("tab", "end")
+        t.press("shift+tab", "end")
         assert "THE END" in t.screen() and "option 5" in t.screen()
         t.press("esc")
         return await task
@@ -215,7 +247,7 @@ def test_stale_ask_is_answered_with_none():
 
 def test_slash_menu_and_submenus():
     m = typed("/")
-    assert [i.label for i in commands.menu_items(m)][:4] == ["/help", "/clear", "/new", "/resume"]
+    assert [i.label for i in commands.menu_items(m)][:4] == ["/clear", "/new", "/resume", "/close"]
     m = typed(*"/permissions auto", "enter")
     assert m.mode == "auto" and m.draft.value == ""
     t = make_tester()
@@ -238,7 +270,7 @@ def test_help_theme_clear_and_exit_dialogs():
     t.press("?")  # typed in the empty field: opens the help instead
     assert "Help" in t.screen() and "/permissions" in t.screen() and t.model.draft.value == ""
     t.press("esc")
-    t.type("/theme").press("enter", "down")
+    t.press("ctrl+t", "down")
     assert look.theme.name == "catppuccin-mocha"
     t.press("esc")
     assert look.theme.name == "tokyo-night"
@@ -279,15 +311,6 @@ def test_each_thinking_opens_on_its_own():
     assert "musing 1" in t.screen()
 
 
-def test_without_key_says_how_to_set_it_once_and_keeps_the_message():
-    t = make_tester(api_key=None)
-    assert "OPENROUTER_API_KEY" in t.screen()  # on the welcome card, before the first message
-    m = t.press("x", "enter", "enter").model
-    assert [e.role for e in m.entries] == ["error"] and "OPENROUTER_API_KEY" in m.entries[0].text
-    assert m.draft.value == "x"
-    assert "OPENROUTER_API_KEY" not in make_tester(api_key="k").screen()
-
-
 # ---------------------------------------------------------------- @, history, models
 
 
@@ -302,7 +325,7 @@ def test_mentions_attach_files_but_never_secrets(tmp_path, monkeypatch):
         assert [i.label for i in commands.menu_items(t.model)] == ["@src/app.py"]
         assert t.press("enter").model.draft.value == "see @src/app.py "
         full, read = mentions.attach_files(tmp_path, "@src/app.py @.env @key.pem @../outside @nothing")
-        assert read == [("src/app.py", 2)] and "SECRET" not in full
+        assert read == [("src/app.py", "2 lines")] and "SECRET" not in full
         m = typed(*"@ap", "esc", root=tmp_path)
         assert m.draft.value == "@ap" and commands.menu_items(m) == []  # esc only closes the popup
     finally:
@@ -334,8 +357,8 @@ def test_model_list_from_api_is_validated():
     assert models._model_entry(good) == ("x/y", "200k · $2/$10 per 1M")
     assert models._model_entry({**good, "supported_parameters": []}) is None
     assert models._model_entry("junk") is None
-    m = update(Chat(), models.ModelsLoaded((("a/one", "1k"), ("b/two", "2k"))))
-    assert [i.value for i in commands.menu_items(m.set(draft=Field("/model tw")))] == ["b/two"]
+    m = update(Chat(), models.ModelsLoaded("openrouter", (("a/one", "1k"), ("b/two", "2k"))))
+    assert [i.value for i in commands.menu_items(m.set(draft=Draft("/model tw")))] == ["b/two"]
 
 
 def test_view_renders_every_entry_kind():
@@ -361,23 +384,25 @@ def test_settings_hide_parts_change_mode_and_are_saved():
                Entry("assistant", "| a | b |\n|---|---|\n| 1 | 2 |"))
     t.app.model = t.model.set(entries=entries)
     t.press("f2")
-    assert "Settings" in t.screen() and "Side panel" in t.screen()
-    t.press("down", " ", "down", " ", "esc")  # turns off Thinking and Tools
+    assert "Settings" in t.screen() and "Show thinking" in t.screen()
+    t.press("/").type("show").press("enter", " ", "down", " ", "esc", "esc")  # turns off Thinking and Tools
     assert not t.model.prefs.thinking and not t.model.prefs.tools
     screen = t.screen()
     assert "click to view" not in screen and "lookup(" not in screen and "│ b" in screen and "|---|" not in screen
     _, save = commands.setting_changed(t.model, Change("compact", True))  # the Tester runs no cmds: run it here
     save()
     assert store.load_prefs() == {"markdown": True, "thinking": False, "tools": False, "header": True,
-                                  "sidebar": True, "chats": True, "intro": True, "compact": True}
-    assert "● read-only" in screen and "thinking low" in screen and "▾ Files" in screen
+                                  "sidebar": True, "chats": True, "intro": True, "upkeep": False, "compact": True,
+                                  "fast_model": "", "agents_model": "", "handed_model": "", "handed_mode": "edit",
+                                  "resume": "resume"}
+    assert "● read-only" in screen and " low ▾" in screen and "▾ Context" in screen
     t.press("shift+tab")
-    assert t.model.mode == "auto" and t.screen().count("● auto") == 1  # only in the header
+    assert t.model.mode == "edit" and t.screen().count("● edit") == 1
     t.press("ctrl+b")
-    assert not t.model.prefs.sidebar and "▾ Files" not in t.screen() and "● auto" in t.screen()
-    t.press("f2", *["down"] * 3, " ", "esc")  # turns off the header
-    assert "● auto" not in t.screen() and "permissions: auto" in t.screen()
-    t.press(*"/settings", "enter")
+    assert not t.model.prefs.sidebar and "▾ Context" not in t.screen() and "● edit" in t.screen()
+    t.press("f2", "/").type("header").press("enter", " ", "esc", "esc")  # turns off the header
+    assert "tuitela chat" not in t.screen() and "● edit" in t.screen()
+    t.press("ctrl+p").type("settings").press("enter")
     assert "Settings" in t.screen()
 
 
@@ -385,21 +410,21 @@ def test_compact_glues_agent_steps_but_keeps_turns_apart():
     entries = (Entry("assistant", "first reply"), Entry("user", "my question"), Entry("tool", "lookup", "x"),
                Entry("tool", "lookup", "y"), Entry("assistant", "second reply"))
     t = make_tester(entries=entries)
-    t.app.model = t.model.set(prefs=t.model.prefs.set(compact=True))
-    lines = [line.split("  ╭")[0].split("  │")[0].rstrip() for line in t.resize(*t.size).screen().split("\n")]
+    t.app.model = t.model.set(prefs=t.model.prefs.set(compact=True, sidebar=False))  # the panel repeats the question
+    lines = t.resize(*t.size).screen().split("\n")
     at = {name: next(i for i, line in enumerate(lines) if name in line)
-          for name in ("first reply", "my question", "lookup(x)", "lookup(y)", "second reply")}
-    assert at["my question"] - at["first reply"] == 2
-    assert at["lookup(x)"] - at["my question"] == 2
+          for name in ("first reply", "> my question", "lookup(x)", "lookup(y)", "second reply")}
+    assert at["> my question"] - at["first reply"] == 2
+    assert at["lookup(x)"] - at["> my question"] == 2
     assert at["lookup(y)"] - at["lookup(x)"] == 1 and at["second reply"] - at["lookup(y)"] == 2
 
 
 def test_side_panel_shows_context_cost_and_collapses_sections():
-    limits = {"x/y": (200_000, 1e-6, 5e-6)}
+    limits = {"x/y": Limits(200_000, 1e-6, 5e-6)}
     assert models._model_limits({"context_length": 200_000, "pricing": {"prompt": "0.000001", "completion": "5e-6"}}) \
         == limits["x/y"]
-    assert models._model_limits({"pricing": "junk"}) == (0, 0.0, 0.0)
-    m = update(Chat(model="x/y", api_key="k"), models.ModelsLoaded((("x/y", "200k"),), limits))
+    assert models._model_limits({"pricing": "junk"}) == Limits()
+    m = update(Chat(model="x/y"), models.ModelsLoaded("openrouter", (("x/y", "200k"),), limits))
     m = update(m.set(entries=(Entry("user", "first question"), Entry("read", "README.md", "9 lines")), run=1),
                Done(1, (), (10_000, 2_000), 50_000))[0]
     assert m.context == 50_000 and m.cost == pytest.approx(0.02)
@@ -411,7 +436,7 @@ def test_side_panel_shows_context_cost_and_collapses_sections():
     t.click(("side", "Files"))
     assert "▸ Files  1" in t.screen() and t.model.closed == {"Files"}
     t.click(("side", "Files"))
-    assert "▾ Files" in t.screen()
+    assert "▾ Context" in t.screen()
     assert commands.do_clear(t.model).context == 0 and commands.do_clear(t.model).cost == 0
 
 
@@ -482,7 +507,7 @@ def test_slash_and_mention_use_the_autocomplete_dropdown_and_rows_are_clickable(
     t.type("/re")
     lines = t.screen().split("\n")
     names = next(i for i, line in enumerate(lines) if "/resume" in line and "/rename" in line)  # one row of names
-    prompt = next(i for i, line in enumerate(lines) if "> /re" in line)
+    prompt = next(i for i, line in enumerate(lines) if "+ /re" in line)
     assert names < prompt and any("resume a saved conversation" in line for line in lines[:names])  # help on top
     t.click(("menu", 1))  # /rename has no options: clicking runs it
     assert "Rename" in t.screen()
@@ -505,7 +530,7 @@ def test_answer_actions_are_visible_with_tooltips_and_copy_works():
     t.hover("mode")
     assert "click or shift+tab to switch" in t.screen()
     t.click("mode")
-    assert t.model.mode == "auto"
+    assert t.model.mode == "edit"
     t.hover("title")
     assert "click to rename" in t.screen()
 
@@ -549,8 +574,8 @@ def test_terminal_pane_opens_takes_the_keys_and_closes_when_the_shell_ends():
     t.press("f3")
     assert not t.model.term_open and t.model.term is term and t.focus == ("draft",)  # hidden, the shell runs on
     assert t.press("x").model.draft.value == "x"
-    closed, _ = commands.terminal_closed(t.model.set(term_open=True, term=term.set(status=0)), t.model.number)
+    closed, _ = terminal.terminal_closed(t.model.set(term_open=True, term=term.set(status=0)), t.model.number)
     assert closed.term is None and not closed.term_open and "terminal closed (status 0)" in closed.entries[-1].text
     t = make_tester()
-    t.press(*"/terminal", "enter")
+    t.press("ctrl+p").type("terminal").press("enter")
     assert t.model.term_open

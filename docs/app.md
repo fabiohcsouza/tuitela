@@ -9,7 +9,7 @@ The App pages of the demo (`uv run tuitela`): what each one shows, how it looks 
 Dialogs: alert, confirm, choose, prompt, find (also as a command palette) and toast (placed with `App(toasts=)`,
 with the time left with `toast_bar=True`), all with callbacks.
 
-![Dialogs](images/pages/app-dialogs.gif)
+![Dialogs](../assets/images/pages/app-dialogs.gif)
 
 ```python
 return m, fx.confirm("Delete?", danger=True, on_yes=delete, on_no=keep)  # delete(m)
@@ -28,7 +28,7 @@ The whole page: [tuitela/demo/pages/app/dialogs.py](../tuitela/demo/pages/app/di
 
 Settings: the `settings` dialog, switches and choices applied live while it is open.
 
-![Settings](images/pages/app-settings.gif)
+![Settings](../assets/images/pages/app-settings.gif)
 
 ```python
 items = [Setting("wrap", "Wrap long lines", m.wrap),
@@ -47,7 +47,7 @@ The whole page: [tuitela/demo/pages/app/settings.py](../tuitela/demo/pages/app/s
 Screens: push(model, view, update, on_close=) opens a screen above, pop(value) closes it with an answer; with
 `modal=True` the screen is a dialog in a `Modal`.
 
-![Screens](images/pages/app-screens.gif)
+![Screens](../assets/images/pages/app-screens.gif)
 
 ```python
 return m, fx.push(Rename(Field(m.name)), rename_view, rename_update, on_close=renamed)
@@ -66,7 +66,7 @@ The whole page: [tuitela/demo/pages/app/screens.py](../tuitela/demo/pages/app/sc
 Sub-models: `update.mount(path, sub_update)` sends keys to a part of the model, and `Scope(child, path)` makes the
 widgets inside it work on that part. Two note pads share one view and one handler; the player has its own keys.
 
-![Sub-models](images/pages/app-sub-models.gif)
+![Sub-models](../assets/images/pages/app-sub-models.gif)
 
 ```python
 player = Update()                       # handlers get a Player, not the whole model
@@ -87,7 +87,7 @@ Layers: nodes drawn one over the other. A card placed with Align (a margin from 
 the page), a Modal with no shadow, a key menu (Help in rows inside a titled Panel), the Toasts stack drawn by hand
 in a place that changes with a key (the places of `App(toasts=)`) and the ThemePicker as a layer of the page.
 
-![Layers](images/pages/app-layers.gif)
+![Layers](../assets/images/pages/app-layers.gif)
 
 ```python
 Layers(page, Align(Toasts(items, bar=True), "right", "bottom", margin=(1, 2)))
@@ -106,7 +106,7 @@ The whole page: [tuitela/demo/pages/app/layers.py](../tuitela/demo/pages/app/lay
 
 Drag and drop: kanban with Drag and List(drag=...), reorderable tabs and files dropped on the terminal.
 
-![Drag and drop](images/pages/app-drag-and-drop.gif)
+![Drag and drop](../assets/images/pages/app-drag-and-drop.gif)
 
 ```python
 drag = Drag(accepts=("todo", "done"))     List(m.todo, drag=m.drag, id="todo")
@@ -122,10 +122,11 @@ The whole page: [tuitela/demo/pages/app/dragdrop.py](../tuitela/demo/pages/app/d
 
 Text selection: drag inside a panel to select its text; it is copied when you release (App(select=True)).
 
-![Selection](images/pages/app-selection.gif)
+![Selection](../assets/images/pages/app-selection.gif)
 
 ```python
 App(model, update, view, select=True)               # turns mouse selection on
+App(m, update, view, select_menu=[("Reply", reply)])  # and buttons beside it
 Panel(text, title="notes", selectable=True)      # the selection stays in this panel
 Viewport(lines, m.scroll, selectable=True)          # selectable text that scrolls
 area_text(app._last, rect)                          # plain text of a whole area
@@ -139,7 +140,7 @@ The whole page: [tuitela/demo/pages/app/selection.py](../tuitela/demo/pages/app/
 
 Async data: work(fn, on_done=, on_error=) runs the fetch in a thread; the state says loading, ready or failed.
 
-![Async data](images/pages/app-async-data.gif)
+![Async data](../assets/images/pages/app-async-data.gif)
 
 ```python
 return m.set(loading=True), fx.work(fetch, on_done=loaded, on_error=failed)  # thread
@@ -156,7 +157,7 @@ The whole page: [tuitela/demo/pages/app/loading.py](../tuitela/demo/pages/app/lo
 
 Loading: `loading=` on a Box or Panel fades its content under a spinner that turns by itself.
 
-![Loading](images/pages/app-loading.gif)
+![Loading](../assets/images/pages/app-loading.gif)
 
 ```python
 Panel(rows, title="Orders", loading=m.busy)            # True: spinner only
@@ -172,7 +173,7 @@ The whole page: [tuitela/demo/pages/app/overlay.py](../tuitela/demo/pages/app/ov
 
 Workers: background jobs with progress, errors and cancel. They keep running while you visit other pages.
 
-![Workers](images/pages/app-workers.gif)
+![Workers](../assets/images/pages/app-workers.gif)
 
 ```python
 return m, fx.work(download, name="download", on_progress=step,  # each yield
@@ -189,7 +190,7 @@ The whole page: [tuitela/demo/pages/app/workers.py](../tuitela/demo/pages/app/wo
 
 Terminal: your shell in a panel. Every key goes to the shell; f6 goes back to the menu.
 
-![Terminal](images/terminal-demo.gif)
+![Terminal](../assets/images/terminal-demo.gif)
 
 ```python
 class M(Model):
@@ -208,7 +209,7 @@ The whole page: [tuitela/demo/pages/app/terminal.py](../tuitela/demo/pages/app/t
 
 Tools: what the app gives you around the widgets: capture, recording, the frame meter, automation, inline mode.
 
-![Tools](images/pages/app-tools.gif)
+![Tools](../assets/images/pages/app-tools.gif)
 
 ```python
 App(m, update, view, keys=AppKeys(screenshot="f12", record="f11"), select=True).run()
@@ -229,7 +230,7 @@ The whole page: [tuitela/demo/pages/app/tools.py](../tuitela/demo/pages/app/tool
 Shell: the frame of a desktop-like app. A menu bar on top; a sidebar with the name, grouped places and items pinned
 at its bottom, which folds to icons; over the page, a toolbar with fold, back, forward, the path and a search field.
 
-![Shell](images/pages/app-shell.gif)
+![Shell](../assets/images/pages/app-shell.gif)
 
 ```python
 Dock(Col(toolbar, page, gap=1), top=bar, left=sidebar if m.open else rail, gap=1)
@@ -253,7 +254,7 @@ The whole page: [tuitela/demo/pages/app/shell.py](../tuitela/demo/pages/app/shel
 Layouts: eight ways to arrange a whole screen (←/→ changes it). Each one says what it does without room: n draws
 it in 44 columns, where most show one pane at a time.
 
-![Layouts](images/pages/app-layouts.gif)
+![Layouts](../assets/images/pages/app-layouts.gif)
 
 ```python
 # wide: panes side by side. narrow: one at a time, a tab for each
@@ -278,7 +279,7 @@ The whole page: [tuitela/demo/pages/app/layouts.py](../tuitela/demo/pages/app/la
 Themes: the palettes that ship with the library and the picker with preview; the App's own keys (AppKeys),
 the keys panel (?) and the command palette (ctrl+p) among them.
 
-![Themes](images/pages/app-themes.gif)
+![Themes](../assets/images/pages/app-themes.gif)
 
 ```python
 App(model, update, view, theme="nord", keys=AppKeys(theme="ctrl+t"))
@@ -297,7 +298,7 @@ The whole page: [tuitela/demo/pages/app/themes.py](../tuitela/demo/pages/app/the
 Live log: an @update.every timer that only runs while the page is open and not paused, and a Log that follows
 the end.
 
-![Live log](images/pages/app-live-log.gif)
+![Live log](../assets/images/pages/app-live-log.gif)
 
 ```python
 @update.every(0.4, unless="paused")          # runs only while the page is open
@@ -313,7 +314,7 @@ The whole page: [tuitela/demo/pages/app/log.py](../tuitela/demo/pages/app/log.py
 
 Events: keys, clicks and scrolling arrive as messages; the page keeps the latest in its state.
 
-![Events](images/pages/app-events.gif)
+![Events](../assets/images/pages/app-events.gif)
 
 ```python
 @update.on((Key, Click, Scroll))       # any of them: record it in the state

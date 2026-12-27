@@ -8,7 +8,7 @@ The Input pages of the demo (`uv run tuitela`): what each one shows, how it look
 
 Form: Input, TextArea, Switch, Select, Checkbox and Button; tab walks them in the order they are drawn.
 
-![Form](images/pages/input-form.gif)
+![Form](../assets/images/pages/input-form.gif)
 
 ```python
 Input(m.name, placeholder="your name", on_submit=save)    # save(m, text)
@@ -28,7 +28,7 @@ focused) and solid (always a block of color); sizes and styles, one handler for 
 Checkbox (s too) and Switch, a Clickable (any node as a click target) and a link (a Button with `link=`: focusable,
 opened by the terminal).
 
-![Buttons](images/pages/input-buttons.gif)
+![Buttons](../assets/images/pages/input-buttons.gif)
 
 ```python
 Button("Save", variant="primary", on_click=save)    # save(m): click, enter or space
@@ -50,7 +50,7 @@ The whole page: [tuitela/demo/pages/input/buttons.py](../tuitela/demo/pages/inpu
 Forms extra: a declarative Form in two steps (Next checks each one) with validation, a multi-select field
 and submit; the syntax tree next to the code it reads.
 
-![Forms extra](images/pages/input-forms-extra.gif)
+![Forms extra](../assets/images/pages/input-forms-extra.gif)
 
 ```python
 form = FormState((
@@ -72,7 +72,7 @@ numbers f3 switches and one Input whose look f2 switches (plain, its own box wit
 filled block). In a TextArea tab indents and shift+tab leaves it. The page keys are function keys: letters go
 into the focused field.
 
-![Fields](images/pages/input-fields.gif)
+![Fields](../assets/images/pages/input-fields.gif)
 
 ```python
 Input(m.text, placeholder="type something…")    Input(m.password, password=True)
@@ -90,7 +90,7 @@ The whole page: [tuitela/demo/pages/input/fields.py](../tuitela/demo/pages/input
 
 Editing: TextArea with undo/redo, selection, search with `Field.find` and copy to the clipboard.
 
-![Editing](images/pages/input-editing.gif)
+![Editing](../assets/images/pages/input-editing.gif)
 
 ```python
 TextArea(m.text, line_numbers=True)    # undo, selection, words: all in the Field
@@ -107,7 +107,7 @@ The whole page: [tuitela/demo/pages/input/editing.py](../tuitela/demo/pages/inpu
 
 Modal editor: a Vim-like buffer with sample code; `:w` and `:q` only say what an app would do.
 
-![Modal editor](images/pages/input-modal-editor.gif)
+![Modal editor](../assets/images/pages/input-modal-editor.gif)
 
 ```python
 editor: ModalEditorState = ModalEditorState().load(source)       # in the model
@@ -125,7 +125,7 @@ The whole page: [tuitela/demo/pages/input/modal.py](../tuitela/demo/pages/input/
 
 Validation: FormField with error, hint and counter; Input with prefix; Field with filters.
 
-![Validation](images/pages/input-validation.gif)
+![Validation](../assets/images/pages/input-validation.gif)
 
 ```python
 postal = Field(allowed=r"[0-9]", max_length=8)       # digits only, up to 8
@@ -143,7 +143,7 @@ Autocomplete: a field with suggestions in a floating dropdown, by prefix or fuzz
 works out itself (commands that start with `/`), shown as a command line does: the names in columns and the
 description of the marked one in a box.
 
-![Autocomplete](images/pages/input-autocomplete.gif)
+![Autocomplete](../assets/images/pages/input-autocomplete.gif)
 
 ```python
 field: AutocompleteState = AutocompleteState()  # fuzzy=True: fuzzy search
@@ -164,7 +164,7 @@ The whole page: [tuitela/demo/pages/input/autocomplete.py](../tuitela/demo/pages
 Controls: Slider (f2 shows or hides its label), Tags and Breadcrumbs (f3 changes the separator). The page keys
 are function keys: letters go into Tags while it has the focus.
 
-![Controls](images/pages/input-controls.gif)
+![Controls](../assets/images/pages/input-controls.gif)
 
 ```python
 Slider(m.volume, step=5, on_change=set_volume)   # set_volume(m, value); label=False
@@ -181,7 +181,7 @@ The whole page: [tuitela/demo/pages/input/controls.py](../tuitela/demo/pages/inp
 Choices: RadioGroup, a List with checkboxes, Stepper and closable Tabs; s switches the RadioGroup, the Stepper
 and the Tabs between the plain look and solid=True.
 
-![Choices](images/pages/input-choices.gif)
+![Choices](../assets/images/pages/input-choices.gif)
 
 ```python
 RadioGroup(["small", "medium"], m.size, on_change=set_size)    # set_size(m, option)
@@ -199,7 +199,7 @@ The whole page: [tuitela/demo/pages/input/choices.py](../tuitela/demo/pages/inpu
 
 Key-value: KeyValueEditor for headers, with rows switched on and off and the pairs it gives.
 
-![Key-value](images/pages/input-key-value.gif)
+![Key-value](../assets/images/pages/input-key-value.gif)
 
 ```python
 headers = KeyValueState((KeyValueRow(True, Field("Accept"), Field("*/*")),))
@@ -215,7 +215,7 @@ The whole page: [tuitela/demo/pages/input/pairs.py](../tuitela/demo/pages/input/
 
 Pickers: ready-made dialogs to open and save a file and to pick a folder, a date and a color.
 
-![Pickers](images/pages/input-pickers.gif)
+![Pickers](../assets/images/pages/input-pickers.gif)
 
 ```python
 return m, fx.pick_file(".", on_pick=opened)       # opened(m, Path); only_dirs=True
@@ -234,14 +234,14 @@ Input extras: a Calendar drawn for a fixed month and one without arrows, a TextA
 Select that tell the page what changed, and a ModalEditor with no line numbers and no status line, wrapping its
 lines.
 
-![Input extras](images/pages/input-input-extras.gif)
+![Input extras](../assets/images/pages/input-input-extras.gif)
 
 ```python
 Calendar(2026, 1, selected=15, today=date(2026, 1, 8))    # a fixed month, drawn only
 Calendar(m.day, nav=False)               # a CalendarState, without the « ‹ › » arrows
 TextArea(m.notes, wrap=True, on_change=changed)          # changed(m, text)
 Tags(m.tags, placeholder="add a label…", on_change=tagged)       # tagged(m, tags)
-Select(m.mode, on_change=mode_changed)                   # mode_changed(m, option)
+Select(m.mode, on_change=mode_changed)                   # look=, label= as in Input
 ModalEditor(m.editor, line_numbers=False, status=False, wrap=True)
 ```
 

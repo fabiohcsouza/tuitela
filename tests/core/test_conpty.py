@@ -14,7 +14,8 @@ import pytest
 
 from tuitela.core import conpty
 from tuitela.core.conpty import WindowsPty, command_line, coord, environment_block
-from tuitela.core.pty import PtyProcess, TerminalScreen
+from tuitela.core.pty import PtyProcess
+from tuitela.core.screen import TerminalScreen
 
 needs_conpty = pytest.mark.skipif(os.name != "nt", reason="pseudo-consoles exist only on Windows")
 needs_64_bits = pytest.mark.skipif(ctypes.sizeof(ctypes.c_void_p) != 8, reason="the sizes are those of 64-bit Windows")

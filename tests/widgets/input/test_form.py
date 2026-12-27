@@ -2,7 +2,7 @@
 
 import pytest
 
-from tuitela import App, Click, Key, Model, Paste, Update, render_to_string
+from tuitela import App, Click, Key, Model, Paste, Update, Viewport, render_to_string
 from tuitela.demo.pages.input.declarative import PAGE
 from tuitela.testing import Tester
 from tuitela.widgets.input.form import Form, FormItem, FormState
@@ -180,3 +180,37 @@ def test_choice_options_are_reachable_with_the_arrow_keys_alone():
     form = form.handle(Key("down")).handle(Key("down")).handle(Key("down"))
     # at the last option ↓ leaves it
     assert getattr(form.current, "name", None) == "terms" and form.values["plan"] == "team"
+
+
+class Tall(Model):
+    form: FormState = FormState(tuple(FormItem(f"f{i}", f"Field {i}", page="") for i in range(8)))
+
+
+class TallSteps(Model):
+    form: FormState = FormState(tuple(FormItem(f"f{i}", f"Field {i}", page="ab"[i // 4]) for i in range(8)))
+
+
+def in_window(m):
+    return Viewport(Form(m.form), grow=1)
+
+
+def test_a_window_follows_the_field_with_the_focus():
+    t = Tester(App(Tall(), in_window), (40, 9))
+    for i in range(8):
+        assert f"Field {i}" in t.screen() and t.model.form.current.name == f"f{i}"
+        t.press("tab")
+    assert "Submit" in t.screen()
+    for i in reversed(range(8)):
+        t.press("shift+tab")
+        assert f"Field {i}" in t.screen()
+
+
+def test_a_window_follows_a_form_in_steps():
+    t = Tester(App(TallSteps(), in_window), (40, 9)).press("tab", "tab", "tab")
+    assert "Field 3" in t.screen() and "Field 0" not in t.screen()
+    t.press("tab", "enter")
+    assert "Field 4" in t.screen()
+    t.press("tab", "tab", "tab", "tab")
+    assert "Submit" in t.screen()
+    t.press("tab")
+    assert "Back" in t.screen()

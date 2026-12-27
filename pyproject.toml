@@ -36,10 +36,11 @@ dependencies = []
 authors = [{ name = "Fabio Souza" }]
 
 [project.urls]
-Homepage = "https://github.com/oornnery/tuitela"
-Source = "https://github.com/oornnery/tuitela"
-Issues = "https://github.com/oornnery/tuitela/issues"
-Changelog = "https://github.com/oornnery/tuitela/blob/main/CHANGELOG.md"
+Homepage = "https://fabiohcsouza.github.io/tuitela/"
+Documentation = "https://fabiohcsouza.github.io/tuitela/"
+Source = "https://github.com/fabiohcsouza/tuitela"
+Issues = "https://github.com/fabiohcsouza/tuitela/issues"
+Changelog = "https://github.com/fabiohcsouza/tuitela/blob/main/CHANGELOG.md"
 
 [project.scripts]
 tuitela = "tuitela.__main__:main"
@@ -49,15 +50,16 @@ dev = ["pytest", "pytest-cov", "taskipy"]
 # The chat needs Python 3.12. Without the marker the lock keeps old, vulnerable versions for 3.10, out of sight of
 # pip-audit, which reads only the ones of the Python it runs on.
 chat = [
-    "pydantic-ai-slim[openai,duckduckgo]; python_version >= '3.12'",
+    "pydantic-ai-slim[openai,anthropic,duckduckgo,mcp]; python_version >= '3.12'",
     "pydantic-ai-harness; python_version >= '3.12'",
+    "pyyaml; python_version >= '3.12'",  # the header of a SKILL.md
 ]
 # The documentation site; its tools need Python 3.11, and 3.12 for their current versions.
 docs = [
     "zensical>=0.1.7; python_version >= '3.12'",
     "mkdocstrings-python>=2.0.12; python_version >= '3.12'",
     "ruff; python_version >= '3.12'",  # breaks the long signatures of the API into lines
-    "zensical-folio>=0.0.4; python_full_version >= '3.12'",
+    "zensical-folio>=0.0.6; python_full_version >= '3.12'",
 ]
 
 # `uv run --group chat task check` runs them all; the workflows in .github/ run the same tasks.
@@ -177,7 +179,7 @@ extra-paths = ["examples", "tests"]
 # The package, the examples (what a user of the library writes) and the tests. The chat example and its tests
 # need their own dependency group, which the check does not install.
 include = ["tuitela", "examples", "tests"]
-exclude = ["examples/chat", "tests/examples/test_chat*.py"]
+exclude = ["examples/chat", "tests/examples/test_chat*.py", "tests/examples/killed_chat.py"]
 
 [tool.ty.terminal]
 error-on-warning = true  # a warning fails the check, here and in CI

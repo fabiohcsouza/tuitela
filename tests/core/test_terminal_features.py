@@ -1,7 +1,10 @@
 """Terminal features: inline mode, the real cursor, suspend, focus events, kitty keyboard and kitty images."""
 
+import contextlib
+import os
 import re
 import signal
+import subprocess
 import sys
 
 import pytest
@@ -589,3 +592,29 @@ def test_inline_draws_the_final_model_before_leaving():
     screen = Screen(20, 10, ["$ run", ""])
     screen.feed("".join(out))
     assert screen.text() == ["$ run", "line 0", ""]
+
+
+WARNS = """
+import warnings
+from tuitela import App, Text, fx
+
+def warned():
+    warnings.warn("over the screen")
+    return "done"
+
+App(0, lambda m, msg: (m, fx.quit) if msg == "done" else m, lambda m: Text("the app"), init=warned).run()
+"""
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs a pty")
+def test_what_goes_to_stderr_waits_for_the_screen_to_be_given_back():
+    ours, theirs = os.openpty()
+    with subprocess.Popen([sys.executable, "-c", WARNS], stdin=theirs, stdout=theirs, stderr=theirs) as process:
+        os.close(theirs)
+        out = b""
+        with contextlib.suppress(OSError):  # how Linux tells that the other side closed
+            while data := os.read(ours, 65536):
+                out += data
+    os.close(ours)
+    assert process.returncode == 0
+    assert out.index(b"over the screen") > out.index(b"\x1b[?1049l")

@@ -86,6 +86,6 @@ Calendar(2026, 1, selected=15, today=date(2026, 1, 8))    # a fixed month, drawn
 Calendar(m.day, nav=False)               # a CalendarState, without the « ‹ › » arrows
 TextArea(m.notes, wrap=True, on_change=changed)          # changed(m, text)
 Tags(m.tags, placeholder="add a label…", on_change=tagged)       # tagged(m, tags)
-Select(m.mode, on_change=mode_changed)                   # mode_changed(m, option)
+Select(m.mode, on_change=mode_changed)                   # look=, label= as in Input
 ModalEditor(m.editor, line_numbers=False, status=False, wrap=True)
 ''', State())

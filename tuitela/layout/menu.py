@@ -4,20 +4,21 @@
                                horizontal=True)                          # in the model
     Menu(m.bar, on_pick=run)           # in the view: run(m, label); the open submenu floats above the rest
     return m, menu(["Copy", "Paste"], on_pick=run, at=(x, y))            # a context menu: a dialog
+    return m, menu([MenuItem("Wrap", checked=m.wrap)], on_pick=flip, by="options")    # by the widget with that key
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Hashable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Union
 
-from ..core.effects import Pop, Push, answer, dialog
+from ..core.effects import Pop, Push, Reply, answer, dialog
 from ..core.keys import PICK_KEYS, Click, Key, MouseMove
 from ..core.state import Model
 from ..render.buffer import Buffer
 from ..render.geometry import Rect
-from ..render.node import UNSET, Node, Widget
+from ..render.node import UNSET, Node, Widget, key_path
 from ..render.style import Style, StyleLike
 from ..render.text import str_width, truncate
 from .box import Box
@@ -25,6 +26,7 @@ from .overlay import BACKDROP
 
 SHORTCUT_GAP = 3  # minimum space between the label and the shortcut
 SUBMENU_MARK = "▸"
+CHECKED, UNCHECKED = "✓ ", "  "
 BACK_KEYS = ("left", "h")
 FORWARD_KEYS = ("right", "l")
 UP_KEYS = ("up", "k")
@@ -36,15 +38,23 @@ class MenuItem:
     """Menu item: label, shortcut shown on the right, whether it is disabled and the submenu items.
 
         MenuItem("Save", "ctrl+s"); MenuItem("Delete", disabled=True); MenuItem("Export", items=["PNG", "SVG"])
+
+    With `checked=` True or False it is a switch: a ✓ before the label, and `fx.menu` stays open when it is picked.
     """
 
     label: str
     shortcut: str = ""
     disabled: bool = False
     items: tuple = ()
+    checked: bool | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "items", tuple(menu_item(i) for i in self.items))
+
+    @property
+    def text(self) -> str:
+        """The label, after the mark of a switch."""
+        return self.label if self.checked is None else (CHECKED if self.checked else UNCHECKED) + self.label
 
 
 ItemLike = Union[str, tuple, MenuItem, None]  # None is a separator
@@ -292,7 +302,7 @@ class Menu(Widget):
     def _measure(self, max_w: int) -> tuple[int, int]:
         if self.horizontal:
             return max_w, 1
-        widths = [str_width(i.label) + (SHORTCUT_GAP + str_width(self._hint(i)) if self._hint(i) else 0)
+        widths = [str_width(i.text) + (SHORTCUT_GAP + str_width(self._hint(i)) if self._hint(i) else 0)
                   for i in self.items if i is not None]
         return min(max_w, max(widths, default=0) + 2), len(self.items)
 
@@ -353,24 +363,32 @@ class Menu(Widget):
         buf.fill(line, " ", base.cell)
         hint = self._hint(item)
         hint_w = str_width(hint)
-        buf.put(line.x + 1, line.y, truncate(item.label, max(0, line.w - 2 - hint_w)), base.cell, line)
+        buf.put(line.x + 1, line.y, truncate(item.text, max(0, line.w - 2 - hint_w)), base.cell, line)
         if hint:
             hint_style = base if on or item.disabled else base | Style(fg="$muted")
             buf.put(line.x + line.w - 1 - hint_w, line.y, hint, hint_style.cell, line)
 
 
 class _FloatAt(Node):
-    """Whole screen as the `BACKDROP` target and the child floating at (x, y)."""
+    """Whole screen as the `BACKDROP` target and the child floating at (x, y), or by a widget of the screen under it."""
 
-    __slots__ = ("at", "child")
+    __slots__ = ("at", "by", "child")
 
-    def __init__(self, child: Node, at: tuple[int, int], **layout) -> None:
+    def __init__(self, child: Node, at: tuple[int, int], by: Hashable | None = None, **layout) -> None:
         super().__init__(**layout)
-        self.child, self.at = child, at
+        self.child, self.at, self.by = child, at, by
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         w, h = self.child.measure(rect.w)
-        buf.float(self.child, Rect(self.at[0], self.at[1], w, h))
+        beside = buf.ctx.under.get(self.by) if self.by is not None and buf.ctx is not None else None
+        x, y = self.at if beside is None else _place(beside, h, rect)
+        buf.float(self.child, Rect(x, y, w, h))
+
+
+def _place(by: Rect, h: int, screen: Rect) -> tuple[int, int]:
+    """Under the widget; above it when only there it fits."""
+    under, above = by.y + by.h, by.y - h
+    return by.x, above if under + h > screen.y + screen.h and above >= screen.y else under
 
 
 MENU_TAG = "menu"  # the click targets of the context menu: (MENU_TAG, index, ...)
@@ -379,23 +397,39 @@ MENU_TAG = "menu"  # the click targets of the context menu: (MENU_TAG, index, ..
 class ContextMenu(Model):
     state: MenuState
     at: tuple[int, int]
+    by: Hashable | None = None
 
 
 def _view(c: ContextMenu) -> Node:
     box = Box(Menu(c.state, on_pick=_picked, id=MENU_TAG), border=True, border_style="$primary",
               style=Style(fg="$fg", bg="$surface"))
-    return _FloatAt(box, c.at, id=BACKDROP)
+    return _FloatAt(box, c.at, c.by, id=BACKDROP)
 
 
-def _picked(c: ContextMenu, label: str) -> tuple[ContextMenu, Pop]:
-    return c, answer("pick", label)
+def _picked(c: ContextMenu, label: str) -> tuple[ContextMenu, Pop | Reply]:
+    flipped = _flipped(c.state, label)
+    return (c, answer("pick", label)) if flipped is c.state else (c.set(state=flipped), Reply(("pick", label)))
+
+
+def _flipped(state: MenuState, label: str) -> MenuState:
+    """The menu with the switch `label` flipped; the same one when the item is no switch."""
+    i, item = state.index, state.current
+    if item.label != label or item.checked is None:
+        return state
+    return state.set(items=(*state.items[:i], replace(item, checked=not item.checked), *state.items[i + 1:]))
 
 
 def menu(items: Sequence[ItemLike], *, on_pick: Callable | None = None, on_cancel: Callable | None = None,
-         at: tuple[int, int] = (0, 0)) -> Push:
-    """Context menu floating at `at` (x, y), with submenus if the items have `items`.
-    Calls `on_pick(model, label)` or `on_cancel(model)`."""
+         at: tuple[int, int] = (0, 0), by: Hashable | None = None, current: str = "") -> Push:
+    """Context menu floating at `at` (x, y), with submenus if the items have `items`. `by` puts it next to the
+    widget with that `key=` instead (under it, or above it where there is no room), like the list of a select;
+    `current` is the label marked first. Calls `on_pick(model, label)` or `on_cancel(model)`.
+
+    A `MenuItem(label, checked=...)` is a switch: each pick flips its mark and calls `on_pick`, and the menu stays
+    open, so several can be chosen at once. esc closes it (`on_cancel`). In a submenu it closes like the others."""
     if len(at) != 2 or any(not isinstance(v, int) or v < 0 for v in at):
         raise ValueError(f"menu: at must be (x, y) with integers >= 0 (got {at!r})")
-    floating = ContextMenu(MenuState(items=tuple(items)), (at[0], at[1]))
+    state = MenuState(items=tuple(items))
+    start = next((i for i, item in enumerate(state.items) if item is not None and item.label == current), state.index)
+    floating = ContextMenu(state.to(start), (at[0], at[1]), None if by is None else key_path(by))
     return dialog(floating, _view, on_pick=on_pick, on_cancel=on_cancel)

@@ -8,6 +8,7 @@ from .... import (
     Col,
     List,
     Menu,
+    MenuItem,
     MenuState,
     Model,
     MouseMove,
@@ -29,6 +30,7 @@ BAR = (("File", ["New", ("Save", "ctrl+s"), ("Export", ["PNG", "SVG", "PDF"]), N
        ("Edit", [("Copy", "ctrl+c"), ("Paste", "ctrl+v")]),
        ("Help", ["Shortcuts", "About"]))
 MENU_AT = (40, 14)  # where the menu opens from the keyboard before the mouse crosses the screen
+WRAP = "Wrap lines"
 TIP = "opens the context menu (m or click)"
 
 
@@ -37,6 +39,7 @@ class State(Model):
     split: SplitPaneState = SplitPaneState(ratio=0.4)
     pointer: tuple[int, int] = MENU_AT
     picked: str = "—"
+    wrap: bool = True
 
     @property
     def bar_closed(self) -> bool:
@@ -45,6 +48,11 @@ class State(Model):
 
 def picked(s: State, label: str) -> State:
     return s.set(picked=label)
+
+
+def acted(s: State, label: str) -> State:
+    """The switch flips and the menu stays; anything else closes it."""
+    return s.set(wrap=not s.wrap) if label == WRAP else picked(s, label)
 
 
 def cancelled(s: State) -> State:
@@ -68,6 +76,12 @@ def open_menu(s: State):
     return s, fx.menu(ACTIONS, on_pick=picked, on_cancel=cancelled, at=s.pointer)
 
 
+def open_under(s: State):
+    """The same menu under the button, with a switch."""
+    items = (*ACTIONS, None, MenuItem(WRAP, checked=s.wrap))
+    return s, fx.menu(items, on_pick=acted, on_cancel=cancelled, by="actions")
+
+
 @update.on(MouseMove)
 def pointer(s: State, msg: MouseMove) -> State:
     """The context menu opens where the mouse is."""
@@ -83,7 +97,7 @@ def view(s: State):
         yield Menu(s.bar, on_pick=picked, style="on $surface")
         yield SplitPane(left, right, s.split, height=8)
         with Row():
-            yield Tooltip(Button("Actions", variant="primary", on_click=open_menu), TIP)
+            yield Tooltip(Button("Actions", variant="primary", on_click=open_under, key="actions"), TIP)
             yield Text(f"  picked from the menu: {s.picked} ", style="$muted")
             yield Clickable(Text("✕", style="$muted"), on_click=cleared, tip="click to clear the pick", key="clear")
         yield Text("b or click: menu bar (arrows, enter, esc) · m or the button: context menu", style="$muted")
@@ -96,4 +110,5 @@ SplitPane(a, b, m.split)          # drag the divider, or ctrl+←/→
 Tooltip(Button("Actions", on_click=actions), "opens the menu")   # on hover
 Clickable(Text("✕"), on_click=cleared, tip="clear")   # never takes the focus
 return m, fx.menu(["Open", ("Copy", "ctrl+c"), None, "Quit"], on_pick=run, at=(x, y))
+fx.menu([MenuItem("long lines", checked=m.wrap)], on_pick=flip, by="view")  # a switch
 ''', State(), update)

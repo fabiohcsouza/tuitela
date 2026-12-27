@@ -9,7 +9,7 @@ The Data pages of the demo (`uv run tuitela`): what each one shows, how it looks
 Lists: a List with a custom render, group headers, a separator, a sold-out item the mark skips and its own
 filter (type to narrow it, esc clears); a Tree that opens and closes, with its guide lines in each style.
 
-![Lists](images/pages/data-lists.gif)
+![Lists](../assets/images/pages/data-lists.gif)
 
 ```python
 List(fruits, render=fruit_text, on_pick=pick)   # the App keeps mark and scroll
@@ -28,7 +28,7 @@ Table: a TableState with stripes, the marked row, sorting by column, cell editin
 row, a cell or a column, the grid draws lines or boxes, the first column stays while the others scroll sideways
 and a footer sums the rows.
 
-![Table](images/pages/data-table.gif)
+![Table](../assets/images/pages/data-table.gif)
 
 ```python
 rows: TableState = TableState(("name", "year"), ROWS)      # in the model
@@ -49,7 +49,7 @@ The whole page: [tuitela/demo/pages/data/table.py](../tuitela/demo/pages/data/ta
 Tabs: one Tabs with the active tab's page under it (body=), whose look (line, box, pill) and orientation change
 live with a key, and a Paginator to switch pages inside a tab.
 
-![Tabs](images/pages/data-tabs.gif)
+![Tabs](../assets/images/pages/data-tabs.gif)
 
 ```python
 Tabs(("Summary", "Numbers", "Notes"), m.tab, on_change=set_tab)   # set_tab(m, index)
@@ -69,7 +69,7 @@ The whole page: [tuitela/demo/pages/data/tabs.py](../tuitela/demo/pages/data/tab
 Files: a lazy Tree of the real folder (`file_roots`) and a preview with Code, Markdown or Image. An SVG is a
 picture (a tuitela capture comes back as its own cells); `s` shows its source instead.
 
-![Files](images/pages/data-files.gif)
+![Files](../assets/images/pages/data-files.gif)
 
 ```python
 tree: TreeState = TreeState(file_roots(Path(".")))   # folders load when they open
@@ -88,7 +88,7 @@ The whole page: [tuitela/demo/pages/data/files.py](../tuitela/demo/pages/data/fi
 Finder: fuzzy search over a few thousand fake file paths, with matched letters and a preview. f2 switches to
 the boxed look: the list in a box with the query over a rule, the preview in the box beside it.
 
-![Finder](images/pages/data-finder.gif)
+![Finder](../assets/images/pages/data-finder.gif)
 
 ```python
 files: FinderState = FinderState(paths)     # str or (text, value) items
@@ -106,7 +106,7 @@ The whole page: [tuitela/demo/pages/data/finder.py](../tuitela/demo/pages/data/f
 JSON: a tree with colored keys and values that opens and closes, the same data drawn by Pretty (a Python value
 as its repr, colored and folded to the room it gets); and copy to the clipboard.
 
-![JSON](images/pages/data-json.gif)
+![JSON](../assets/images/pages/data-json.gif)
 
 ```python
 json: TreeState = TreeState(json_tree(data))   # or plain Tree(json_tree(data))
@@ -125,12 +125,13 @@ The whole page: [tuitela/demo/pages/data/jsonview.py](../tuitela/demo/pages/data
 Markdown with colored code, inside a scrolling Viewport or with its table of contents beside it; and Bullets, a
 list of plain text nested by level, whose marker (bullets, numbers, letters or roman numerals) changes with a key.
 
-![Markdown](images/pages/data-markdown.gif)
+![Markdown](../assets/images/pages/data-markdown.gif)
 
 ```python
 Viewport(Markdown(text))    # scrolls by itself: wheel, pgup/pgdn, home/end
 Markdown("see the [docs](https://example.com)")           # clickable link (OSC 8)
 Markdown(text, copy=True)                       # a copy button on every code block
+Markdown(text, on_run=run)    # a ▶ on shell commands: run(model, command)
 Markdown(text, toc=True, grow=1)    # headings beside it: ↑/↓ and enter go to one
 Bullets(("install", ("theme", "keys"), "run"), marker="1.")   # or "•", "a.", "i."
 ```
@@ -145,7 +146,7 @@ Code: a read-only block highlighted by language, with line numbers that start an
 the gutter and a copy button; and Diff with as many lines of context around each change as asked, unified or side by
 side.
 
-![Code](images/pages/data-code.gif)
+![Code](../assets/images/pages/data-code.gif)
 
 ```python
 Code(source, "python", start=40, highlight_lines={41}, copy=True)   # ⧉ copies it
@@ -165,7 +166,7 @@ Log view: a LogState written by a timer and by the `logging` module (a LogHandle
 levels filter the view, scrolling up stops following the end. Beside it, Traceback draws a caught exception as
 Python prints it, colored: its frames, their code and the cause.
 
-![Log view](images/pages/data-log-view.gif)
+![Log view](../assets/images/pages/data-log-view.gif)
 
 ```python
 log: LogState = LogState(max_lines=500)               # in the model
@@ -185,7 +186,7 @@ The whole page: [tuitela/demo/pages/data/logs.py](../tuitela/demo/pages/data/log
 
 Collapsible: sections that open and close, kept by the App, in the model, or as a bool with a callback.
 
-![Collapsible](images/pages/data-collapsible.gif)
+![Collapsible](../assets/images/pages/data-collapsible.gif)
 
 ```python
 Collapsible("Details", body, summary="1 line")    # the App keeps whether it is open
@@ -203,7 +204,7 @@ Data extras: the mark and the selected look of a List and of a Table, a Tree tha
 mark went, both emptied with a key to show their `empty=` text, Tabs and a Menu that are only drawn, and a Finder with
 its preview below the list.
 
-![Data extras](images/pages/data-data-extras.gif)
+![Data extras](../assets/images/pages/data-data-extras.gif)
 
 ```python
 List(m.picks, multi=True, marker="▸", selected_style=SELECTED, on_change=chosen)

@@ -1,7 +1,8 @@
 """Messages read together (one terminal read): `Tester.batch` goes through the App's own batch handling."""
 
-from tuitela import App, AppKeys, Col, Field, Input, Key, Model, Text, Update, fx
+from tuitela import App, AppKeys, Clickable, Col, Field, Input, Key, Model, Text, Update, fx
 from tuitela.core.app import _Tick
+from tuitela.core.keys import Click
 from tuitela.render import node
 from tuitela.testing import Tester
 
@@ -118,3 +119,33 @@ def test_ctrl_c_confirms_the_quit_dialog():
     t = Tester(App(Base(), Update(), lambda m: Text("x"), confirm_quit=lambda m: "Quit?"), (40, 12)).press("ctrl+c")
     assert t.dialog is not None
     assert not t.press("ctrl+c").running
+
+
+class Links(Model):
+    hits: tuple[str, ...] = ()
+
+
+def hit(m: Links, name: str) -> Links:
+    return m.set(hits=(*m.hits, name))
+
+
+def same_link(m: Links):
+    return Clickable(Text(f"more {len(m.hits)}"), on_click=hit, value="more", key="more")
+
+
+def next_link(m: Links):
+    """The first click puts another button under the pointer."""
+    name = "allow" if m.hits else "more"
+    return Clickable(Text(name), on_click=hit, value=name)
+
+
+def test_two_clicks_read_together_on_a_link_both_count():
+    t = Tester(App(Links(), Update(), same_link), (10, 1))
+    t.batch(Click(0, 0), Click(0, 0))
+    assert t.model.hits == ("more", "more")
+
+
+def test_a_click_never_goes_to_a_button_that_was_not_on_the_screen_yet():
+    t = Tester(App(Links(), Update(), next_link), (10, 1))
+    t.batch(Click(0, 0), Click(0, 0))
+    assert t.model.hits == ("more",)

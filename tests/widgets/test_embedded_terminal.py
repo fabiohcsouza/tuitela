@@ -17,8 +17,9 @@ import pytest
 from tuitela import AppKeys
 from tuitela.core.app import App
 from tuitela.core.effects import Call
-from tuitela.core.keys import Click, Key, Paste, Scroll
-from tuitela.core.pty import DEFAULT_PEN, PtyProcess, TerminalScreen
+from tuitela.core.keys import Click, Key, MouseMove, Paste, Release, Scroll
+from tuitela.core.pty import PtyProcess
+from tuitela.core.screen import DEFAULT_PEN, TerminalScreen
 from tuitela.core.state import Model
 from tuitela.core.update import Update
 from tuitela.demo.pages.app import terminal as page
@@ -752,3 +753,63 @@ def test_new_style_terminal_runs_a_child_with_no_update():
     final = App(model, shell_view, init=model.term.start()).run(
         autopilot=script, headless=True, size=(40, 8))
     assert final.status == 0 and final.term.exited
+
+
+# ---------------------------------------------------------------- reading the output
+
+
+def test_a_drag_copies_the_output_unless_the_child_wants_the_mouse():
+    state, fake = fake_state()
+    state.screen.feed(b"first line\r\nsecond line")
+
+    def dragged() -> str | None:
+        t = Tester(App(Host(term=state), Update(), lambda m: Terminal(m.term), select=True), (20, 4))
+        t.send(Click(0, 0)).send(MouseMove(5, 1, "left")).send(Release(5, 1))
+        return t.app.copied
+
+    assert dragged() == "first line\nsecond" and fake.written == b""
+    state.screen.feed(b"\x1b[?1000h\x1b[?1006h")  # the child has the mouse now
+    assert dragged() is None and b"\x1b[<0;1;1M" in fake.written
+
+
+def test_the_text_has_the_scrollback_and_joins_what_wrapped():
+    screen = screen_after(b"one\r\nabcdefghijklm\r\n\r\ntwo\r\nend", cols=10, rows=2)
+    assert screen.text() == "one\nabcdefghijklm\n\ntwo\nend"
+    screen.feed(b"\x1b[?1049h\x1b[Hvim")
+    assert screen.text() == "vim"
+
+
+@needs_pty
+def test_a_shell_is_busy_while_a_program_runs_in_it():
+    async def until(pilot, busy: bool) -> None:
+        deadline = time.monotonic() + 5
+        while pilot.model.term.busy is not busy:
+            assert time.monotonic() < deadline, pilot.screen()
+            await pilot.pause(0.02)
+
+    async def script(pilot):
+        await pilot.wait_for("$")
+        await until(pilot, False)
+        await pilot.type("cat")
+        await pilot.press("enter")
+        await until(pilot, True)
+        await pilot.press("ctrl+d")  # waits for cat to read it; a ctrl+c while cat starts would be lost
+        await until(pilot, False)
+        await pilot.press("ctrl+d")
+        await wait_exit(pilot)
+
+    run_terminal(TerminalState(argv=("/bin/sh", "-i"), env=CLEAN_ENV), script)
+
+
+def test_a_line_that_wraps_is_one_line_of_the_text():
+    screen = TerminalScreen(10, 4)
+    screen.feed(b"0123456789abcdef\r\nnext")
+    assert screen.text() == "0123456789abcdef\nnext"
+    screen.feed(b"\x1b[1;10HX")  # a program that writes over the end: the rows are apart again
+    assert screen.text().splitlines()[0] == "012345678X"
+
+
+def test_the_screen_counts_the_prompts_of_the_shell():
+    screen = TerminalScreen(10, 4)
+    screen.feed(b"\x1b[?2004h$ \x1b[?2004l\r\nok\r\n\x1b[?2004h$ ")
+    assert screen.prompts == 2

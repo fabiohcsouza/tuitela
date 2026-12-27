@@ -2,6 +2,7 @@
 
 from datetime import date
 
+from tuitela import look as library_look
 from tuitela.demo.pages.input import (
     autocomplete,
     buttons,
@@ -31,6 +32,14 @@ def test_form_types_q_selects_and_saves_with_a_toast(open_page):
     assert t.toasts[-1] == "accept the terms" and t.focus == ("save",)
     t.press("shift+tab", " ", "tab", "enter")
     assert t.model.agree and t.toasts[-1] == "Ana q saved (manual)"
+
+
+def test_form_name_field_draws_when_the_look_is_box(open_page):
+    library_look.set(input="box")
+    try:
+        assert "your name" in open_page(form.PAGE).screen()
+    finally:
+        library_look.set(input="plain")
 
 
 def test_fields_mask_formats_and_unmask_gives_the_digits(open_page):

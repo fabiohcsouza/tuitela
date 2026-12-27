@@ -70,7 +70,7 @@ def shown(m: Explorer) -> Node:
     node = m.preview
     if m.path.suffix.lower() in DRAWN and not is_folder(m.path):
         return Col(node, grow=1)
-    return Viewport(node, key=("preview", str(m.path)), grow=1)  # a new file starts at the top
+    return Viewport(node, key=("preview", str(m.path)), selectable=True, grow=1)  # a new file starts at the top
 
 
 def footer(m: Explorer) -> Footer:

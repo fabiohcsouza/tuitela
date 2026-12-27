@@ -13,8 +13,8 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 from chat.agent import store
 from chat.agent.bridge import NO, YES, Ask, Changed
 from chat.agent.stream import Compacted, Delta, Done, Failed
-from chat.ui import commands
-from chat.ui.state import FAILED, IDLE, NEEDS_INPUT, REVIEW, WORKING, Chat, Edit, Entry
+from chat.ui import commands, terminal
+from chat.ui.state import DONE, FAILED, IDLE, NEEDS_INPUT, REVIEW, WORKING, Chat, Edit, Entry, Prefs, Talk, Task
 from chat.ui.update import update
 from chat.ui.view import view
 from pydantic_ai.models.test import TestModel
@@ -25,15 +25,15 @@ from tuitela.testing import Tester
 WIDE, NARROW = (150, 36), (100, 32)
 
 
-@pytest.fixture(autouse=True)
-def no_disk_writes(tmp_path, monkeypatch):
-    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
-
-
 def opened(*, size: tuple[int, int] = WIDE, **kw) -> Tester:
     start: dict[str, Any] = {"model": TestModel(), "root": Path("/work/api"), "branch": "main", "session": "s1", **kw}
     app = App(Chat(**start), update, view, keys=AppKeys(quit=("ctrl+c",)), confirm_quit=commands.exit_question)
     return Tester(app, size)
+
+
+def to_project(t: Tester, folder: Path | str) -> Tester:
+    """Types the folder in the picker of alt+p."""
+    return t.press("alt+p").type("another").press("enter", "ctrl+a").type(str(folder)).press("enter")
 
 
 def asked(run: int) -> Ask:
@@ -115,7 +115,7 @@ def test_failed_and_changed_files_have_their_own_state():
 def test_the_chat_list_is_clicked_and_grouped_by_project(tmp_path):
     (tmp_path / "site").mkdir()
     t = two_chats()
-    t.type(f"/project {tmp_path / 'site'}").press("enter")
+    to_project(t, tmp_path / "site")
     m = t.model
     assert m.root == (tmp_path / "site").resolve() and m.mode == "read-only"
     screen = t.screen()
@@ -126,16 +126,16 @@ def test_the_chat_list_is_clicked_and_grouped_by_project(tmp_path):
 
 def test_an_empty_chat_moves_to_the_project_and_a_wrong_folder_says_so(tmp_path):
     t = opened()
-    t.type(f"/project {tmp_path}").press("enter")
+    to_project(t, tmp_path)
     assert t.model.root == tmp_path.resolve() and t.model.others == ()  # nothing said yet: the same chat moves
-    t.type("/project nowhere").press("enter")
+    to_project(t, "nowhere")
     assert t.model.root == tmp_path.resolve() and "not a folder" in t.model.entries[-1].text
 
 
 def test_a_narrow_screen_says_who_needs_you_and_finds_chats():
     t = two_chats(size=NARROW)
     t.send(asked(first(t).run))
-    assert "2 chats" in t.screen() and "1 needs input" in t.screen()
+    assert "? fix the parser" in t.screen()  # its tab
     t.press("ctrl+g")
     assert "fix the parser" in t.screen() and "Needs input" in t.screen()
     t.press("esc").press("ctrl+g").type("parser").press("enter")
@@ -175,7 +175,7 @@ def test_a_saved_chat_comes_back_in_its_project_or_is_switched_to(tmp_path):
 
 def test_the_project_picker_lists_the_folders_in_use_and_takes_a_path(tmp_path):
     t = opened(entries=(Entry("user", "hi"),), root=tmp_path)
-    t.type("/project").press("enter")
+    t.press("alt+p")
     assert tmp_path.name in t.screen() and "Another folder…" in t.screen()
     t.type("another").press("enter")
     assert "Open a project" in t.screen()
@@ -228,19 +228,19 @@ def test_each_chat_has_its_own_terminal(tmp_path):
         (tmp_path / name).mkdir()
     t = opened(root=tmp_path / "a", entries=(Entry("user", "x"),)).press("f3")
     first = t.model.term
-    t.press("f3").type(f"/project {tmp_path / 'b'}").press("enter")
+    to_project(t.press("f3"), tmp_path / "b")
     assert t.model.term is None and not t.model.term_open
     t.press("f3")
     assert t.model.term.cwd == str(tmp_path / "b") and t.model.others[0].term is first
-    m = commands.terminal_closed(t.model, 1)  # the shell of the chat that is not on the screen ends
+    m = terminal.terminal_closed(t.model, 1)  # the shell of the chat that is not on the screen ends
     assert m.number == 2 and m.term_open and "terminal closed" in m.others[0].entries[-1].text
 
 
 def test_a_folder_that_cannot_be_resolved_is_an_error_message_and_a_moved_chat_asks_again(tmp_path):
     t = opened(mode="full")
-    t.type("/project ~no-such-user-here/x").press("enter")
+    to_project(t, "~no-such-user-here/x")
     assert "not a folder" in t.model.entries[-1].text
-    t = opened(mode="full", remembered={"ls"}).type(f"/project {tmp_path}").press("enter")
+    t = to_project(opened(mode="full", remembered={"ls"}), tmp_path)
     assert t.model.number == 1 and t.model.mode == "read-only" and t.model.remembered == set()
 
 
@@ -254,3 +254,28 @@ def test_an_emptied_or_compacted_chat_drops_its_old_state():
     m = opened(failed=True, edits=(Edit("a.py", "+x"),), history=("h",)).model
     assert commands.do_clear(m).status == IDLE
     assert commands.cmd_compact(m)[0].set(busy=False).status == IDLE
+
+
+def test_the_list_has_the_subagents_under_their_chat_and_how_many_chats_are_in_each_state(tmp_path):
+    agents = tuple(Task(id=f"t{i}", name=f"helper{i}", title="look around", state=DONE) for i in range(5))
+    root = tmp_path
+    chats = (Talk(number=5, root=root, title="Other", tasks=agents),
+             Talk(number=6, root=root, title="Broken", failed=True))
+    m = Chat(root=root, model=TestModel(), prefs=Prefs(chats=True), others=chats)
+    t = Tester(App(m, update, view), (150, 44))
+    lines = [line[:32] for line in t.screen().splitlines()]
+    at = {name: next(i for i, line in enumerate(lines) if name in line)
+          for name in ("Other", "helper1", "helper4", "1 earlier", "Broken")}
+    assert sorted(at.values()) == list(at.values()) and "helper0" not in "".join(lines)
+    assert lines[at["helper1"]].index("helper1") > lines[at["Other"]].index("Other")
+    assert any("Failed" in line and line.split()[-1] == "1" for line in lines)
+    assert any("Idle" in line and line.split()[-1] == "2" for line in lines)
+    t.click(("agent", 5, "t4"))
+    assert t.model.number == 5 and t.model.agent.id == "t4" and "write to helper4" in t.screen()
+    t.press("esc").click(("state", "Failed"))
+    assert t.model.number == 6
+
+
+def test_a_chat_with_a_command_running_is_working_after_its_answer_was_read():
+    talk = Talk(tasks=(Task(id="c1", name="command", title="server", command=True),))
+    assert talk.status == WORKING and talk.set(unseen=True).status == REVIEW

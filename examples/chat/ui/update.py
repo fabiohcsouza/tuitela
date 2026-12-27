@@ -2,21 +2,37 @@
 
 from __future__ import annotations
 
+import time
+from functools import partial
 from pathlib import Path
 
 from explorer.update import DISK_LOOK
 from explorer.update import update as explorer_update
 
-from tuitela import Change, Click, Key, Scroll, SetLook, Update, set_at
+from tuitela import Change, Click, Key, Scroll, SetLook, fx, set_at
 
 from ..agent.background import CommandSeen
-from ..agent.bridge import Ask, Changed, Traced
-from ..agent.mail import Mailed, MailWaiting, WhoIsOpen, look_at_mail
+from ..agent.bridge import Ask, Changed, Delivered, Drawn, GoalMet, LoopSaid, ServerSeen, Shortened, Traced
+from ..agent.fetched import Fetched
+from ..agent.hands import WhoWorks
+from ..agent.home import ArchiveChat, HomeLoaded, LookAtTasks, NewChat, RenameChat
+from ..agent.machine import Machine, ServerStopped
+from ..agent.mail import Mailed, MailWaiting, Reported, WhoIsOpen, look_at_mail
 from ..agent.models import ModelsFailed, ModelsLoaded
 from ..agent.project import look
-from ..agent.store import SessionFailed, SessionLoaded, save_prompt
-from ..agent.stream import STOPPED, Compacted, Delta, Done, Failed, Planned, Thought, ToolCall, ToolResult
-from ..agent.team import TaskAssigned, TaskDetached, TaskEnded, TaskStep
+from ..agent.resume import OpenLoaded, OpenSeen
+from ..agent.skills import called
+from ..agent.store import Archived, NotSaved, SessionFailed, SessionLoaded, save_prompt
+from ..agent.stream import STOPPED, Compacted, Delta, Done, Failed, Planned, Thought, ToolCall, ToolResult, WentOn
+from ..agent.tasks import NewTask, TaskAssigned, TaskEnded, TaskSaid
+from ..agent.terminal import LookAtTerminal
+from ..agent.tree.make import leave
+from ..agent.tree.place import TreeKept, TreeMade, project_of
+from ..agent.upkeep import Reviewed
+from ..agent.usage import UsageLoaded, UsedNow
+from ..agent.vault import Saved, Unsaved
+from ..agent.voice import Heard, Recording
+from .archive import archive_wanted, archived
 from .bench.update import (
     Closed,
     OpenFile,
@@ -27,11 +43,14 @@ from .bench.update import (
     files_path,
     follow_disk,
     open_picked,
+    pick_file,
 )
+from .board.view import cmd_board
 from .chats import (
     blank,
     cmd_chats,
     cmd_new,
+    cmd_project,
     elsewhere,
     moved_to,
     new_run,
@@ -39,44 +58,109 @@ from .chats import (
     next_chat,
     open_chat,
     previous_chat,
+    restored,
+    tree_kept,
+    tree_made,
 )
 from .commands import (
     autosave,
     cmd_clear,
     cmd_focus,
-    cmd_settings,
-    cmd_terminal,
     complete,
     menu_items,
-    next_mode,
     on_menu_key,
     run_command,
     setting_changed,
+    skill_asked,
     toggle_entry,
     toggle_raw,
 )
-from .config import DEBUG_KEY, FILES_KEY, FOCUS_KEY, MENU_ROWS, NO_KEY, TERMINAL_KEY
+from .config import (
+    BOARD_KEY,
+    CONTINUE_KEY,
+    DEBUG_KEY,
+    FILES_KEY,
+    FOCUS_KEY,
+    MENU_ROWS,
+    SIDE_CHAT_KEY,
+    TERMINAL_KEY,
+)
+from .connect import models_failed, models_loaded, need_model, unsaved
+from .crew import short_model
 from .debug import cmd_debug, traced
+from .draft import cleaner, message, used_pastes
+from .entries import call_of, drawn, joined, latest
+from .fetched import fetched
+from .goals import after_turn, goal_met
+from .goals import ended as goals_ended
+from .home import chat_wanted, cmd_home, home_loaded, look_at_tasks, naming_chats, rename_wanted, who_works
 from .intro import end_intro
-from .mail import mail_waiting, mailed, who_is_open
-from .mentions import attach_files
+from .jobs import LOOK_REPORTS, bring_reports, job_wanted
+from .loop import LOOK, after_run, look_at_loops, loop_said, run_stopped
+from .machine import LOOK_EVERY, look_again, looked, server_stopped
+from .mail import mail_waiting, mailed, reported, who_is_open
+from .mode import next_mode
+from .palette import Chosen, open_palette, run_option
+from .pasted import marker_clicked, show_pasted
+from .plan import current_step
+from .queue import SEND_KEY, delivered, flush, send_now, synced
+from .report import answer_for
 from .requests import request_dialog, settle
-from .state import Chat, Edit, Entry, counted
-from .tasks import assigned, command_seen, detached, ended, follow_command, look_at_commands, settle_agents, stepped
-from .tool_text import short_result
-from .turns import begin
+from .resume import KEEP_EVERY, RESUME_EVERY, Keeping, keep_now, open_loaded, open_seen, resume_next
+from .settings.page import (
+    PROVIDERS,
+    RULES,
+    TOOLS,
+    VARIABLES,
+    cmd_memory,
+    cmd_settings,
+    open_settings,
+    read_again,
+)
+from .settings.rows import cmd_look
+from .settings.update import settings
+from .side.talk import cmd_side
+from .side.update import follow_up, side
+from .state import HEARD_EVERY, Chat, Edit, Entry, Talk, Task
+from .tasks import (
+    agent_said,
+    assigned,
+    command_seen,
+    ended,
+    follow_command,
+    lasted,
+    look_at_commands,
+    settle_agents,
+)
+from .terminal import CommandOver, ShellReady, cmd_terminal, command_over, look_at_terminal, shell_ready, wake
+from .tidy import reviewed, tend
+from .tools import known_servers
+from .turns import keep_going
+from .usage import charge, not_saved, usage_loaded, used
+from .voice import cmd_voice, heard, recording
 
 MAX_PROMPTS = 500
+KEY_HIDDEN = "Your message had a key: the agent got it masked. alt+v keeps one for its commands."
+# what a tool of an answer already dropped waits for: nothing
+ANSWERED_NONE = NewChat, NewTask, LookAtTerminal, ArchiveChat, RenameChat, LookAtTasks
 COMMAND_POLL = 2.0  # seconds between two looks at the background commands
-SAVED_FIELDS = ("role", "text", "detail", "open", "received")  # what a resumed message brings back
 
-update = Update()
+update = Keeping()
 
 
 @update.on((Key, Click), when="playing_intro")
 def skip_intro(m: Chat, msg):
     """Any key or click ends the animation; ctrl+c still reaches its own handler."""
     return None if isinstance(msg, Key) and msg.name == "ctrl+c" else end_intro(m)
+
+
+update.mount(settings, when="configuring", takes_keys=True)
+update.mount(side, when="beside", takes_keys=True)  # what is under the chat of a sub-agent only shows
+
+
+@update.on(Saved)
+def saved(m: Chat, _msg: Saved) -> Chat:
+    return read_again(m.set(servers=known_servers()))
 
 
 # ---------------------------------------------------------------- sending
@@ -86,132 +170,223 @@ def send_prompt(m: Chat):
     prompt = m.draft.value.strip()
     if not prompt:
         return m
-    if prompt.startswith("/"):
+    skill = skill_asked(m)
+    if prompt.startswith("/") and not skill:
         return run_command(m)
-    if m.busy:
-        return m
+    if m.loading:
+        return m, fx.toast("this chat is still opening: enter again in a moment")
     if not m.ready:
-        said = bool(m.entries) and m.entries[-1].text == NO_KEY  # enter again: once is enough
-        return m if said else m.add(Entry("error", NO_KEY))  # the message stays in the field
-    full, read = attach_files(m.root, prompt)
-    m, answer = begin(m, full)
-    m = m.add(Entry("user", prompt)).set(draft=m.draft.clear(), scroll=0, menu=0, hist_pos=-1, woken=0,
-                                         prompts=(m.prompts + (prompt,))[-MAX_PROMPTS:])
-    for name, lines in read:
-        m = m.add(Entry("read", name, counted(lines, "line")))
-    return m, [answer, save_prompt(prompt), autosave(m)]
+        return need_model(m)  # and here
+    if skill:
+        prompt = " ".join(("/" + skill[0], *skill[1:])).strip()
+    # the screen, the saved conversation and the model never get a key
+    sent, whole = message(m.root, m.draft, prompt), m.draft.whole(prompt)
+    full = sent.whole + sent.files
+    if skill:
+        try:
+            full = called(skill[0], sent.whole.removeprefix("/" + skill[0]).strip()) + sent.files
+        except (OSError, ValueError) as e:
+            return m.add(Entry("error", f"could not read the skill {skill[0]}: {e}"))
+    said = [fx.toast(KEY_HIDDEN, "warning")] if sent.whole != whole else []
+    clean = cleaner()
+    kept = m.draft.prompt(prompt, clean)
+    m.outbox.add(sent.shown, full, tuple(sent.read), sent.received, used_pastes(m.draft, prompt, clean))
+    m = synced(m).set(draft=m.draft.clear(), scroll=0, menu=0, hist_pos=-1, prompts=(*m.prompts, kept)[-MAX_PROMPTS:])
+    if m.busy:  # it goes at the next step of the agent
+        return m, [save_prompt(kept), *said]
+    m.outbox.held = False
+    m, answer = flush(m)  # after what was still waiting
+    return m, [answer, save_prompt(kept), autosave(m), *said]
 
 
 # ---------------------------------------------------------------- stream
 
 
-@update.on((Delta, Thought, ToolCall, ToolResult, Changed, Ask, Done, Failed, Compacted, TaskAssigned, TaskStep,
-            TaskDetached, TaskEnded, WhoIsOpen, Mailed, Traced, Planned))
+@update.on((Delta, Thought, ToolCall, ToolResult, Changed, Drawn, Ask, Done, Failed, Compacted, TaskAssigned, TaskSaid,
+            TaskEnded, NewTask, WhoIsOpen, Mailed, Traced, Planned,
+            Shortened, GoalMet, LoopSaid, NewChat, ServerSeen, LookAtTerminal,
+            ArchiveChat, RenameChat, LookAtTasks, Delivered, WhoWorks, WentOn, TreeMade))
 def by_run(m: Chat, msg):
     """Each message goes to the conversation whose agent sent it; one from an answer already dropped goes nowhere."""
     if msg.run == m.run:
-        return None  # None: goes on to the right handler
-    there = next((t for t in m.others if t.run == msg.run), None)
+        now = time.monotonic()
+        # None: goes on to the right handler
+        return update(m.set(heard=now), msg) if now - m.heard >= HEARD_EVERY else None
+    task = answering(m, msg.run)
+    if task is not None:
+        return follow_up(m, task, msg)
+    there = next((t for t in m.others if t.run == msg.run or answering(t, msg.run)), None)
     if there is not None:
         return elsewhere(m, there, msg, update)
     if isinstance(msg, Ask):
         settle(msg)  # deny it, so the agent can finish
-    if isinstance(msg, WhoIsOpen) and not msg.future.done():
+    if isinstance(msg, (WhoIsOpen, WhoWorks)) and not msg.future.done():
         msg.future.set_result(())
+    if isinstance(msg, ANSWERED_NONE) and not msg.future.done():
+        msg.future.set_result(None)
+    if isinstance(msg, TreeMade) and not msg.problem:  # its chat closed meanwhile
+        return m, leave(msg.root)
     return m
+
+
+def answering(t: Talk, run: int) -> Task | None:
+    """The sub-agent of this conversation that works alone in this run."""
+    return next((task for task in t.turns_aside if task.run == run), None)
 
 
 @update.on(Changed)
 def on_changed(m: Chat, msg: Changed):
     """The file goes to the end of the list, with every change of this conversation in one diff."""
-    before = next((e.diff for e in m.edits if e.path == msg.path), "")
-    diff = "\n".join(part for part in (before, msg.diff) if part)
-    return agent_wrote(m.set(edits=(*(e for e in m.edits if e.path != msg.path), Edit(msg.path, diff))), msg.path)
+    before = next((e for e in m.edits if e.path == msg.path), Edit("", made=msg.made))
+    diff = "\n".join(part for part in (before.diff, msg.diff) if part)
+    edit = Edit(msg.path, diff, made=before.made)
+    return agent_wrote(m.set(edits=(*(e for e in m.edits if e.path != msg.path), edit)), msg.path)
+
+
+@update.on(Drawn)
+def on_drawn(m: Chat, msg: Drawn) -> Chat:
+    return m.set(entries=drawn(m.entries, msg))
+
+
+@update.on(ServerSeen)
+def on_server_seen(m: Chat, msg: ServerSeen) -> Chat:
+    return m.set(seen=(*(s for s in m.seen if s[0] != msg.name), (msg.name, msg.error)))
 
 
 @update.on(Planned)
 def on_planned(m: Chat, msg: Planned) -> Chat:
-    return m.set(plan=msg.steps)
+    """The time of a step counts from when the agent went to it."""
+    before, now = current_step(m.plan), current_step(msg.steps)
+    return m.set(plan=msg.steps, step_at=m.step_at if before == now else time.monotonic())
 
 
-@update.on(Delta)
-def on_delta(m: Chat, msg: Delta) -> Chat:
-    last = m.entries[-1]
-    if last.role == "assistant":
-        return m.replace_last(last.set(text=last.text + msg.text))
-    return m.add(Entry("assistant", msg.text))
-
-
-@update.on(Thought)
-def on_thought(m: Chat, msg: Thought) -> Chat:
-    last = m.entries[-1]
-    if last.role == "thinking":
-        return m.replace_last(last.set(text=last.text + msg.text))
-    return m.add(Entry("thinking", msg.text))
-
-
-@update.on(ToolCall)
-def on_tool_call(m: Chat, msg: ToolCall) -> Chat:
-    return m.add(Entry("tool", msg.name, msg.args, call=msg.call))
+@update.on((Delta, Thought, ToolCall))
+def on_said(m: Chat, msg):
+    m = m.set(entries=joined(m.entries, msg))
+    return (m, autosave(m)) if m.shelved and isinstance(msg, ToolCall) else m  # the app can die in the call
 
 
 @update.on(ToolResult)
 def on_tool_result(m: Chat, msg: ToolResult) -> Chat:
-    """The result goes to the call it answers: tools running side by side end in any order."""
-    i = next((i for i in range(len(m.entries) - 1, -1, -1)
-              if m.entries[i].role == "tool" and m.entries[i].call == msg.call), None)
-    if i is None:
+    i = call_of(m.entries, msg)
+    if i is not None:
+        m = follow_command(m, m.entries[i], msg.content)
+    m = m.set(entries=joined(m.entries, msg))
+    return (m, autosave(m)) if m.shelved else m
+
+
+def turn_over(m: Chat, msg: Done | Failed):
+    """What the turn took: its time and its cost."""
+    before = m.cost
+    m, paid = charge(m, m.model_name, msg.tokens, msg.apart)
+    return m.set(last_cost=m.cost - before, worked=m.worked + time.monotonic() - m.started), paid
+
+
+def signed(m: Chat) -> Chat:
+    """The last answer says who wrote it, in how long and how fast."""
+    i = next((i for i in range(len(m.entries) - 1, -1, -1) if m.entries[i].role in ("assistant", "user")), None)
+    if i is None or m.entries[i].role == "user":
         return m
-    e = m.entries[i]
-    m = follow_command(m, e, msg.content)
-    return m.set(entries=set_at(m.entries, i, e.set(detail=f"{e.detail}\n{short_result(msg.content)}",
-                                                    received=msg.content)))
+    tokens, seconds = m.wrote
+    parts = [m.acting_mode, short_model(m.model_name), lasted(time.monotonic() - m.started)]
+    if tokens and seconds:
+        parts.append(f"{tokens / seconds:.0f} tok/s")
+    return m.set(entries=set_at(m.entries, i, m.entries[i].set(foot=" · ".join(parts))))
 
 
 @update.on(Done)
 def on_done(m: Chat, msg: Done):
-    i, o = msg.tokens
-    _, price_in, price_out = m.limits.get(m.model_name, (0, 0.0, 0.0))
+    i, o = msg.tokens[:2]
+    m, paid = turn_over(m, msg)
+    m = signed(m)
     m = m.set(busy=False, history=msg.history, tokens=(m.tokens[0] + i, m.tokens[1] + o), token=None,
-              context=msg.context or m.context, cost=m.cost + i * price_in + o * price_out,
-              **look(m.root))
+              context=msg.context or m.context, **look(m.root))
     m = settle_agents(m)
-    return m, [autosave(m), look_at_mail(m.number, m.inbox)]
+    follows = after_turn(m)
+    if isinstance(follows, tuple):  # the messages of other conversations wait until the goals end
+        m, answer = follows
+        return m, [answer, autosave(m), paid]
+    m, upkeep = tend(after_run(follows or m))
+    m, answer = flush(m)  # what you wrote goes before anything else
+    if not m.busy:
+        m, answer = wake(m)
+    told = None
+    # with a message to read or a background task, it is not over
+    if m.owes and not (m.busy or m.mail.left() or m.jobs or m.reports):
+        m, told = answer_for(m, m, "It ended its turn without writing to you.")
+    return m, [answer, autosave(m), None if m.busy else look_at_mail(m.number, m.mail), upkeep, told, paid]
+
+
+@update.on(Shortened)
+def on_shortened(m: Chat, msg: Shortened) -> Chat:
+    return m.add(Entry("info", f"old turns became a summary: about {msg.before:,} → {msg.after:,} tokens. All of it "
+                               "stays here, and the assistant can search it"))
+
+
+@update.on(WentOn)
+def on_went_on(m: Chat, _msg: WentOn) -> Chat:
+    return m.add(Entry("info", "it reached the requests of one stretch and goes on by itself"))
 
 
 @update.on(Compacted)
 def on_compacted(m: Chat, msg: Compacted):
     """The summary replaces the history sent to the model; the messages on screen stay."""
-    i, o = msg.tokens
-    _, price_in, price_out = m.limits.get(m.model_name, (0, 0.0, 0.0))
+    i, o = msg.tokens[:2]
     before = m.context or i  # the request that wrote the summary carried the whole history
-    m = m.set(busy=False, history=msg.history, context=o, tokens=(m.tokens[0] + i, m.tokens[1] + o),
-              cost=m.cost + i * price_in + o * price_out)
+    m, paid = charge(m, msg.by or m.model_name, msg.tokens)
+    m = m.set(busy=False, history=msg.history, context=o, tokens=(m.tokens[0] + i, m.tokens[1] + o))
     note = f"conversation compacted: {before:,} → about {o:,} tokens of context\n\n{msg.summary}"
-    m = m.add(Entry("info", note))
-    return m, [autosave(m), look_at_mail(m.number, m.inbox)]
+    m, answer = flush(m.add(Entry("info", note)))
+    if not m.busy:
+        m, answer = wake(m)
+    return m, [answer, autosave(m), None if m.busy else look_at_mail(m.number, m.mail), paid]
 
 
 @update.on(Failed)
 def on_failed(m: Chat, msg: Failed):
     """The failed turn stays in the history, so "what went wrong?" has an answer."""
-    m = m.add(Entry("error", msg.error)).set(busy=False, token=None, history=msg.history or m.history,
-                                             failed=msg.error != STOPPED, **look(m.root))
+    i, o = msg.tokens[:2]
+    m.outbox.held = True
+    m, paid = turn_over(m, msg)
+    m = m.add(Entry("error", msg.error)).set(busy=False, token=None, over="", history=msg.history or m.history,
+                                             failed=msg.error != STOPPED, tokens=(m.tokens[0] + i, m.tokens[1] + o),
+                                             limited=msg.limit,
+                                             **look(m.root))
     m = settle_agents(m)
     m = traced(m, Traced(msg.run, "error", "the turn ended", msg.error))
-    return m, autosave(m)
+    looped = m.loop is not None
+    m = run_stopped(goals_ended(m, "the turn failed"), "the turn failed")
+    how = f"It did NOT finish, it {msg.error}." if msg.limit else f"It failed: {msg.error}"
+    m, told = answer_for(m, m, "The user stopped it." if msg.error == STOPPED else how)
+    return m, [autosave(m), look_at_mail(m.number, m.mail) if looped and m.loop is None else None, told, paid]
 
 
 # ---------------------------------------------------------------- sub-agents, background commands, other chats
 
+update.on(Delivered)(delivered)
 update.on(Traced)(traced)
 update.on(TaskAssigned)(assigned)
-update.on(TaskStep)(stepped)
-update.on(TaskDetached)(detached)
+update.on(TaskSaid)(agent_said)
 update.on(TaskEnded)(ended)
+update.on(NewTask)(job_wanted)
+update.every(LOOK_REPORTS, when="reporting")(bring_reports)
 update.on(CommandSeen)(command_seen)
 update.every(COMMAND_POLL, when="commands_running")(look_at_commands)
+update.on(GoalMet)(goal_met)
+update.on(LoopSaid)(loop_said)
+update.every(LOOK, when="looping")(look_at_loops)
+update.on(Reviewed)(reviewed)
+update.on(Fetched)(fetched)
 update.on(WhoIsOpen)(who_is_open)
+update.on(NewChat)(chat_wanted)
+update.on(LookAtTerminal)(look_at_terminal)
+update.on(ShellReady)(shell_ready)
+update.on(CommandOver)(command_over)
+update.on(ArchiveChat)(archive_wanted)
+update.on(RenameChat)(rename_wanted)
+update.on(LookAtTasks)(look_at_tasks)
+update.on(WhoWorks)(who_works)
+update.on(Reported)(reported)
 update.on(Mailed)(mailed)
 update.on(MailWaiting)(mail_waiting)
 
@@ -221,21 +396,26 @@ update.on(MailWaiting)(mail_waiting)
 
 @update.on(Ask)
 def on_ask(m: Chat, msg: Ask):
-    aid = m.ask_seq + 1
-    return m.set(ask_seq=aid, asks=m.asks + ((aid, msg),)), request_dialog(aid, msg)
+    aid, msg = m.ask_seq + 1, naming_chats(m, msg)
+    return m.set(ask_seq=aid, asks=m.asks + ((aid, msg),)), request_dialog(m, aid, msg)
 
 
 # ---------------------------------------------------------------- cmd replies
 
 
-@update.on(ModelsLoaded)
-def on_models(m: Chat, msg: ModelsLoaded) -> Chat:
-    return m.set(models=msg.models, limits=msg.limits)
-
-
-@update.on(ModelsFailed)
-def on_models_failed(m: Chat, msg: ModelsFailed) -> Chat:
-    return m.add(Entry("error", f"could not list the models ({msg.error}); using the built-in list"))
+update.on(ModelsLoaded)(models_loaded)
+update.on(ModelsFailed)(models_failed)
+update.on(Unsaved)(unsaved)
+update.on(HomeLoaded)(home_loaded)
+update.on(OpenSeen)(open_seen)
+update.on(OpenLoaded)(open_loaded)
+update.every(RESUME_EVERY, when="resuming")(resume_next)
+update.every(KEEP_EVERY, when="shelved")(keep_now)
+update.on(Machine)(looked)
+update.on(ServerStopped)(server_stopped)
+update.every(LOOK_EVERY, when="machine_shown")(look_again)
+update.on(Recording)(recording)
+update.on(Heard)(heard)
 
 
 @update.on(SessionLoaded)
@@ -244,19 +424,27 @@ def session_loaded(m: Chat, msg: SessionLoaded):
     there = next((t for t in m.talks if t.session == msg.id), None)
     if there is not None:
         return open_chat(m, there.number)
-    root = Path(msg.root) if msg.root and Path(msg.root).is_dir() else m.root
+    if m.shelf is not None and not m.shelf.claim(msg.id):
+        return m.add(Entry("error", "this conversation is open in another window"))
+    root = Path(msg.root) if msg.root and Path(msg.root).is_dir() else m.project
+    tree = Path(str(msg.setup.get("tree", "")))
+    root = tree if project_of(tree) == root and tree.is_dir() else root
     m = moved_to(m, root) if blank(m) else new_talk(m, root)
-    entries = tuple(Entry(**{k: e[k] for k in SAVED_FIELDS if k in e}) for e in msg.entries)
-    note = Entry("info", f"conversation `{msg.id}` resumed ({len(entries)} messages)")
-    tokens = msg.usage.get("tokens") or (0, 0)
-    return m.set(entries=entries + (note,), history=msg.history, session=msg.id, scroll=0, title=msg.title,
-                 tokens=(int(tokens[0]), int(tokens[1])), context=int(msg.usage.get("context") or 0),
-                 cost=float(msg.usage.get("cost") or 0.0), plan=msg.plan)
+    note = Entry("info", f"conversation `{msg.id}` resumed ({len(msg.entries)} messages)")
+    return m.set(**restored(m, msg)).add(note)
 
 
 @update.on(SessionFailed)
 def session_failed(m: Chat, msg: SessionFailed) -> Chat:
     return m.add(Entry("error", f"could not open the conversation: {msg.error}"))
+
+
+update.on(TreeMade)(tree_made)
+update.on(TreeKept)(tree_kept)
+update.on(Archived)(archived)
+update.on(NotSaved)(not_saved)
+update.on(UsageLoaded)(usage_loaded)
+update.on(UsedNow)(used)
 
 
 @update.on(SetLook)
@@ -282,6 +470,7 @@ update.key(TERMINAL_KEY)(cmd_terminal)  # the shell never gets this key: it come
 
 
 update.key(FILES_KEY)(cmd_files)
+update.key(BOARD_KEY)(cmd_board)
 update.key(FOCUS_KEY)(cmd_focus)
 update.key(DEBUG_KEY)(cmd_debug)
 update.key("e", when="file_marked")(edit_marked)  # before the explorer's own, which starts $EDITOR
@@ -294,13 +483,11 @@ update.mount(files_path, explorer_update, when="tree_shown")
 @update.key("ctrl+r")
 def toggle_latest_raw(m: Chat) -> Chat:
     """Show or hide the latest answer exactly as it was received (other messages: click the bullet)."""
-    for i in range(len(m.entries) - 1, -1, -1):
-        if m.entries[i].role == "assistant":
-            return toggle_raw(m, i)
-    return m
+    i = latest(m.entries, "assistant")
+    return m if i is None else toggle_raw(m, i)
 
 
-@update.on(Scroll)
+@update.on(Scroll, unless="covered")
 def on_scroll(m: Chat, msg: Scroll) -> Chat:
     return m.set(scroll=max(0, m.scroll - msg.delta * 3))
 
@@ -309,6 +496,9 @@ def on_scroll(m: Chat, msg: Scroll) -> Chat:
 
 
 def cancel_run(m: Chat) -> Chat:
+    m.outbox.held, m.outbox.interrupted = True, False
+    m = goals_ended(m, "you stopped them")  # here: the turn may have just ended well, and the next would begin
+    m = run_stopped(m, "you stopped it")
     if m.token is None:  # compacting: there is no stream to stop, so just drop the answer when it comes
         return new_run(m).set(busy=False).add(Entry("info", "stopped"))
     m.token.cancel()  # side effect on purpose: stops the stream in progress
@@ -321,17 +511,36 @@ update.key("ctrl+c", when="busy")(cancel_run)  # not busy: ctrl+c is the App's q
 @update.key("ctrl+o")
 def toggle_latest_thinking(m: Chat) -> Chat:
     """Open/close only the latest thinking (the others: click the header)."""
-    for i in range(len(m.entries) - 1, -1, -1):
-        if m.entries[i].role == "thinking":
-            return toggle_entry(m, i)
-    return m
+    i = latest(m.entries, "thinking")
+    return m if i is None else toggle_entry(m, i)
 
 
-update.key("f2", when="idle")(cmd_settings)
+update.key("f2")(cmd_settings)
+update.key("ctrl+p")(open_palette)  # instead of the App's own, which knows only the keys
 update.key("ctrl+n")(cmd_new)
 update.key("ctrl+g")(cmd_chats)
+update.key("alt+a")(cmd_home)
+update.key(SIDE_CHAT_KEY)(cmd_side)
+update.key(SEND_KEY)(send_now)
+update.key("alt+l")(cmd_look)
+update.key(CONTINUE_KEY)(keep_going)
 update.key("alt+up")(previous_chat)
 update.key("alt+down")(next_chat)
+update.key("alt+p")(cmd_project)
+for section, row, key in ((PROVIDERS, "", "alt+c"), (VARIABLES, "", "alt+v"), (TOOLS, "new server", "alt+s"),
+                          (RULES, "hooks this", "alt+h"), (RULES, "", "alt+i")):
+    update.key(key)(partial(open_settings, section=section, row=row))
+update.key("alt+n")(cmd_memory)
+update.key("alt+e")(pick_file)
+update.key("alt+r")(cmd_voice)
+update.key("alt+m")(partial(run_option, name="model"))
+update.key("alt+o")(show_pasted)
+update.on(Click)(marker_clicked)  # in the field of the conversation or of the window over it
+
+
+@update.on(Chosen)
+def option_chosen(m: Chat, msg: Chosen):
+    return update(m, Key(msg.key))
 
 
 @update.key("f4")
@@ -339,7 +548,7 @@ def toggle_chats(m: Chat):
     return setting_changed(m, Change("chats", not m.prefs.chats))
 
 
-@update.key("shift+tab", when="idle")
+@update.key("shift+tab")
 def switch_mode(m: Chat):
     return None if menu_items(m) else next_mode(m)  # None: the open menu takes it (it moves up)
 
@@ -366,7 +575,7 @@ def browse(m: Chat, step: int) -> Chat:
     pos = (len(m.prompts) if m.hist_pos < 0 else m.hist_pos) + step
     if pos >= len(m.prompts):
         return m.set(hist_pos=-1, draft=m.draft.clear())
-    return m.set(hist_pos=max(0, pos), draft=m.draft.set_text(m.prompts[max(0, pos)]))
+    return m.set(hist_pos=max(0, pos), draft=m.draft.recall(m.prompts[max(0, pos)]))
 
 
 @update.on(Key)

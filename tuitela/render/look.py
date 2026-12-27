@@ -36,7 +36,7 @@ class Defaults:
     """The default look of each widget that has several; a widget's own option wins over it."""
 
     tabs: TabsLook = "line"  # Tabs(look=)
-    input: InputLook = "plain"  # Input(look=)
+    input: InputLook = "plain"  # Input(look=), Select(look=)
     progress: ProgressLook = "bar"  # Progress(look=)
     spinner: SpinnerKind = "dots"  # Spinner(kind=)
     grid: TableGrid = "header"  # Table(grid=)
@@ -110,7 +110,7 @@ class Look:
 
     @property
     def input(self) -> InputLook:
-        """The look of `Input`: "plain" (the default), "box", "underline" or "filled"."""
+        """The look of `Input` and `Select`: "plain" (the default), "box", "underline" or "filled"."""
         return _defaults.input
 
     @property

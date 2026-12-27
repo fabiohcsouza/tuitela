@@ -62,20 +62,6 @@ def truncate(s: str, width: int, ellipsis: str = "…") -> str:
     return "".join(acc) + ellipsis
 
 
-def _hard_cut(s: str, a: int, b: int, width: int) -> int:
-    """Index where to cut s[a:b] to fit in `width` columns (at least 1 character)."""
-    used = 0
-    pos = a
-    for c, w in clusters(s[a:b]):
-        if used + w > width and pos > a:
-            break
-        used += w
-        pos += len(c)
-        if used >= width:
-            break
-    return pos
-
-
 def _rstrip(s: str, a: int, b: int) -> tuple[int, int]:
     while b > a and s[b - 1].isspace():
         b -= 1
@@ -127,14 +113,25 @@ def _wrap_paragraph(s: str, para: str, base: int, width: int) -> list[tuple[int,
 
 
 def _cut_long(s: str, a: int, b: int, width: int, out: list[tuple[int, int]]) -> tuple[int | None, int, int]:
-    """A word s[a:b] wider than a line is cut into full lines, added to `out`. Returns the line its rest starts:
-    (start, end, width), or (None, 0, 0) when nothing is left."""
+    """A word s[a:b] wider than a line is cut into full lines, of at least one character, added to `out`. Returns the
+    line its rest starts: (start, end, width), or (None, 0, 0) when nothing is left. The word is walked once: one of
+    100,000 characters measured again for each line takes seconds."""
     rest = str_width(s[a:b])
-    while rest > width:
-        cut = _hard_cut(s, a, b, width)
-        out.append((a, cut))
-        a = cut
-        rest = str_width(s[a:b])
+    cells = clusters(s[a:b]) if rest > width else []
+    pos, used = b - sum(len(c) for c, _ in cells), 0  # the end of the line being filled (past the zero-width
+    for c, w in cells:  # characters that start the word, which are in no cell) and its width
+        if used + w > width and pos > a:
+            out.append((a, pos))
+            a, rest, used = pos, rest - used, 0
+        if rest <= width:
+            break
+        used += w
+        pos += len(c)
+        if used >= width:
+            out.append((a, pos))
+            a, rest, used = pos, rest - used, 0
+            if rest <= width:
+                break
     return (a, b, rest) if a < b else (None, 0, 0)
 
 

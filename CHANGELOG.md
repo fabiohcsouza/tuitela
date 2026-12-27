@@ -5,8 +5,233 @@ change in any minor version.
 
 ## [Unreleased]
 
+### Security
+- Chat: on Linux, saving a document writes into the folder it checked, even when another program swaps that folder
+  for a link at that moment.
+- Chat: the commands you allowed in the settings skipped the question also in a turn another chat started. They ask
+  again there; only a turn that a message of Home starts in a chat it opened has them, as before.
+
 ### Added
-- A documentation site: install, tutorials, guides and a page for each component, with pictures drawn from the code.
+- A documentation site: install, tutorials, guides and a page for each component, with pictures drawn from the code. It has an About page,
+  and the README and PyPI link to it.
+- Chat: a background task that an agent starts has the files it edits (`files` of `run_in_background`): it writes no
+  other with the file tools, and the assistant and the other tasks do not write them while it runs. Two tasks with files
+  that cross do not both start. A task you start with `/bg` has no such list. Commands of the shell are not checked.
+- Chat: a Prompts section in the settings (`/prompts`) with the texts the chat tells a model. The instructions of the
+  agents, of the side chat, the summaries, `/tidy`, `/goals`, `/loop` and a text for each permission mode are yours to
+  edit, compare with the original and put back; what protects you is shown as fixed. An update never erases yours and says
+  when the original changed. An empty text of yours for an agent now stops the turn and says so, where the original was
+  used in silence.
+- `Select(look=, label=)`, as in `Input`: "box" draws its own border with the label as the title, and "underline" and
+  "filled" write the label before the value. A `Panel` around a `Select` for the border is no longer needed.
+- Chat: the assistant writes documents (a plan, a report, a script): one line in the conversation, the whole text on the
+  whiteboard (`f9`), with a part of it to select and answer, Source, Copy and Save…. Nothing is a file of the project until you
+  save it, and a file already there is replaced only after you confirm.
+- Chat: a tasks pane beside the conversation, opened by `/tasks`, the `tasks` count above the field or the Tasks line of
+  the side panel. It has a card for each sub-agent, background task and command that runs, and for the loop and the
+  goals, with a button that stops it. A card opens to what was asked, what it is doing and what came of it. Stop all
+  tasks asks first, and what finished is folded at the bottom.
+- Chat: background tasks. `/bg <task>` gives work to a sub-agent (`/bg reviewer review the last commit` names it) and
+  the conversation goes on; the assistant and Home start them too, up to four at once. They are in the tasks pane and
+  not in the list of chats, their report enters the conversation at the end, and a button turns one that ended into a
+  chat. Agents start at most ten until you write again. The answer of the assistant no longer waits for a sub-agent in
+  the background.
+- Chat: a click on a paste or quote marker, or `alt+o`, shows its text; in a message already sent, it shows the message
+  as it was sent.
+- Chat: the list of chats, "Handed out" and the chat finder (`ctrl+g`) show how many steps of its plan each chat has
+  done ("Working 3/7"), and Home hears it when it asks how its tasks are going.
+- Chat: a command that only does the work of a file tool (`cat` on a file, `sed -i`, `echo`, `tee` or a heredoc into
+  one, a script inside the command) is refused, and the assistant is told which tool to use.
+- Chat: Changes also shows the files a command changed, in a git repository.
+- Chat: while you read further up in the conversation, a button at the bottom, in the middle, goes back to the end.
+- Chat: a chat that edits a project where another one is working goes on in a git worktree of its own, with the changes
+  that were not committed. Closing the chat removes it when there is nothing new in it.
+- Chat: another agent can answer in a chat, over the Agent Client Protocol: Codex, Antigravity or any program that
+  speaks it, added in `alt+c`. It asks before it writes and runs, and the mode of the chat decides.
+- `App(select_menu=[("Reply", reply)])` shows buttons beside a text selected with the mouse; each calls
+  `reply(model, selected)`, with the text and the path of its widget (`Selected`). A drag also selects in the editor.
+- `Modal(side="right")` puts the window at an edge.
+- Chat: a text selected in the conversation, the terminal, a file or an artifact has two buttons. Reply puts it in the
+  field as a marker that says where it came from; Ask in side chat asks about it apart.
+- Chat: the side chat (`alt+q`) answers about the conversation while the assistant works. It only reads, and the
+  assistant does not see it.
+- Chat: "From Claude Code", in the settings, brings your agents, skills and rules of `~/.claude` and `~/.agents`. You see
+  the whole text of each one and keep those you accept.
+- Chat: `/usage` reports tokens and cost by day, week, month, conversation, project, model and block of five hours, and
+  the side panel shows the totals of today and of the open block. It takes the place of `/tokens`.
+- Chat: `/tidy` also reads the conversation of Home, and goes on in a long conversation from where it stopped.
+- Chat: Home reads, searches and edits files and runs short commands in the projects you have opened, under the
+  guards of each one, and hands out only the long tasks. In a turn another chat started these are `read-only`,
+  and each read of a project and every command asks you first, for that call alone.
+- Chat: a long task goes on by itself past the requests of one stretch (100), up to what a task may spend ($5.00 or 20
+  million tokens), all set in the settings. A limit keeps the conversation, says which it was and offers Continue
+  (`alt+k`); Home hears that the task did not finish. It replaces the limit of 50 requests, shared with the sub-agents.
+- Chat: a tool that fails goes back to the model with the reason, and the turn ends only when the same call keeps failing
+  the same way. `write_file` makes the folders it misses. A turn that fails keeps all it did.
+- Chat: the agents are reminded by the app of a list of steps left behind, and sub-agents that write keep one of
+  their own. The default instructions say when to keep a list, to use the file tools, to take a worktree when another
+  agent works in the project, and to say what was checked. The list no longer stands still: a step is updated by the
+  number the model sees.
+- Chat: that reminder waits while Home waits for a chat it opened, and does not come after a limit. The numbers of the
+  list stay the ids after a step is removed. In a turn another chat started, each call of Home to an MCP server asks
+  first. After a limit, only you give the task another one: messages of other chats and the end of a command wait. A
+  sub-agent you write to has the limits of the settings.
+- The chat has read rules by path (deny, ask or allow) for its file tools and for the files a command names, in every
+  mode and for sub-agents. `.env`, keys and `~/.ssh` are denied from the start; `.env.example` is not. The settings
+  (Permissions) list them and add or remove yours.
+- `Autocomplete(lines=)` with a `Field(multiline=True)` is a message field that grows with its text: shift+enter,
+  alt+enter or a backslash before enter start a new line, and enter still sends.
+- The chat takes messages while the agent works: enter queues them, they go with its next request, and each can be
+  edited or removed. `alt+g` (Send now) interrupts the answer, but never a tool that is running.
+- The chat goes home with `alt+a` also from the settings, the chat of a sub-agent and the terminal, and the footer
+  shows the key.
+- The chat example brings back the open chats when it opens again, and the agents it cut go on, without running again
+  what may have run. A setting can ask first, or have them wait. Messages that were waiting come back held.
+- In the chat, a `@` mention follows the read rules, and the keys in the files it attaches are masked. The commands you
+  allowed also run in the messages of Home to a chat it opened, and the branch shows in a git worktree.
+- Chat example: the assistant and Home answer about the chat itself. A read-only tool, `app_help`, gives them the
+  shortcuts, commands, settings as they are now, permission modes, where the files are and the chapter of the README.
+- `fx.menu(by=)` opens a menu next to a widget, `current=` marks an item, and `MenuItem(label, checked=)` is a switch
+  that leaves the menu open, for picking several.
+- `fx.pick_look()` is the look dialog of the gallery, for any app: the theme, the borders and the look of each widget,
+  applied at once. `more=` adds settings of your own.
+- Chat: what Home sends, in a turn you started, to a chat it opened keeps the mode of that chat, up to the one you
+  chose for the chats Home opens.
+- Chat: Home names the chats it opens with a short title and can rename them; a name you give stays.
+- `fx.choose(keys=)` adds keys of your own to a choice, each with its `callback(model, key)`.
+- Chat: an `edit` permission mode, which writes files without asking and asks before commands. A chat that Home opens
+  for a task that changes files starts in it, or in the mode you choose in the settings, and says so.
+- Chat: `shift+tab` changes the mode at any time, also while the agent works or asks for a permission.
+- `fx.focus_next()` and `fx.focus_previous()` move the focus as tab and shift+tab do.
+- With `App(select=True)` a drag selects and copies the output of a `Terminal`, unless its program asked for the mouse.
+  `TerminalState.busy` says that a program runs in the shell, and `screen.text()` gives all the output that is kept.
+- `Markdown(on_run=)` puts a ▶ on the blocks of shell commands, which gives the command to your function. Their long
+  lines wrap, so all that would run is in sight.
+- A warning, a log or the error of a thread no longer lands over the screen: what Python writes to stderr while an app
+  runs is shown when it closes.
+- `update.mount(sub, when=, takes_keys=True)`: a page that covers the others takes every key while it applies.
+- Chat: the settings have **Permissions**, where you list tests, builds, `git status` and `git log` that run without
+  asking, for this project or every project; and, in **Model**, a fast model (summaries and `/tidy`), one for the
+  sub-agents and one for the chats Home opens.
+- Chat: each conversation has its own model, thinking and tools, picked in a row under the field, and each sub-agent its
+  own model, picked by you (`/agents`) or by the assistant when you ask.
+- Chat: a tab for each conversation, with `×` and `+`. The list on the left has the sub-agents under their conversation
+  and how many conversations are in each state.
+- Chat: a row over the field with the permission mode, the cost, the time and buttons for the changes, the plan, the
+  tasks and the panels; the plan as a list with the time of the current step; and under each answer its model, its time
+  and its speed.
+- Chat: every question of the assistant also takes an answer you write, besides its options.
+- Chat: `alt+r` writes down what you say, with OpenAI or Groq.
+- Chat: the side panel has what fills the context, the MCP servers that connected, the files the assistant made, the
+  servers running in the project with a button to stop them, and the CPU, the memory and the disk.
+- Chat: your own agents, skills and rules, on in every project or in some, written in the editor of the chat. The
+  instructions of the assistant and of the sub-agents it starts with can be changed too.
+- Chat: skills from a git repository, read whole before you accept them, and off until you turn them on.
+- Chat: the assistant can answer with artifacts: tables, charts, diagrams, drawings and buttons made of components of
+  tuitela. `f9` opens a whiteboard with the last version of each.
+- Chat: a ▶ on the commands of an answer runs them in your terminal (`f3`), and the assistant can read that terminal and
+  wait for the command to end. It cannot type there, and the tools under the field turn the reading off. When a command
+  started with ▶ ends, the assistant goes on from its output.
+- Chat: `alt+l` changes the look (theme, borders, tabs, fields, spinner), which is kept between runs.
+- Chat: Home archives the chats it opened, when you ask.
+- Chat: it opens in Home. Home hears of every task it gave: when the chat ends without writing back, fails or is closed
+  in the middle, the app tells it, and an answer that was cut is saved as far as it went. The lists show an agent that
+  gives no sign for three minutes, and Home can say how each task is going.
+- Chat: short commands that only read the project (`ls`, `cat`, `grep`, `cd`…) run without asking in `read-only`. The
+  agents are told to keep their commands short.
+- Chat: a paste of more than 3 lines or 800 characters shows in the field as a marker, `[Pasted text #1 +120 lines]`, and
+  the agent gets all of it, with its line breaks. Deleting the marker deletes the paste; undo and `↑` bring it back.
+- Chat: "archive" in `ctrl+p` takes chats and projects off the lists, and "bring back" returns them.
+- Chat: the settings (`f2`) are a window with sections and a search, and come back where they were after a file they opened.
+- Chat: `ctrl+p` lists every option by subject, each with its key. It had only the help, the theme and quit. The `/`
+  menu keeps what acts on the conversation and the agent; the configuration, the projects, the files, the panes and the
+  theme are in `ctrl+p`, with keys such as `alt+p` (project), `alt+c` (providers) and `alt+m` (model).
+- Chat: `alt+c` adds a provider (OpenRouter, Anthropic, OpenAI, DeepSeek, Groq, Ollama or any address compatible with
+  the API of OpenAI or of Anthropic) in a form that asks for its key and keeps it, readable only by your user. `/model`
+  lists the models of all of them, and the next chat starts with the one picked last.
+- Chat: `alt+v` keeps tokens and settings for the commands of the agent, each with a description that tells it when to
+  use them. A secret goes only to a command that names it, after you allow it, in every permission mode, and is masked in
+  what that command prints. With bubblewrap (Linux), commands do not see the folder with your keys.
+- Chat: rules that hold in every permission mode. Keys in files, pages, output and messages are masked before the model
+  reads them, `git push`, `sudo` and the like always ask, and an agent that repeats itself is told so.
+- Chat: `alt+s` adds MCP servers, each one off until you turn it on for a project.
+- Chat: `alt+h` opens a Python file of Pydantic AI hooks, which run around the tools of the agents and can refuse a
+  call. `alt+i` opens your own instructions. Both are for every project or for one, and stay out of the
+  repository.
+- Chat: `/memory` has a second notebook, read in every project, and can write, edit, archive and bring back a note. The
+  assistant asks before it writes a note for every project, in every permission mode.
+- Chat: `/tidy` reads the conversations that ended and proposes notes to write, merge or archive, in a list to accept or
+  refuse. A setting makes it read them by itself.
+- Chat: a conversation no longer fills the window of the model: old turns become a summary on their own, and the
+  assistant can search all that was said.
+- Chat: `/goals` lets the assistant go on by itself through a list of goals, up to a number of turns and of dollars, in
+  the permission mode you choose for it.
+- Chat: a sub-agent is a chat, in a window over the conversation: what it was asked, thought, ran and answered, and a
+  field to write to it, while it works or after. The assistant can start one with a copy of the conversation.
+- Chat: `/loop 5m prompt` runs a prompt now and again every so often. Without an interval the assistant chooses when,
+  and it ends by itself, at a limit or with `/loop stop`.
+- Chat: `alt+a` goes to Home, a chat that is always there, apart from the projects. It keeps what was said between uses,
+  and hands tasks to chats it opens in your projects, or in a general folder (`~/.config/tuitela-chat/general`), whose
+  answers come back to it. Its side panel has the state of each task.
+- Chat: a message from another chat that nobody read is kept when the app closes.
+- Chat: the prices of the Claude models of Anthropic, so the cost and the dollar limit of `/goals` work with them. What
+  comes from the cache of a provider counts at its own price.
+
+### Changed
+- `Select` follows the library look (`look.input`), like `Input`. With the default, "plain", it shows the value and the
+  arrow with no `$surface` block and starts at its first column; `look="filled"` paints the block.
+- Chat: the Goals, Loop, Sub-agents and Background sections of the side panel are one Tasks line, which opens the tasks
+  pane, and `/tasks` shows that pane in place of a search.
+- Chat: the assistant and Home do the short work themselves, and hand out only what is long or can go on apart.
+- The widgets under a `Modal`, or an `Align(backdrop=True)`, take no focus, keys or clicks while it is there, without
+  `fx.push`.
+- In a `Modal`, the arrows, pgup, pgdn, home and end that nothing else takes scroll its `Viewport`.
+- A `Viewport(anchor="bottom")` that scrolls by itself stays where the reader scrolled to when content is added.
+- A `Switch` or `Checkbox` without a label shows the focus on its mark.
+- Chat: the terminal (`f3`) and the debug pane (`f8`) open under the field, also in focus mode, where they were out of
+  place.
+- Chat: on Python 3.15 it opens in under a second, and loads the libraries of the agent after the first screen.
+- Chat: the panels, the messages and the field line up, the side panel leaves out the sections with nothing to show,
+  and the welcome card goes away with the first message.
+
+### Fixed
+- `Markdown`: a long line in a fenced code block wraps instead of being cut at the edge.
+- Chat: with two sub-agents of the same name at work, only the one that asked you something says it needs you.
+- Chat: a saved message with something that is not text (a damaged or hand-edited file) no longer breaks the
+  search of past conversations.
+- A click on a `Clickable` was lost when the model had changed since the last frame: in the chat, a link such as the
+  `tasks` count could ignore the mouse.
+- An `Input` or `Select` with the "box" look drew nothing where it gets a single row (`Autocomplete`, `Finder`, a cell of
+  `Table`, the ":" line of the editor). It shows without the border there.
+- `Markdown`: a text of many `[`, one very long word, a very wide table cell or a table with many empty columns froze the
+  screen for seconds or minutes. A link whose text has a bracket in it, as `[x [y](url)`, now links only `y`.
+- A dialog that opened over another, from a message the screen under them took, showed the text of the first and sent the
+  answer to the second, or ended the app when they were of different kinds. In the chat, two requests of agents at the
+  same time could show one command and allow the other.
+- A text of several lines pasted in a terminal keeps its line breaks: most terminals send them as `\r`, and a field
+  showed the text in one line, with `␍` in place of each break.
+- A selection made with the mouse no longer ends the app with an `IndexError` when the terminal gets smaller.
+- Chat: the conversations show about two seconds after the app opens. They waited for all the libraries of the agent,
+  more than ten seconds; now their text comes first and their history a few seconds later.
+- Chat: your keys and the secrets of `alt+v` are masked by value in what the tools give the model, in your messages,
+  notes and goals, and in the files you attach, also when they have no known shape.
+- Chat: a file attached with `@` that is cut says how much of it went, and a request shows the characters that do not
+  show as their codes.
+- Chat: a conversation that cannot be saved says so, also when the app closes. Before, it failed in silence.
+- Chat: notes that give orders to the model or hide text are neither written by the assistant nor read by it.
+- Chat: `tree -L +9` and `du -d 0x9` ask before running, as other depths past the limit do.
+- Chat: the window of a sub-agent scrolls with the wheel, the keys and its scrollbar; the wheel scrolled the
+  conversation behind it, also with the settings open. It stays put while the sub-agent writes, and closing it gives
+  the focus back to where it was.
+- alt+enter is read as `alt+enter` also in terminals without the kitty protocol.
+- `Tester.tick()` also fires the timers of the screens under a dialog, as the App does.
+- Chat: the permission dialog shows the whole command: a long line was cut without a sign.
+- Chat: the permission dialog of a write shows what it changes, with line numbers, or why it cannot. A file that changes
+  while you read is not written.
+- A child with `grow` keeps its `min_height` (`min_width` in a row) when there is little room.
+- The buttons of `fx.choose` go to another line when the terminal is too narrow for them.
+- A `Form` taller than the `Viewport` around it scrolls to the field with the focus.
+- Editors and type checkers find `ListGroup` in `from tuitela import ListGroup`.
 
 ## [0.3.12] - 2026-12-23
 
@@ -113,7 +338,7 @@ change in any minor version.
 
 ### Added
 - A skill for AI coding agents that write apps with tuitela, in `skills/tuitela/`: which widget, layout or effect to
-  use for each case, the patterns and the mistakes to avoid. Install it with `npx skills add oornnery/tuitela`.
+  use for each case, the patterns and the mistakes to avoid. Install it with `npx skills add fabiohcsouza/tuitela`.
 - `Finder` and `fx.find`: `ListGroup` headers among the items, as in a `List`. They show until something is typed.
 
 ### Changed
@@ -542,13 +767,13 @@ The new API: the model stays immutable and the widgets wire themselves.
 - First version: Elm-style App, diff rendering, widgets as classes, the demo gallery, the chat example, and the
   pomodoro, explorer and monitor examples.
 
-[0.2.0]: https://github.com/oornnery/tuitela/compare/v0.1.1...v0.2.0
-[0.1.1]: https://github.com/oornnery/tuitela/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/oornnery/tuitela/compare/v0.0.7...v0.1.0
-[0.0.7]: https://github.com/oornnery/tuitela/compare/v0.0.6...v0.0.7
-[0.0.6]: https://github.com/oornnery/tuitela/compare/v0.0.5...v0.0.6
-[0.0.5]: https://github.com/oornnery/tuitela/compare/v0.0.4...v0.0.5
-[0.0.4]: https://github.com/oornnery/tuitela/compare/v0.0.3...v0.0.4
-[0.0.3]: https://github.com/oornnery/tuitela/compare/v0.0.2...v0.0.3
-[0.0.2]: https://github.com/oornnery/tuitela/compare/v0.0.1...v0.0.2
-[0.0.1]: https://github.com/oornnery/tuitela/releases/tag/v0.0.1
+[0.2.0]: https://github.com/fabiohcsouza/tuitela/compare/v0.1.1...v0.2.0
+[0.1.1]: https://github.com/fabiohcsouza/tuitela/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/fabiohcsouza/tuitela/compare/v0.0.7...v0.1.0
+[0.0.7]: https://github.com/fabiohcsouza/tuitela/compare/v0.0.6...v0.0.7
+[0.0.6]: https://github.com/fabiohcsouza/tuitela/compare/v0.0.5...v0.0.6
+[0.0.5]: https://github.com/fabiohcsouza/tuitela/compare/v0.0.4...v0.0.5
+[0.0.4]: https://github.com/fabiohcsouza/tuitela/compare/v0.0.3...v0.0.4
+[0.0.3]: https://github.com/fabiohcsouza/tuitela/compare/v0.0.2...v0.0.3
+[0.0.2]: https://github.com/fabiohcsouza/tuitela/compare/v0.0.1...v0.0.2
+[0.0.1]: https://github.com/fabiohcsouza/tuitela/releases/tag/v0.0.1

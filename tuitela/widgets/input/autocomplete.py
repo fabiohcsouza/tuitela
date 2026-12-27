@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable, Hashable, Sequence
 from typing import Any
 
-from ...core.keys import Click
+from ...core.keys import Click, Key
 from ...core.state import Field, Model
 from ...layout.box import Box
 from ...render.buffer import Buffer
@@ -21,11 +21,13 @@ from ...render.node import UNSET, Node, Text, Widget
 from ...render.style import Style, StyleLike
 from ...render.text import str_width
 from ..data.finder import rank
-from .field import Input
+from .field import Input, TextArea
 from .select import Dropdown
 
 MAX_ROWS = 6
 ACCEPT_KEYS = ("tab", "enter")
+NEWLINE_KEYS = ("shift+enter", "alt+enter")
+VERTICAL = {"up": -1, "down": 1}
 
 
 def _pair(item) -> tuple[str, str]:
@@ -194,6 +196,11 @@ class Autocomplete(Widget):
 
         Autocomplete(m.draft, suggestions=[("/help", "show help")], index=m.menu, query="/he", id="menu")
 
+    `lines=6` with a `Field(multiline=True)` makes it a message field: it grows with the text, wrapped, up to that
+    many lines and then scrolls. shift+enter, alt+enter, or a backslash before enter, start a new line; enter alone
+    goes on to `on_submit` or your update, and so do ↑ on the first line, ↓ on the last and both while
+    suggestions show. shift+enter needs a terminal with the kitty keyboard protocol.
+
     `keeps=("tab",)` keeps tab and shift+tab from moving the focus: they go to your update (to complete a
     suggestion you decide, say).
 
@@ -204,7 +211,7 @@ class Autocomplete(Widget):
     index in all the rows (the same however many rows show and however far the dropdown scrolled).
     """
 
-    __slots__ = ("columns", "dropdown_width", "index", "items", "keeps", "max_rows", "placeholder", "query",
+    __slots__ = ("columns", "dropdown_width", "index", "items", "keeps", "lines", "max_rows", "placeholder", "query",
                  "suggestions")
     default_focus = True  # drawn without an App, the field shows its cursor and the dropdown
 
@@ -212,7 +219,7 @@ class Autocomplete(Widget):
                  index: int = 0, query: str | None = None, placeholder: str = "", on_pick: Callable | None = None,
                  on_change: Callable | None = None, on_submit: Callable | None = None, value: Any = UNSET,
                  key: Hashable | None = None, max_rows: int = MAX_ROWS,
-                 dropdown_width: int | None = None, keeps: tuple[str, ...] = (), columns: bool = False,
+                 dropdown_width: int | None = None, keeps: tuple[str, ...] = (), columns: bool = False, lines: int = 1,
                  style: StyleLike = None, **layout) -> None:
         on = {"pick": on_pick, "change": on_change, "submit": on_submit}
         super().__init__(style, state=state, key=key, value=value, on=on, **layout)
@@ -227,14 +234,48 @@ class Autocomplete(Widget):
         self.dropdown_width = dropdown_width
         self.keeps = keeps
         self.columns = columns
+        self.lines = lines
 
     def _submits(self, msg: Any) -> bool:
         state = self.state
         shown = isinstance(state, AutocompleteState) and bool(state.showing(self.items))
         return getattr(msg, "name", None) == "enter" and "submit" in self.on and not shown
 
+    def _multiline(self, name: str | None) -> bool | None:
+        """Whether a key of a field of several lines is its own; None: decided as for one line."""
+        field = self.state
+        if self.lines <= 1 or not isinstance(field, Field):
+            return None
+        before = field.value[: field.cursor]
+        if name == "enter":
+            return before.endswith("\\") or ("submit" in self.on and not self.suggestions)
+        if name in NEWLINE_KEYS:
+            return True
+        if name == "tab":
+            return False
+        if name in VERTICAL:
+            rest = before if name == "up" else field.value[field.cursor :]
+            return "\n" in rest and not self.suggestions
+        return None
+
+    def _breaks(self, name: str | None) -> bool:
+        """Whether the key starts a new line of a field of several lines."""
+        if self.lines <= 1 or not isinstance(self.state, Field):
+            return False
+        return name in NEWLINE_KEYS or (name == "enter" and self.state.value[: self.state.cursor].endswith("\\"))
+
+    def _broken(self) -> Field:
+        """The field with a new line at the cursor; the backslash that asked for it goes."""
+        field = self.state
+        if field.selection is None and field.value[: field.cursor].endswith("\\"):
+            field = field.handle(Key("backspace"))
+        return field.handle(Key("enter"))
+
     def handles(self, msg: Any) -> bool:
         state = self.state
+        own = self._multiline(getattr(msg, "name", None))
+        if own is not None:
+            return own
         if self._submits(msg):
             return True
         if isinstance(msg, Click):  # with an AutocompleteState, a row picks and a click elsewhere closes the dropdown
@@ -242,7 +283,10 @@ class Autocomplete(Widget):
         return state.handles(msg, self.items) if isinstance(state, AutocompleteState) else state.handles(msg)
 
     def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
-        state = self.state
+        state, name = self.state, getattr(msg, "name", None)
+        if self._breaks(name):
+            broken = self._broken()
+            return broken, (("change", broken.value),)
         if self._submits(msg):
             return state, (("submit", state.value),)
         if not isinstance(state, AutocompleteState):
@@ -259,8 +303,14 @@ class Autocomplete(Widget):
         events = (("change", new.value),) if new.value != state.value else ()
         return new, events + ((("pick", new.value),) if picked else ())
 
+    def _area(self, field: Field) -> TextArea:
+        return TextArea(field, placeholder=self.placeholder, wrap=True, style=self.style)
+
     def _measure(self, max_w: int) -> tuple[int, int]:
-        return max_w, 1
+        if self.lines <= 1:
+            return max_w, 1
+        field = self.state if isinstance(self.state, Field) else self.state.field
+        return max_w, max(1, min(self.lines, self._area(field).measure(max_w)[1]))
 
     def _found(self) -> tuple[list[tuple[str, str]], int, str]:
         """(rows, marked row, typed text to highlight)."""
@@ -275,7 +325,10 @@ class Autocomplete(Widget):
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         field = self.state if isinstance(self.state, Field) else self.state.field
-        Input(field, placeholder=self.placeholder, style=self.style).pin(self.focused).render(buf, rect)
+        one = self.lines <= 1
+        drawn = Input(field, placeholder=self.placeholder, style=self.style) if one else self._area(field)
+        drawn.pin(self.focused).render(buf, rect)
+        rows = min(rect.h, self._measure(rect.w)[1])  # the suggestions go after the text, not the room given
         found, index, query = self._found() if self.focused else ([], 0, "")
         if not found:
             return
@@ -286,11 +339,11 @@ class Autocomplete(Widget):
             height = names.measure(width)[1]
             # a field in the lower half of the screen (a prompt, a command line) opens upward, as a shell does
             below = rect.y < buf.h // 2 or rect.y < height
-            buf.float(names, Rect(rect.x, rect.y + 1 if below else rect.y - height, width, height))
+            buf.float(names, Rect(rect.x, rect.y + rows if below else rect.y - height, width, height))
             return
         start = first_shown(index, self.max_rows)
         visible = found[start : start + self.max_rows]
         fit = max(str_width(a) + str_width(b) for a, b in visible) + 6
         width = min(buf.w, self.dropdown_width or max(rect.w, fit))
         menu = Dropdown(_Suggestions(visible, index - start, query, self._tag(), start), style=Text("").style)
-        buf.float(menu, Rect(rect.x, rect.y + 1, width, len(visible)))
+        buf.float(menu, Rect(rect.x, rect.y + rows, width, len(visible)))

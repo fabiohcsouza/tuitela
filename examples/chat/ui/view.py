@@ -7,7 +7,6 @@ from functools import partial
 from operator import itemgetter
 
 from tuitela import (
-    Autocomplete,
     Box,
     Clickable,
     Code,
@@ -17,6 +16,7 @@ from tuitela import (
     Fit,
     Footer,
     Header,
+    Layers,
     Markdown,
     Panel,
     Row,
@@ -28,69 +28,76 @@ from tuitela import (
     markup,
 )
 from tuitela.widget import Copies, Node
-from tuitela.widgets.terminal import Terminal
 
+from .bar import add_button, field_buttons, under_field
 from .bench.view import bench_view
+from .board.view import artifact_view, board_view
 from .chat_list import chat_list
-from .chats import cmd_chats, summary
 from .commands import (
     edited,
     menu_items,
     menu_query,
-    next_mode,
-    terminal_closed,
     toggle_entry,
     toggle_raw,
 )
 from .config import (
+    BOARD_KEY,
     BULLET,
+    CONTINUE_KEY,
     COPY_ICON,
     DEBUG_KEY,
     FILES_KEY,
     FOCUS_KEY,
+    HOME_KEY,
     ICON_ROOM,
     LOGO,
     MENU_ROWS,
-    NO_KEY,
     RAW_ICON,
     RESULT,
-    TERMINAL_KEY,
-    TERMINAL_ROWS,
     THINK_PREVIEW,
 )
 from .debug import debug_pane
 from .intro import intro_view
-from .mentions import MENTIONED
-from .sidebar import compact, sidebar
-from .state import Chat, Entry, counted
+from .pasted import PromptField, user_view
+from .queue import queue_rows
+from .running import tasks_view
+from .settings.view import settings_view
+from .side.view import side_view
+from .sidebar import sidebar
+from .state import ARTIFACT, RUNNING, Chat, Entry, compact, counted
+from .status import plan_box, status_row
+from .tabs import tabs
+from .talk import Talk
+from .terminal import run_here, terminal_pane
 from .tool_text import arguments, plain_args
+from .turns import keep_going
 
-FOOTER_KEYS = (("enter", "send"), ("/", "commands"), ("@", "file"), ("?", "help"), ("ctrl+c", "quit"),
-               ("ctrl+t", "theme"), ("shift+tab", "mode"), ("f2", "settings"), ("ctrl+n", "new chat"),
-               ("ctrl+g", "chats"), (FILES_KEY, "files"), ("f3", "terminal"), (FOCUS_KEY, "focus"),
-               (DEBUG_KEY, "debug"), ("ctrl+b", "panel"),
+FIELD_LINES = 8  # the message field grows up to these
+NEW_LINE_HINT = "ask something…  (\\ enter: new line)"
+FOOTER_KEYS = (("enter", "send"), ("ctrl+p", "commands"), ("@", "file"), ("?", "help"), ("ctrl+c", "quit"),
+               ("/", "agent"), ("ctrl+t", "theme"), ("shift+tab", "mode"), ("f2", "settings"), ("ctrl+n", "new chat"),
+               ("ctrl+g", "chats"), (HOME_KEY, "home"), (FILES_KEY, "files"), (BOARD_KEY, "whiteboard"),
+               ("f3", "terminal"), (FOCUS_KEY, "focus"), (DEBUG_KEY, "debug"), ("ctrl+b", "panel"),
                ("pgup/pgdn", "scroll"))  # esc: the line of a running answer shows it
 ALL_FROM = 130  # columns from which the list of chats fits beside the conversation and the side panel
 BESIDE_FROM = 110  # columns from which the files fit beside the conversation; under it they take its place
 FOCUS_WIDTH = 100  # columns of the conversation in focus mode, in the middle of a wider terminal
 TALK_SHARE, BENCH_SHARE = 2, 3  # how the conversation and the files share the width
 WIDE_FROM = 90  # columns (inside the margins) from which the header tells more and the side panel shows
-MODE_COLORS = {"read-only": "$success", "auto": "$warning", "full": "$error"}
 HIDDEN_BY = {"thinking": "thinking", "tool": "tools", "read": "tools"}  # message role: the preference that hides it
-SEP = ("  │  ", "$border")
+HOME_WELCOME = "This chat is always here, apart from your projects. Ask it to hand a task to one of them."
+SCROLL_BAR = 1  # column the conversation keeps for it: what is under the messages ends where they do
 STEPS = ("thinking", "tool", "read")  # agent steps: in compact mode they have no blank line between them
 
 
 def welcome(m: Chat):
-    with Panel(border_style="$secondary", padding=(0, 1), width=80):
+    with Row(), Panel(border_style="$secondary", padding=(0, 1), grow=1):
         yield markup(f"[bold $secondary]{LOGO}[/] Welcome to [bold]tuitela chat[/]!")
-        yield Text("")
-        yield markup("  [$muted]type[/] / [$muted]for commands and[/] ? [$muted]for help")
-        if not m.prefs.header:  # without the header, the state shows here
-            yield Text(f"  model: {m.model_name} · thinking: {m.effort} · permissions: {m.mode}", style="$muted")
-        yield Text(f"  folder: {m.root}", style="$muted")
-        if not m.ready:
-            yield Text(f"  {NO_KEY}", style="$warning")
+        with Box(padding=(1, 0, 0, 2)), Col():
+            yield markup("ctrl+p [$muted]every option ·[/] / [$muted]chat and agent ·[/] ? [$muted]help")
+            yield Text(HOME_WELCOME if m.home else f"folder: {m.root}", style="$muted")
+            if not m.ready:
+                yield Text(m.lack(m.model), style="$warning")
 
 
 def thinking_view(e: Entry, i: int, live: bool):
@@ -103,14 +110,6 @@ def thinking_view(e: Entry, i: int, live: bool):
     return Collapsible(Text("Thinking", style="italic $muted"), Text(e.text.strip(), style="italic $muted"),
                        open=e.open, summary=summary, on_toggle=toggle_entry, value=i, focusable=False,
                        id=("entry", i))
-
-
-def user_view(e: Entry):
-    parts, pos = [("> ", "$muted")], 0
-    for mt in MENTIONED.finditer(e.text):
-        parts += [e.text[pos : mt.start()], (mt.group(0), "$secondary")]
-        pos = mt.end()
-    return Box(Text(*parts, e.text[pos:]), style="on $surface", padding=(0, 1))
 
 
 def bullet(color: str, i: int):
@@ -172,12 +171,13 @@ def entry_view(e: Entry, i: int = 0, live: bool = False, markdown: bool = True):
             return Text((f"{BULLET} ", "$success"), ("Read ", "bold"), (e.text, "$secondary"),
                         (f"  ({e.detail})", "$muted"))
         case "assistant":
-            content = raw_box(e.text) if e.raw else body(e.text, markdown)
+            content = raw_box(e.text) if e.raw else body(e.text, markdown, run=not live)
             if live:
                 return Row(bullet("$fg", i), content)
             copied = Copies(e.text, "answer copied to the clipboard", "click to copy this answer")
             copy_icon = Col(Text(COPY_ICON, style="$muted", id=copied, wrap=False))  # the App copies on a click
-            return Row(bullet("$fg", i), raw_icon(e, i), Text(" "), content, Text(" "), copy_icon, Text(ICON_ROOM))
+            answer = Row(bullet("$fg", i), raw_icon(e, i), Text(" "), content, Text(" "), copy_icon, Text(ICON_ROOM))
+            return Col(answer, Text(f"    {e.foot}", style="$muted", wrap=False)) if e.foot else answer
         case "peer":
             return Box(Col(Text(("from ", "$muted"), (e.detail, "$secondary")), body(e.text, markdown)),
                        style="on $surface", padding=(0, 1))
@@ -185,27 +185,20 @@ def entry_view(e: Entry, i: int = 0, live: bool = False, markdown: bool = True):
             return Row(Text(f"  {RESULT} ", style="$muted"), body(e.text, markdown))
         case "tool":
             return tool_view(e, i)
+        case role if role == ARTIFACT:
+            return artifact_view(e, i)
         case _:
             return Text((f"{BULLET} ", "$error"), (e.text, "$error"))
 
 
-def body(text: str, markdown: bool):
-    return Markdown(text, copy=True, grow=1) if markdown else Text(text, grow=1)
-
-
-def mode_badge(m: Chat):
-    color = MODE_COLORS.get(m.mode, "$muted")
-    badge = Text(("● ", color), (m.mode, f"bold {color}"), wrap=False)
-    return Clickable(badge, on_click=next_mode if m.idle else None, key="mode",
-                     tip="permission mode: click or shift+tab to switch")
+def body(text: str, markdown: bool, run: bool = False):
+    """`run`: the blocks of commands have a button that runs them in your terminal."""
+    return Markdown(text, copy=True, on_run=run_here if run else None, grow=1) if markdown else Text(text, grow=1)
 
 
 def header(m: Chat, wide: bool):
-    """Top: where you are on the left; on the right, what is in effect: mode, thinking and model."""
-    thinking = (SEP, ("thinking ", "$muted"), m.effort) if wide else ()
-    model = m.model_name.rpartition("/")[2]  # without the provider, which /model shows
-    right = Row(mode_badge(m), Text(*thinking, SEP, (model, "$muted"), wrap=False))
-    return Header(f"{LOGO} tuitela chat", m.root.name, right=right, busy=m.busy, clock=True if wide else "%H:%M")
+    """The rows around the field have what is in effect."""
+    return Header(f"{LOGO} tuitela chat", m.base.name, busy=m.busy, clock=True if wide else "%H:%M")
 
 
 def status(m: Chat):
@@ -221,34 +214,45 @@ def prompt_field(m: Chat):
     """The text field. While typing "/" or "@", the suggestions float next to it (the lib's Autocomplete)."""
     items = menu_items(m)
     rows = [(i.label, i.help) for i in items]
-    return Autocomplete(m.draft, suggestions=rows, index=min(m.menu, max(0, len(rows) - 1)), query=menu_query(m),
-                        placeholder="ask something…", on_change=edited, keeps=("tab",), max_rows=MENU_ROWS,
-                        columns=True, id="menu", grow=1)
+    return PromptField(m.draft, suggestions=rows, index=min(m.menu, max(0, len(rows) - 1)), query=menu_query(m),
+                       placeholder=NEW_LINE_HINT, lines=FIELD_LINES, on_change=edited, keeps=("tab",),
+                       max_rows=MENU_ROWS, columns=True, id="menu", grow=1)
 
 
-def terminal_pane(m: Chat):
-    """Your shell under the conversation while it is open (f3 hides it and gives the keys back). Only you see
-    and type in it: the assistant has no access to the pane."""
-    back = f"{TERMINAL_KEY} back to the chat"
-    with Panel(title=m.term.title or "terminal", subtitle=back, padding=0, height=TERMINAL_ROWS):
-        yield Terminal(m.term, on_exit=terminal_closed, value=m.number)
+def aside_view(m: Chat):
+    """The chat of a sub-agent: the same messages, in a window over the conversation."""
+    said = messages(m, m.agent.entries, m.agent.state == RUNNING, key=aside_slot)
+    wrote = sum(e.role == "user" for e in m.agent.entries)  # what you send takes you back to the end
+    return side_view(m, Viewport(Col(*said), anchor="bottom", selectable=True, grow=1,
+                                 key=("aside", m.agent.id, wrote)))
+
+
+def aside_slot(shown: tuple):
+    """Apart from the places of the conversation, drawn in the same frame."""
+    return "aside", shown[0]
 
 
 def log(m: Chat):
-    """The welcome card and the messages, each with a blank line before it. In compact mode only the agent steps
-    (thinking, tools, files read) stay together; prompts and answers remain apart. `each` builds a message again
-    only when it changed, so a long conversation costs little per frame."""
-    yield from welcome(m)
-    last = len(m.entries) - 1
+    """The welcome card, until the first message; then the messages."""
+    if not m.entries:
+        yield from welcome(m)
+    yield from messages(m, m.entries, m.busy)
+
+
+def messages(m: Chat, entries: tuple[Entry, ...], busy: bool, key=itemgetter(0)):
+    """Each with a blank line before it. In compact mode only the agent steps (thinking, tools, files read) stay
+    together; prompts and answers remain apart. `each` builds a message again only when it changed, so a long
+    conversation costs little per frame."""
+    last = len(entries) - 1
     shown: list = []
     before = None
-    for i, e in enumerate(m.entries):
+    for i, e in enumerate(entries):
         if not getattr(m.prefs, HIDDEN_BY.get(e.role, ""), True):
             continue
         glued = m.prefs.compact and before in STEPS and e.role in STEPS
-        shown.append((i, e, m.busy and i == last, not glued))
+        shown.append((i, e, busy and i == last, not glued))
         before = e.role
-    yield from each(shown, message, m.prefs.markdown, key=itemgetter(0))
+    return each(shown, message, m.prefs.markdown, key=key)
 
 
 def message(shown: tuple[int, Entry, bool, bool], markdown: bool):
@@ -262,7 +266,16 @@ def view(m: Chat):
     if m.playing_intro:
         yield from intro_view()
         return
-    talk = Viewport(log(m), m.scroll, anchor="bottom", selectable=True, grow=TALK_SHARE)
+    if m.configuring:
+        yield Layers(chat_view(m), settings_view(m), grow=1)
+    elif m.beside:
+        yield Layers(chat_view(m), aside_view(m), grow=1)
+    else:
+        yield from chat_view(m)
+
+
+def chat_view(m: Chat):
+    talk = Talk(log(m), m.scroll, anchor="bottom", selectable=True, grow=TALK_SHARE)
     with Box(padding=(1, 2), grow=1):
         if m.focused:
             yield Fit({0: partial(focus, m, talk), FOCUS_WIDTH: partial(focus, m, talk, True)})
@@ -274,45 +287,57 @@ def view(m: Chat):
 
 def focus(m: Chat, talk: Node, room: bool = False):
     """Focus mode: the conversation and the field, in a column that is easy to read. The permissions stay in sight."""
-    note = f"{m.mode} · {FOCUS_KEY} ends focus"
-    if m.bench_shown or not room:
-        yield Col(*middle(m, talk, beside=room, summed=False, note=note), gap=1, grow=1)
+    note = f"{m.acting_mode} · {FOCUS_KEY} ends focus"
+    if m.split or not room:
+        with Col(gap=1, grow=1):
+            yield from middle(m, talk, beside=room, note=note)
         return
     with Row(grow=1):
         yield Spacer()
-        yield Col(*middle(m, talk, summed=False, note=note), gap=1, width=FOCUS_WIDTH)
+        with Col(gap=1, width=FOCUS_WIDTH):
+            yield from middle(m, talk, note=note)
         yield Spacer()
 
 
 def screen(m: Chat, talk: Node, *, wide: bool = False, beside: bool = False, chats: bool = False):
     """The conversation, with the side panel when it is on and the terminal is wide enough for it. Without the
-    panel, which has the tokens, the footer shows them. The files take the room of the panel and of the list."""
-    side = wide and m.prefs.sidebar and not m.bench_shown
-    chats = chats and not m.bench_shown
+    panel, which has the tokens, the footer shows them. The files, the tasks and the whiteboard take the room of the
+    panel and of the list."""
+    side = wide and m.prefs.sidebar and not m.split
+    chats = chats and not m.split
     i, o = m.tokens
     footer = Footer(FOOTER_KEYS, f"↑ {compact(i)} ↓ {compact(o)}" if (i or o) and not side else None)
     top = header(m, wide) if m.prefs.header else None
     with Dock(top=top, left=chat_list(m) if chats else None, right=sidebar(m) if side else None,
               bottom=footer, gap=1, grow=1), Col(gap=1):
-        yield from middle(m, talk, beside=beside, summed=not chats)
+        yield from middle(m, talk, beside=beside)
 
 
-def middle(m: Chat, talk: Node, *, beside: bool = False, summed: bool = True, note: str = ""):
-    """What is said, the files when they are open, and the field."""
-    if m.others and summed:
-        yield Clickable(Text(summary(m), style="$secondary", wrap=False), on_click=cmd_chats, key="chats",
-                        tip="go to another chat (ctrl+g, alt+↑/↓)")
-    if not m.bench_shown:
+def middle(m: Chat, talk: Node, *, beside: bool = False, note: str = ""):
+    """What is said, the files, the tasks or the whiteboard when they are open, the field, and under it the terminal
+    or the debug pane. With `note` (focus mode) the tabs and the rows around the field stay out."""
+    if not note:
+        yield tabs(m)
+    pane = bench_view(m) if m.bench_shown else tasks_view(m) if m.tasks_shown else board_view(m)
+    if not m.split:
         yield talk
     elif beside:
-        yield Row(talk, Col(*bench_view(m), grow=BENCH_SHARE), gap=2, grow=1)
+        yield Row(talk, Col(*pane, grow=BENCH_SHARE), gap=2, grow=1)
     else:
-        yield Col(*bench_view(m), grow=1)
+        yield Col(*pane, grow=1)
     if m.busy:
         yield from status(m)
-    if m.term_open and m.term is not None:
-        yield from terminal_pane(m)
-    elif m.debugging:
-        yield from debug_pane(m)
-    yield Panel(Row(Text("> ", style="$muted"), prompt_field(m)), subtitle=note, border_style="$border",
-                padding=(0, 1))
+        yield from plan_box(m)
+    elif m.limited:
+        label = Text(f"▶ Continue ({CONTINUE_KEY}): the whole limit again (stopped before the end)", style="$warning")
+        yield Clickable(label, on_click=keep_going)
+    with Box(padding=(0, 0 if m.split else SCROLL_BAR, 0, 0)), Col(gap=1):
+        field = Panel(Row(add_button(), prompt_field(m), *field_buttons(m)), subtitle=note, border_style="$border",
+                      padding=(0, 1))
+        if m.queued:
+            yield from queue_rows(m)
+        yield field if note else Col(status_row(m), field, under_field(m))
+        if m.term_open and m.term is not None:
+            yield from terminal_pane(m)
+        elif m.debugging:
+            yield from debug_pane(m)

@@ -1,26 +1,37 @@
-"""List of OpenRouter models (only those that accept tools)."""
+"""The models each provider offers."""
 
 from __future__ import annotations
 
+import asyncio
 import json
+import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
+from typing import Any
 
-MODELS_URL = "https://openrouter.ai/api/v1/models"
+from .acp.client import AgentError
+from .acp.session import models as models_of_agent
+from .prices import PER_MILLION, Limits, anthropic_limits
+from .providers import ANTHROPIC_API, OPENROUTER, Provider, join_model, url_error, without_key
+
 MODELS_TIMEOUT = 15
-PER_MILLION = 1_000_000
+ANTHROPIC_VERSION = "2026-10-21"  # the one the client sends with the messages
+ANTHROPIC_PAGE = 1000  # models in one answer: the most it takes, 20 when nobody asks
+REFUSED = (401, 403)
 
 
 @dataclass(frozen=True)
 class ModelsLoaded:
+    provider: str
     models: tuple[tuple[str, str], ...]
-    # id -> (context window in tokens, price per input token, price per output token)
-    limits: dict[str, tuple[int, float, float]] = field(default_factory=dict)
+    limits: dict[str, Limits] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class ModelsFailed:
+    provider: str
     error: str
+    refused: bool = False  # the key is wrong
 
 
 def _model_entry(item: object) -> tuple[str, str] | None:
@@ -44,27 +55,76 @@ def _model_entry(item: object) -> tuple[str, str] | None:
     return item["id"], " · ".join(parts)
 
 
-def _model_limits(item: dict) -> tuple[int, float, float]:
-    """(context window, price per input token, per output token); zero for what the API did not give."""
+def _model_limits(item: dict) -> Limits:
+    """The window and the prices; zero for what the API did not give."""
     ctx = item.get("context_length")
     pricing = item.get("pricing") if isinstance(item.get("pricing"), dict) else {}
     try:
-        prices = float(pricing.get("prompt", "")), float(pricing.get("completion", ""))
-    except (TypeError, ValueError):
-        prices = 0.0, 0.0
-    return (ctx if isinstance(ctx, int) and ctx > 0 else 0, *prices)
+        prices = [float(pricing["prompt"]), float(pricing["completion"]),
+                  *(float(pricing.get(f"input_cache_{use}") or 0) for use in ("read", "write"))]
+    except (KeyError, TypeError, ValueError):
+        prices = []
+    if min(prices, default=0) < 0:  # -1: it depends on the model that a router picks
+        prices = []
+    return Limits(ctx if isinstance(ctx, int) and ctx > 0 else 0, *prices)
 
 
-# MODELS_URL is a fixed https URL, so the urlopen below (bandit B310) cannot open a file: or custom scheme.
-def fetch_models():
-    """Cmd (runs in a thread): fetch every OpenRouter model that accepts tools."""
-    try:
-        with urllib.request.urlopen(MODELS_URL, timeout=MODELS_TIMEOUT) as resp:  # nosec B310
-            data = json.load(resp).get("data", [])
-    except Exception as e:  # noqa: BLE001 - any failure fetching models falls back to the built-in list
-        return ModelsFailed(f"{type(e).__name__}: {e}")
-    items = [(e, item) for item in (data if isinstance(data, list) else []) if (e := _model_entry(item))]
-    if not items:
-        return ModelsFailed("the API returned no models")
-    limits = {e[0]: _model_limits(item) for e, item in items}
-    return ModelsLoaded(tuple(sorted(e for e, _ in items)), limits)
+def _get(url: str, key: str, query: str = "", **headers: str) -> Any:
+    """The JSON at `url`. The key goes in a header that a redirect to another address does not get. The addresses are
+    http or https (`url_error`), so the urlopen below cannot open a file."""
+    if url_error(url) is not None:
+        raise ValueError(f"not an address to ask: {url}")
+    headers = {"User-Agent": "tuitela-chat", **headers}
+    request = urllib.request.Request(url + query, headers=headers)  # noqa: S310 - checked above
+    if key:
+        request.add_unredirected_header("Authorization", f"Bearer {key}")
+    with urllib.request.urlopen(request, timeout=MODELS_TIMEOUT) as resp:  # noqa: S310  # nosec B310
+        return json.load(resp)
+
+
+def _answer(provider: Provider) -> Any:
+    if provider.api == ANTHROPIC_API:
+        return _get(f"{provider.base}/v1/models", provider.key, f"?limit={ANTHROPIC_PAGE}",
+                    **{"anthropic-version": ANTHROPIC_VERSION})
+    return _get(f"{provider.base}/models", provider.key)
+
+
+def _list(provider: Provider) -> ModelsLoaded:
+    """OpenRouter tells what each model can do and costs, so those without tools stay out; Anthropic tells the window
+    (its prices are in prices.py), and the others give only names. OpenRouter lists its models without looking at the
+    key, so the key is asked about first."""
+    if provider.is_agent:
+        found = asyncio.run(models_of_agent(provider))
+        return ModelsLoaded(provider.id, tuple((join_model(provider.id, value), f"{provider.name} · {name}")
+                                               for value, name in found))
+    if provider.id == OPENROUTER:
+        _get(f"{provider.url}/key", provider.key)
+    data = _answer(provider)
+    items = data.get("data") if isinstance(data, dict) else None
+    items = items if isinstance(items, list) else []
+    if provider.id == OPENROUTER:
+        kept = {e: item for item in items if (e := _model_entry(item))}
+        return ModelsLoaded(provider.id, tuple(sorted(kept)), {e[0]: _model_limits(item) for e, item in kept.items()})
+    windows = {i["id"]: i.get("max_input_tokens")
+               for i in items if isinstance(i, dict) and isinstance(i.get("id"), str)}
+    return ModelsLoaded(provider.id, tuple((join_model(provider.id, name), provider.name) for name in sorted(windows)),
+                        {join_model(provider.id, name): anthropic_limits(provider, name, w)
+                         for name, w in windows.items() if isinstance(w, int) and w > 0})
+
+
+def fetch_models(provider: Provider):
+    """Cmd (runs in a thread): the models of a provider."""
+
+    def run() -> ModelsLoaded | ModelsFailed:
+        try:
+            loaded = _list(provider)
+        except urllib.error.HTTPError as e:
+            refused = e.code in REFUSED
+            return ModelsFailed(provider.id, "the key was refused" if refused else f"HTTP {e.code}", refused)
+        except AgentError as e:
+            return ModelsFailed(provider.id, str(e))
+        except Exception as e:  # noqa: BLE001 - whatever failed, the names can still be typed in /model
+            return ModelsFailed(provider.id, without_key(f"{type(e).__name__}: {e}", provider.key))
+        return loaded if loaded.models else ModelsFailed(provider.id, "it gave no models")
+
+    return run
