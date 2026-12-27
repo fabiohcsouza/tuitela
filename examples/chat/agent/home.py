@@ -78,8 +78,8 @@ class RenameChat:
 @dataclass(frozen=True)
 class LookAtTasks:
     """The agent of `run` asks about the chats it gave a task to: `future` receives (session, task, how it goes) of
-    each, with an empty text for one that is closed, or None. With `waiting`, only whether one of them still owes its
-    answer."""
+    each, with an empty text for one that is closed, or None. With `waiting`, only whether one of them, or a background
+    task of the conversation, still owes its answer."""
 
     run: int
     future: asyncio.Future = field(compare=False)
@@ -87,7 +87,7 @@ class LookAtTasks:
 
 
 async def waits_on_chats(bridge: Bridge) -> bool:
-    """Whether a chat that was given a task has not answered for it yet."""
+    """Whether a chat that was given a task, or a background task, has not answered for it yet."""
     future = asyncio.get_running_loop().create_future()
     await bridge.queue.put(LookAtTasks(bridge.run, future, True))
     return bool(await future)
@@ -152,8 +152,8 @@ def load_home() -> HomeLoaded:
 
 def projects_text(projects: tuple[Path, ...]) -> str:
     """The projects it can hand a task to: those you opened and the general one. Another is yours to open first."""
-    head = (f"Projects for start_chat and for your files and commands ({general_dir()} is for what belongs to no "
-            "project; for another one, the user opens it once with alt+p):")
+    head = (f"Projects for run_in_background, start_chat and your files and commands ({general_dir()} is for what "
+            "belongs to no project; for another one, the user opens it once with alt+p):")
     return "\n".join([head, *(f"- {p}" for p in projects)])
 
 

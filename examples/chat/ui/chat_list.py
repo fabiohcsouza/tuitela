@@ -41,8 +41,8 @@ def agent_row(t: Talk, task: Task):
 
 
 def with_agents(t: Talk, current: bool):
-    """A conversation and its sub-agents, set in under it."""
-    agents = [task for task in t.tasks if not task.command]
+    """A conversation and its sub-agents, set in under it. What runs in the background shows only in the side panel."""
+    agents = [task for task in t.tasks if not (task.command or task.background)]
     yield chat_row(t, current)
     yield from (agent_row(t, task) for task in agents[-AGENTS_SHOWN:])
     if len(agents) > AGENTS_SHOWN:

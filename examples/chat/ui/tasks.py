@@ -1,13 +1,13 @@
-"""What runs beside the answer: the sub-agents, and the commands left in the background. How each message changes
+"""What runs beside the answer: the sub-agents, the background tasks and commands. How each message changes
 them, and how they show."""
 
 from __future__ import annotations
 
 import asyncio
-import json
 import time
 from collections.abc import Sequence
 from functools import partial
+from pathlib import Path
 
 from tuitela import Clickable, Col, Row, Spinner, Text, Viewport, fx
 
@@ -15,7 +15,7 @@ from ..agent.background import CommandSeen, command_tool
 from ..agent.bridge import Traced
 from ..agent.roster import models_of
 from ..agent.shell import CHECK, START, STOP, is_over, started_id
-from ..agent.tasks import DELEGATE, TaskAssigned, TaskDetached, TaskEnded, TaskSaid
+from ..agent.tasks import DELEGATE, TaskAssigned, TaskEnded, TaskSaid
 from .chats import switch
 from .crew import model_of, short_model
 from .debug import traced
@@ -23,7 +23,7 @@ from .draft import Draft
 from .entries import joined, latest
 from .roles import AGENTS_MODEL, role_model
 from .state import BROKEN, DONE, RUNNING, STOPPED, Aside, Chat, Entry, Task, lasted
-from .tool_text import arguments, plain_args, short_result
+from .tool_text import arguments, plain_args
 
 TASKS_KEPT = 30  # in the panel, the latest; one still running is never dropped
 ICONS = {DONE: ("✓", "$success"), BROKEN: ("×", "$error"), STOPPED: ("■", "$muted")}
@@ -66,9 +66,10 @@ def picked_model(m: Chat, msg: TaskAssigned) -> str:
     return model_of(m, msg.agent) or unpicked_model(m, msg.agent) or m.model_name
 
 
-def unpicked_model(m: Chat, who: str) -> str:
-    """That of the file of the agent, else that of the settings; one no provider answers for does not count."""
-    filed = dict(models_of(m.root)).get(who, "")
+def unpicked_model(m: Chat, who: str, root: Path | None = None) -> str:
+    """That of the file of the agent, else that of the settings; one no provider answers for does not count. `root`:
+    of the project it works in, when it is not that of the conversation."""
+    filed = dict(models_of(root or m.root)).get(who, "")
     return filed if filed and not m.lack(filed) else role_model(m, AGENTS_MODEL)
 
 
@@ -77,13 +78,8 @@ def agent_said(m: Chat, msg: TaskSaid) -> Chat:
     return m if task is None else change_task(m, msg.id, entries=joined(task.entries, msg.said))
 
 
-def detached(m: Chat, msg: TaskDetached) -> Chat:
-    return change_task(m, msg.id, detached=True)
-
-
 def ended(m: Chat, msg: TaskEnded) -> Chat:
-    """The report of one in the background joins the conversation. The others need no line of their own: their
-    report is the result of the call that is already there."""
+    """It needs no line of its own: its report is the result of the call that is already there."""
     task = find_task(m, msg.id)
     if task is None:
         return m
@@ -91,10 +87,7 @@ def ended(m: Chat, msg: TaskEnded) -> Chat:
                     entries=with_end(task.entries, msg))
     if msg.outcome == "failed":
         m = traced(m, Traced(msg.run, "error", "it failed", msg.output, who=task.name))
-    if not task.detached:
-        return m
-    call = json.dumps({"task": task.title})
-    return m.add(Entry("tool", task.name, f"{call}\n{short_result(msg.output or msg.outcome)}", received=msg.output))
+    return m
 
 
 def with_end(entries: tuple[Entry, ...], msg: TaskEnded) -> tuple[Entry, ...]:
@@ -123,7 +116,7 @@ def follow_command(m: Chat, call: Entry, result: str) -> Chat:
         if not command_id:
             return m
         return add_task(m, Task(id=command_id, name="command", title=args.get("command", ""), command=True,
-                                detached=True, root=m.root, started=time.monotonic()))
+                                root=m.root, started=time.monotonic()))
     task = find_task(m, args.get("command_id", "")) if call.text == STOP else None
     if task is None or task.state != RUNNING or not is_over(result):  # a denied stop leaves it running
         return m
@@ -248,6 +241,6 @@ def picked(m: Chat, option: str, *, task_id: str):
 def cmd_tasks(m: Chat, _arg: str = ""):
     """/tasks: find a sub-agent or a command of this conversation, the latest first."""
     if not m.tasks:
-        return m.add(Entry("info", "no sub-agents or background commands in this conversation"))
+        return m.add(Entry("info", "no sub-agents, background tasks or commands in this conversation"))
     rows = [(first_line(t.title) or t.name, t.id, f"{t.name} · {t.state}") for t in reversed(m.tasks)]
     return m, fx.find(rows, title="Tasks", on_pick=open_task)

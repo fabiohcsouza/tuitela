@@ -18,7 +18,7 @@ from ..agent.store import HOME_SESSION
 from ..agent.tree.place import project_of
 from .chats import TALK_FIELDS, WAITING, read_whole, shown_again, switch
 from .queue import synced
-from .state import ASK, GOING, MAIL, OFF, WAITS, Chat, Entry, Talk, counted
+from .state import A_CHAT, ASK, GOING, MAIL, OFF, WAITS, WRITERS, Chat, Entry, Talk, counted
 from .turns import begin
 
 RESUME_EVERY = 3.0  # seconds between two agents that go on, so they do not all call their models at once
@@ -35,8 +35,10 @@ def record(t: Talk) -> dict[str, Any] | None:
     if not (t.home or t.entries or t.history or t.title or t.owes or t.paused or t.queued or t.mail.used):
         return None
     return {"number": t.number, "root": str(t.root), "title": t.title, "model": t.model_name, "mode": t.mode,
-            "owes": t.owes, "woken": t.woken, "busy": t.busy or t.paused in (GOING, WAITS),
+            "owes": t.owes, "woken": t.woken, "launched": t.launched, "peers": t.peers,
+            "busy": t.busy or t.paused in (GOING, WAITS),
             "handed": [list(task) for task in t.handed], "commands": len(t.commands),
+            "jobs": len(t.jobs),
             "lost": [what for what, there in (("loop", t.loop), ("goals", t.quest)) if there],
             "queued": [asdict(q) for q in t.queued]}
 
@@ -156,23 +158,34 @@ def filled(m: Chat, left: Left) -> Chat:
     mode = kept.get("mode") if kept.get("mode") in dict(MODES) else "read-only"
     handed = tuple((str(s), str(task)) for s, task in kept.get("handed", ()))
     m = m.set(mode=mode, title=str(kept.get("title", "")), owes=bool(kept.get("owes")),
-              woken=int(kept.get("woken", 0)), handed=handed or m.handed)
+              woken=int(kept.get("woken", 0)), launched=int(kept.get("launched", 0)),
+              peers=strictest(kept.get("peers", "")), handed=handed or m.handed)
     m = waiting(m, kept.get("queued", ()))
     if left.problem:
         m = m.add(Entry("error", f"could not read what was said: {left.problem}"))
     lost = [f"its {what} ended" for what in kept.get("lost", ())]
     if kept.get("commands"):
         lost.append("its background commands were stopped")
+    if kept.get("jobs"):
+        lost.append("its background tasks were stopped")
     if lost:
         m = m.add(Entry("info", f"the app closed: {', '.join(lost)}"))
-    if left.history is None:
+    history = left.history
+    if history is None and m.owes and kept.get("jobs"):  # it goes on without them, since Home waits for its answer
+        history = m.history
+    if history is None:
         if not m.mail.left() or m.failed or m.prefs.resume == OFF:
             return m
         return m.set(paused=MAIL, entries=tuple(e for e in m.entries if e.text != WAITING))
     paused = GOING if m.prefs.resume not in (ASK, OFF) else WAITS
     note = "it goes on in a moment" if paused == GOING else "write here to go on"
-    return m.set(history=left.history, paused=paused, careful=left.guest or left.mode != mode).add(
+    return m.set(history=history, paused=paused, careful=left.guest or left.mode != mode).add(
         Entry("info", f"the app closed while it was working: {note}"))
+
+
+def strictest(peers: Any) -> str:
+    """Who else wrote, as the record says; what is not known counts as another chat."""
+    return peers if peers in WRITERS else A_CHAT
 
 
 def waiting(m: Chat, queued: list) -> Chat:

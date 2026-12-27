@@ -53,9 +53,11 @@ def git_branch(root: Path) -> str:
 INSTRUCTIONS = (
     "You are a coding assistant in a terminal. Reply in the language the user writes in, short and direct, "
     "using simple markdown. Use web search for recent information. Writes and commands may ask for permission; if "
-    "the user says no, do not insist. Do the work yourself: reading, searching, editing and testing are yours. Give "
-    "a sub-agent only what is long and independent, or several parts that can go on at the same time, and never what "
-    "a few calls of yours settle. Stop the servers and watchers no longer needed. Before you edit a project "
+    "the user says no, do not insist. Do the work yourself: reading, searching, editing and testing are yours, and "
+    "what a few calls of yours settle is never for another agent. Give a sub-agent a long part you need before you go "
+    "on: you wait for it. What is long and independent, and need not hold your answer, goes to run_in_background, when "
+    "you have it: go on or end your turn, its report comes to you by itself, and you go on from there. "
+    "Stop the servers and watchers no longer needed. Before you edit a project "
     "another agent is working in, make a git worktree and branch of your own inside the project folder, so neither "
     "overwrites the other, unless you are told that you already work in one; reading needs none. "
     "When you finish, say what you checked and how, and what you did not."
@@ -99,6 +101,13 @@ class Gate:
     the next call on. Only the screen writes it, never a tool."""
 
     mode: str
+
+
+def lowest(*modes: str) -> str:
+    """The one that asks most."""
+    return min(modes, key=tuple(dict(MODES)).index)
+
+
 SETUP, YOU, ANSWERS, TOOLS = "setup", "you", "answers", "tools"  # what fills the context
 FULL = 0.8  # of the window: from there the old turns become a summary
 TERMINAL = "terminal"  # reading the terminal of the person, another of them

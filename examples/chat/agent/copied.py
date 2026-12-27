@@ -1,5 +1,6 @@
-"""A copy of the conversation for a sub-agent, when the work needs what was said in it. The assistant decides at each
-`delegate_task`, with one more argument: a sub-agent that starts with only its task costs less."""
+"""The tool of the harness that gives work to a sub-agent, as this chat offers it: always waited for (what runs in the
+background is a task of its own, jobs.py), and with a copy of the conversation when the work needs what was said in it.
+The assistant decides that at each `delegate_task`: a sub-agent that starts with only its task costs less."""
 
 from __future__ import annotations
 
@@ -23,6 +24,8 @@ from pydantic_ai.messages import (
 from .tasks import DELEGATE
 
 WITH = "with_conversation"
+BACKGROUND = ("background", "resume")  # arguments of the harness for its own background mode
+CONTROLS = ("list_tasks", "check_task", "message_task", "answer_task", "cancel_task")  # and the tools for it
 ABOUT = ("Give it a copy of this conversation, besides the task. Use it when the work depends on what was said or "
          "found here; leave it out when the task says all it needs.")
 NOTE = ("[Above is a copy of the conversation of the assistant with the user, for you to know the context. It is not "
@@ -67,14 +70,16 @@ def read_args(args: Any) -> dict[str, Any] | None:
 
 
 class Lends(AbstractCapability[Any]):
-    """On the assistant: the argument that asks for the copy, and the copy, around the call that starts the work."""
+    """On the assistant: the argument that asks for the copy, and the copy, around the call that starts the work. What
+    the harness has for the background is left out, also when the model asks for it."""
 
     async def prepare_tools(self, ctx: RunContext[Any], tool_defs: list) -> list:
-        return [with_argument(tool) if tool.name == DELEGATE else tool for tool in tool_defs]
+        return [waited(tool) if tool.name == DELEGATE else tool for tool in tool_defs if tool.name not in CONTROLS]
 
     async def before_tool_validate(self, ctx: RunContext[Any], *, call: Any, tool_def: Any, args: Any) -> Any:
         given = read_args(args) if call.tool_name == DELEGATE else None
-        return args if given is None else {name: value for name, value in given.items() if name != WITH}
+        return args if given is None else {name: value for name, value in given.items()
+                                             if name not in (WITH, *BACKGROUND)}
 
     async def wrap_tool_execute(self, ctx: RunContext[Any], *, call: Any, tool_def: Any, args: Any,
                                 handler: Any) -> Any:
@@ -83,15 +88,16 @@ class Lends(AbstractCapability[Any]):
         # the last message is the answer with this very call, which has no result yet
         copy = COPIED.set(tuple(without_thinking(ctx.messages[:-1])))
         try:
-            return await handler(args)  # the task it starts keeps the copy after this ends
+            return await handler(args)
         finally:
             COPIED.reset(copy)
 
 
-def with_argument(tool: Any) -> Any:
+def waited(tool: Any) -> Any:
     schema = tool.parameters_json_schema
+    taken = {name: about for name, about in schema.get("properties", {}).items() if name not in BACKGROUND}
     asked = {WITH: {"type": "boolean", "default": False, "description": ABOUT}}
-    return replace(tool, parameters_json_schema={**schema, "properties": {**schema.get("properties", {}), **asked}})
+    return replace(tool, parameters_json_schema={**schema, "properties": {**taken, **asked}})
 
 
 class Borrows(AbstractCapability[Any]):

@@ -51,23 +51,27 @@ def changed(change: Preview):
         yield Text(readable(line), style=COLORS.get(sign, "$muted"))
 
 
-def request_dialog(aid: int, msg: Ask, mode: str):
-    """The dialog of request `aid`: the agent waits on its future until `answer` is called."""
+def request_dialog(m: Chat, aid: int, msg: Ask):
+    """The dialog of request `aid`: the agent waits on its future until `answer` is called. The mode of a background
+    task is its own, and does not change there."""
+    task = next((t for t in m.jobs if t.run == msg.run), None)
     reply = partial(answer, aid=aid)
     if msg.kind == "question":
         return question(msg.subject, msg.options, title=msg.title, about=msg.about, many=msg.many, on_close=reply)
-    who = msg.who or "The assistant"  # a sub-agent asks by its name
-    why = f"{msg.reason} Mode: {mode} (shift+tab).".strip()
+    who = f"{task.name}, in the background," if task else msg.who or "The assistant"  # a sub-agent asks by its name
+    mode = f"Mode: {task.gate.mode}." if task else f"Mode: {m.acting_mode} (shift+tab)."
+    there = f"In {task.root}." if task and task.root != m.root and str(task.root) not in msg.reason else ""
+    why = " ".join(filter(None, (there, msg.reason, mode)))
     return fx.choose(f"{who} wants to:", msg.options, title=msg.title, on_pick=reply, on_cancel=reply,
                      body=[Whole(msg.subject, why, msg.preview)],
-                     keys={"shift+tab": partial(switched, aid=aid)})
+                     keys={} if task else {"shift+tab": partial(switched, aid=aid)})
 
 
 def switched(m: Chat, _key: str, *, aid: int):
     """The mode changes and the request, which still waits for you, shows again."""
     m = next_mode(m)
     request = dict(m.asks).get(aid)
-    return m if request is None else (m, request_dialog(aid, request, m.acting_mode))
+    return m if request is None else (m, request_dialog(m, aid, request))
 
 
 def answer(m: Chat, value: str | tuple[str, ...] | None = None, *, aid: int) -> Chat:

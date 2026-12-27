@@ -1222,11 +1222,31 @@ and leaves commands such as a development server running. It does the short work
 or can go on apart. The panel on the right and `/tasks` show what each
 one is doing, with a button to stop it; the commands stop when the chat closes.
 
-Each sub-agent is a chat. A click on it opens a window over the conversation with what it was asked, its thinking, its
+The assistant waits for these sub-agents before it answers, and each one is a chat. A click on it opens a window over
+the conversation with what it was asked, its thinking, its
 tools and its answer, and a field to write to it. While it works, your message reaches it at its next step; after that,
 it goes on from where it ended, with the permissions of the conversation, and the assistant is not told. It starts with
 the task the assistant wrote and, when the assistant finds that it needs it, with a copy of the conversation. `esc`
 goes back and `ctrl+c` stops it.
+
+Long work can also run in the background: a sub-agent does it alone, and the conversation goes on. You start one with
+`/bg review the last commit`. The first word can be the agent (`/bg reviewer review the last commit`); without one it is
+the worker. The assistant and Home start them too, and a conversation runs up to four at once. A background task is not
+in the list of chats: it is in the Background section of the panel on the right, with what it is doing, its time and a
+button to stop it. When it ends, a notice says so and its report enters the conversation. The agent that started it reads
+the report and goes on, as soon as the conversation is idle. For one you started with `/bg` no turn begins, and the
+agent knows the report from your next message on. A click on the task shows all it did, and after it ends a button there
+turns it into a chat of its own.
+
+A background task has the mode the conversation had when it started. When you lower the mode of the conversation, that of
+the task goes down too, and it comes back up when you raise it, never above the one it started with. Its requests show
+in the same dialog, which says who asks. What you told the conversation not to ask again, a task still asks. One that
+edits does not start in a folder where another chat is working. The tasks stop when their chat or the app closes, and
+the question before closing says how many there are.
+
+Each background task has its own limit of money and tokens, so the agents start at most ten in a conversation until you
+write again. Those you start with `/bg` do not count. And if another chat wrote to the conversation since your last
+message, the turn that a report starts asks before each write and command, as a turn of that chat does, until you write.
 
 Select a text with the mouse, in the conversation, the terminal, a file or an artifact, and two buttons show beside it.
 Reply puts it in the field as a marker, after what you already wrote (`[Quote from the terminal #1 +5 lines]`), and it
@@ -1245,8 +1265,11 @@ when its conversation opens again.
 
 The app opens in Home, a chat that is always there, first in the list and apart from the projects, as you left it.
 `alt+a` goes back to it from any chat (while the agent works, enter queues your message
-for its next step, `alt+g` sends it now, and shift+enter, alt+enter or `\` and enter start a new line), and `/clear` is what empties it. Talk to it about anything, or ask it to hand a task to a project: it
-opens a chat there, in the background, and the answer comes back to it as a message. It also does the small things
+for its next step, `alt+g` sends it now, and shift+enter, alt+enter or `\` and enter start a new line), and `/clear` is
+what empties it. Talk to it about anything, or ask it to hand a task to a project. It
+runs a background task there, with no chat to look after, or opens a chat when you ask for one or the work is long and
+you want to follow it; the answer comes back to it either way. A background task of Home that edits has at most the mode
+of the chats it opens (below). It also does the small things
 itself: it reads, searches and edits files and runs short commands in the projects you have opened and in its general
 folder, naming the project in each call, under that project's read rules, allowed commands, approval dialog and sandbox,
 in the mode of Home (`read-only` unless you change it). In a turn another chat started it is `read-only` whatever that
@@ -1274,7 +1297,7 @@ model, permissions and task. Their text shows first, and you can write in one as
 seconds later. An agent that was working goes on, one every few seconds. What it was running is not run
 again: the call shows as interrupted and the agent checks before it repeats it, and what waited for your permission or
 answer is asked again. In the settings (`f2`) you can be asked first, or have them wait for you. Agents do not work
-while the app is closed; background commands, sub-agents, loops and goals end with it.
+while the app is closed; background commands and tasks, sub-agents, loops and goals end with it.
 
 `f6` opens the files of the project beside the conversation (in its place under 114 columns): the tree and the
 previews of the explorer example, and `enter` or `alt+e` opens a file in the modal editor, which opens and saves only
@@ -1290,7 +1313,8 @@ only you type in it. What it reads goes to the provider of the model: "Read the 
 turns that off for a conversation.
 
 The panel on the right (`ctrl+b`) shows how full the context is, with what and how much is left before a summary, the
-plan, the sub-agents and the commands, the files the assistant made, changed and read, the tools it used, which MCP
+plan, the sub-agents, the background tasks and commands, the files the assistant made, changed and read, the tools it
+used, which MCP
 servers connected, the instructions it follows and what it remembers. On Linux it also has the CPU, the memory and the
 disk, and the servers running in the folder of the project, whoever started them, each with its port and a button that
 asks before it stops it. A changed file opens its diff,

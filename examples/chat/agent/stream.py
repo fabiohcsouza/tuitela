@@ -42,7 +42,7 @@ from .providers import error_text
 from .request import Request
 from .steering import Steering
 from .tasks import TaskSaid
-from .team import Reports, task_news
+from .team import task_news
 
 STOPPED = "stopped"  # the error of a turn the user ended
 PLAN_WRITES = ("write_plan", "add_task", "update_task_status", "update_task_statuses", "remove_task")
@@ -227,10 +227,11 @@ def agent_of(req: Request, bridge: Bridge, mail: Reading | None) -> Agent:
     remembered = req.remembered if req.remembered is not None else set()
     if req.member:
         return build_member(req.member, bridge, mode=req.gate or req.mode, remembered=remembered, root=req.root,
-                            limits=req.limits)
+                            limits=req.limits, guest=req.guest, chats=req.chats, far=req.far)
     return build_agent(req.model, bridge, mode=req.gate or req.mode, root=req.root, session=req.session, inbox=mail,
                        remembered=remembered, said=req.said, window=req.window, work=req.work,
-                       projects=req.projects, crew=req.crew, off=req.off, manual=req.manual, limits=req.limits)
+                       projects=req.projects, crew=req.crew, off=req.off, manual=req.manual, limits=req.limits,
+                       unasked=req.unasked)
 
 
 def watching(req: Request, bridge: Bridge) -> tuple[Outbox | None, list]:
@@ -283,7 +284,7 @@ class Turn:
                     prompt, model=req.model, message_history=history, model_settings=thinking(req.model, req.effort),
                     cancellation_token=req.token, conversation_id=mine, usage=self.used,
                     usage_limits=UsageLimits(request_limit=None),
-                    capabilities=[Reports(req.tasks, conversation_id=mine, priority="asap"), *self.watchers]) as events:
+                    capabilities=self.watchers) as events:
                 with req.tasks.bind():
                     async for msg in merged(events.__aiter__(), self.bridge, req.run, self.pending):
                         yield msg

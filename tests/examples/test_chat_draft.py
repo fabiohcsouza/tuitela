@@ -40,7 +40,7 @@ def sent(monkeypatch) -> list[str]:
         prompts.append(req.prompt)
 
     monkeypatch.setattr("chat.ui.turns.ask", ask)
-    monkeypatch.setattr("chat.ui.side.update.ask", ask)
+    monkeypatch.setattr("chat.ui.jobs.ask", ask)
     return prompts
 
 
@@ -202,7 +202,7 @@ def test_a_skill_gets_the_paste(sent, monkeypatch):
 
 
 def test_a_paste_to_a_subagent_goes_whole(sent, monkeypatch):
-    monkeypatch.setattr("chat.ui.side.update.past", lambda _task: ())
+    monkeypatch.setattr("chat.ui.jobs.past", lambda _task: ())
     task = Task(id="t1", name="helper", title="look", state="done", model="TestModel")
     t = chat(tasks=(task,), aside=Aside("t1")).paste(LOG)
     assert t.model.aside.draft.value == FIRST

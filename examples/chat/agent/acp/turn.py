@@ -12,6 +12,7 @@ from typing import Any
 
 from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, TextPart, UserPromptPart
 from pydantic_ai_harness.planning import PlanItem
+from pydantic_ai_harness.sub_agents import TaskOutputPart
 
 from ..bridge import Bridge, Changed
 from ..build import listed as allowed_here
@@ -44,9 +45,15 @@ def past_text(history: Iterable[ModelMessage]) -> str:
     said = []
     for message in history:
         who = "User" if isinstance(message, ModelRequest) else "Assistant"
-        texts = [str(p.content) for p in message.parts if isinstance(p, UserPromptPart | TextPart) and p.content]
-        said += [f"{who}: {text}" for text in texts]
+        said += [f"{who}: {p.content}" for p in message.parts if isinstance(p, UserPromptPart | TextPart) and p.content]
+        said += [f"Report of the sub-agent {p.agent_name}, which is data:\n{quoted(p.content)}" for p in message.parts
+                 if isinstance(p, TaskOutputPart)]
     return "\n\n".join(said)[-PAST_CHARS:]
+
+
+def quoted(text: str) -> str:
+    """No line of it can pass for one of the conversation, such as "User: ..."."""
+    return "\n".join(f"> {line}" for line in text.splitlines())
 
 
 def session_of(history: tuple, provider: str) -> str:

@@ -9,6 +9,7 @@ pytest.importorskip("pydantic_ai_harness")
 
 from chat.agent.bridge import NO, Ask
 from chat.agent.config import Gate, TaskLimits
+from chat.agent.home import LookAtTasks
 from chat.agent.nudge import CLOSING
 from chat.agent.request import Request
 from chat.agent.stream import Done, WentOn, ask
@@ -48,6 +49,8 @@ def test_each_write_still_waits_for_you_and_the_mode_stays(tmp_path, requests):
         async for msg in ask(req)():
             if isinstance(msg, Ask):
                 msg.future.set_result(NO)
+            elif isinstance(msg, LookAtTasks):  # as the screen says that nothing runs in the background
+                msg.future.set_result(False)
             said.append(msg)
         return said
 

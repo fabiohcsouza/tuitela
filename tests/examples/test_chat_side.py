@@ -253,7 +253,7 @@ def test_no_file_can_take_its_name_and_the_assistant_cannot_hand_it_work():
 
 
 def test_a_turn_of_it_costs_the_conversation(tmp_path, monkeypatch):
-    monkeypatch.setattr("chat.ui.side.update.ask", lambda _req: None)
+    monkeypatch.setattr("chat.ui.jobs.ask", lambda _req: None)
     t = shows(Chat(root=tmp_path, model=FunctionModel(stream_function=silent))).press("alt+q")
     t.type("hello").press("enter")
     run = t.model.agent.run

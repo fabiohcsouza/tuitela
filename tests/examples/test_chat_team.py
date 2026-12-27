@@ -22,7 +22,7 @@ from chat.agent.mail import Mailed, MailWaiting, WhoIsOpen
 from chat.agent.mailbox import Mailbox
 from chat.agent.shell import CHECK, is_over
 from chat.agent.stream import Done, Failed, ToolCall, ToolResult
-from chat.agent.tasks import TaskAssigned, TaskDetached, TaskEnded, TaskSaid
+from chat.agent.tasks import TaskAssigned, TaskEnded, TaskSaid
 from chat.ui import commands
 from chat.ui.mail import WAKE_LIMIT
 from chat.ui.state import NEEDS_INPUT, WORKING, Chat, Entry
@@ -91,15 +91,11 @@ def test_a_subagent_shows_what_it_is_doing_and_how_it_ended():
     assert task.state == "done" and task.output == "the parser is fixed" and not t.model.running_tasks
 
 
-def test_the_report_of_a_subagent_in_the_background_joins_the_conversation():
-    t, run = delegating()
-    t.batch(TaskDetached(run, "t1"), TaskEnded(run, "t1", "done", "the parser is fixed"))
-    entry = t.model.entries[-1]
-    assert entry.role == "tool" and entry.text == "worker" and entry.received == "the parser is fixed"
+def test_the_report_of_a_subagent_is_not_told_twice():
     t, run = delegating()
     n = len(t.model.entries)
     t.send(TaskEnded(run, "t1", "done", "fixed"))
-    assert len(t.model.entries) == n  # not in the background: the result of the call already tells it
+    assert len(t.model.entries) == n  # the result of the call already tells it
 
 
 def test_a_request_says_which_agent_makes_it():
@@ -115,36 +111,7 @@ def test_subagents_still_running_stop_with_the_answer():
     assert t.model.tasks[0].state == "stopped"
 
 
-async def hands_work_over(messages, _info):
-    """The assistant leaves the explorer working in the background and has nothing else to do."""
-    text = repr(messages)
-    if messages[0].parts[-1].content == "SUBTASK":
-        await asyncio.sleep(0.3)
-        yield "THE REPORT"
-    elif "THE REPORT" in text:
-        yield "the explorer says so"
-    elif any(isinstance(p, ToolReturnPart) for m in messages for p in m.parts):
-        yield "it is on its way"
-    else:
-        args = {"agent_name": "explorer", "task": "SUBTASK", "background": True}
-        yield {0: DeltaToolCall("delegate_task", json.dumps(args), tool_call_id="c0")}
-
-
-def test_the_assistant_waits_for_a_subagent_in_the_background_and_reads_its_report():
-    app = chat_app(model=FunctionModel(stream_function=hands_work_over))
-
-    async def pilot(p):
-        await p.type("go")
-        await p.press("enter")
-        await until(p, lambda m: m.idle and m.history)
-
-    app.run(autopilot=pilot, headless=True)
-    said = [e.text for e in app.model.entries if e.role == "assistant"]
-    assert said == ["it is on its way", "the explorer says so"] and app.model.tasks[0].state == "done"
-
-
-@pytest.mark.parametrize("background", [True, False])
-def test_stopping_a_subagent_ends_it_and_the_assistant_goes_on(background):
+def test_stopping_a_subagent_ends_it_and_the_assistant_goes_on():
     async def script(messages, _info):
         if messages[0].parts[-1].content == "SUBTASK":
             await asyncio.sleep(60)
@@ -152,7 +119,7 @@ def test_stopping_a_subagent_ends_it_and_the_assistant_goes_on(background):
         elif any(isinstance(p, ToolReturnPart) for m in messages for p in m.parts):
             yield "went on"
         else:
-            args = {"agent_name": "explorer", "task": "SUBTASK", "background": background}
+            args = {"agent_name": "explorer", "task": "SUBTASK"}
             yield {0: DeltaToolCall("delegate_task", json.dumps(args), tool_call_id="c0")}
 
     app = chat_app(model=FunctionModel(stream_function=script))

@@ -24,7 +24,7 @@ from ..agent.tree.place import tree_of
 from .chats import new_run, projects
 from .draft import cleaner
 from .roles import AGENTS_MODEL, FAST, role_model
-from .state import ARTIFACT, Chat, Entry
+from .state import A_CHAT, ARTIFACT, ONLY_HOME, Chat, Entry
 
 SPOKEN = {"user": "user", "assistant": "assistant", "tool": "tool", ARTIFACT: "assistant", "peer": "another agent"}
 
@@ -59,12 +59,14 @@ def keep_going(m: Chat):
 
 
 def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None, home: str = "",
-          handed: bool = False):
+          handed: bool = False, unasked: bool = False):
     """(model, cmd) of the conversation on the screen answering `prompt`. With `guest`, what started it did not come
     from you, so it asks before every write and command, whatever you allowed in this conversation. Only these turns
     read the messages: one that came in the middle of your own turn would act with the permissions you gave it. With
     `work`, it goes on alone towards a goal, in the mode you chose for that. `home`, with `guest`: the mode of a turn
-    that a message of Home starts, which reads no other message. `handed`: the task Home opened this chat with."""
+    that a message of Home starts, which reads no other message. `handed`: the task Home opened this chat with.
+    `unasked`: reports of background tasks start it; in Home it asks before each chat and task, as one of a goal
+    does."""
     if tree_of(m.root) is not None and not m.root.is_dir():
         m = m.set(root=m.base, **look(m.base)).add(Entry("info", f"its worktree is gone: it works in {m.base} again"))
     mode, remembered = (home or "read-only", set()) if guest else (m.acting_mode, m.allowed)
@@ -74,7 +76,7 @@ def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None
     models = {**dict(models_of(m.root)), **dict(m.crew)}  # what you picked here goes before the file of the agent
     checkpoint = None
     if m.shelf is not None and m.session:
-        checkpoint = Checkpoint(m.session, guest or handed, mode)  # a task of Home comes back asking
+        checkpoint = Checkpoint(m.session, guest or handed or unasked, mode)  # what you did not start comes back asking
         # before anything runs: the app can die before the first request
         checkpoint.write((*m.history, ModelRequest(parts=[UserPromptPart(content=prompt)])))
     req = Request(resolve_model(m.model, m.providers), prompt, m.history, m.run, CancellationToken(), m.effort,
@@ -83,13 +85,21 @@ def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None
                   crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries),
                        rest=role_model(m, AGENTS_MODEL), fast=role_model(m, FAST)), m.off,
                   outbox=m.outbox, steered=not guest, gate=gate, home=bool(home), checkpoint=checkpoint,
-                  manual=partial(m.manual, m) if m.manual else None, limits=task_limits(m))
+                  manual=partial(m.manual, m) if m.manual else None, limits=task_limits(m), unasked=unasked)
     m = m.set(busy=True, paused="", careful=False, gate=gate, turn_mode=mode, started=time.monotonic(), heard=0.0,
               token=req.token, team=req.tasks, failed=False, limited=False,
               wrote=(0, 0.0),
               edits=tuple(e.set(seen=True) for e in m.edits))  # going on means they were seen
+    m = m.heard_from(writer(guest, home, handed))  # what they wrote is in the history from now on
     answer = ask_agent if isinstance(req.model, Chosen) else ask
     return m, in_tree(req, answer) if mode != "read-only" and beside(m) else answer(req)
+
+
+def writer(guest: bool, home: str, handed: bool) -> str:
+    """Who else wrote what starts a turn (`Talk.peers`), as `begin` knows it."""
+    if guest and not home:
+        return A_CHAT
+    return ONLY_HOME if home or handed else ""
 
 
 def beside(m: Chat) -> bool:
