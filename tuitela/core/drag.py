@@ -169,7 +169,12 @@ class _Ghost(Node):
 
 
 def drag_ghost(drag: Drag, label: str) -> Node | None:
-    """Floating label next to the pointer during a drag; None when idle. Use in `Layers(view, ...)`."""
+    """Floating label next to the pointer during a drag; None when idle. Use in `Layers(view, ...)`.
+
+        drag = Drag(accepts=("todo",))
+        drag = drag.handle(Click(1, 1, target=("todo", 0))).handle(MouseMove(2, 1, "left"))
+        ghost = drag_ghost(drag, "wash")                 # in Layers(view, ghost)
+    """
     return _Ghost(label, (drag.x, drag.y)) if drag.active else None
 
 
@@ -215,6 +220,6 @@ def _url_path(url: str) -> str:
 def dropped_paths(text: str) -> tuple[Path, ...]:
     """Existing paths in a pasted text: files dragged onto the terminal arrive like this,
     quoted, with escaped spaces (`\\ `), several at once or as `file://` with %20.
-    Plain text returns (); never raises."""
+    Plain text returns (); never raises. E.g. `dropped_paths("'/tmp/a b.txt'")`."""
     found = (_as_path(w) for w in _words(text))
     return tuple(p for p in found if p is not None)

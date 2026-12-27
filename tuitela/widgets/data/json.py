@@ -10,7 +10,8 @@ from .tree import TreeNode
 
 
 def json_tree(data: Any, path: str = "$") -> tuple[TreeNode, ...]:
-    """Tree nodes for a JSON value. Each node's key is its path ("$.users[0].name")."""
+    """Tree nodes for a JSON value. Each node's key is its path ("$.users[0].name").
+    E.g. `json_tree({"users": [{"name": "ada"}]})`."""
 
     def scalar(value: Any) -> tuple[str, str]:
         if isinstance(value, str):

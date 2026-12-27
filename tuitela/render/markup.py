@@ -47,5 +47,6 @@ def parse_markup(source: str) -> tuple[tuple[str, Style], ...]:
 
 
 def markup(source: str, **kwargs) -> Text:
-    """Text from markup. Accepts the same arguments as Text (style, align, wrap, grow...)."""
+    """Text from markup. Accepts the same arguments as Text (style, align, wrap, grow...).
+    E.g. `markup("[bold $primary]hello[/]")`."""
     return Text(*parse_markup(source), **kwargs)

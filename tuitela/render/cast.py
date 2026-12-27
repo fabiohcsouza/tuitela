@@ -178,7 +178,10 @@ def svg_from_cast(text: str, *, title: str | None = None) -> str:
 
 
 def cast_to_svg(path: str | Path, *, title: str | None = None) -> str:
-    """`svg_from_cast` of a file; a file over MAX_CAST_BYTES is refused without being read whole."""
+    """`svg_from_cast` of a file; a file over MAX_CAST_BYTES is refused without being read whole.
+
+        svg = cast_to_svg("tour.cast", title="demo")     # a cast from App(..., record="tour.cast")
+    """
     with Path(path).open("rb") as f:
         data = f.read(MAX_CAST_BYTES + 1)
     if len(data) > MAX_CAST_BYTES:
@@ -192,7 +195,10 @@ def gif_argv(cast: str | Path, out: str | Path, tool: str) -> list[str]:
 
 
 def export_gif(cast: str | Path, out: str | Path) -> Path:
-    """Write a GIF of the cast with `agg`; `FileNotFoundError` (with how to get it) when `agg` is not on PATH."""
+    """Write a GIF of the cast with `agg`; `FileNotFoundError` (with how to get it) when `agg` is not on PATH.
+
+        export_gif("tour.cast", "tour.gif")              # needs `agg` on PATH
+    """
     tool = shutil.which(GIF_TOOL)
     if tool is None:
         raise FileNotFoundError(f"`{GIF_TOOL}` is not on PATH: install it from https://github.com/asciinema/agg "

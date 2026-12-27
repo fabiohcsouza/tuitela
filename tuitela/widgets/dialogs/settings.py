@@ -34,7 +34,10 @@ SETTING_TAG = "setting"  # the click targets of the rows: (SETTING_TAG, index)
 
 @dataclass(frozen=True)
 class Change:
-    """What the `settings` dialog passes to `on_change`: the setting's `key` and its new `value`."""
+    """What the `settings` dialog passes to `on_change`: the setting's `key` and its new `value`.
+
+        Change(key="theme", value="nord")
+    """
 
     key: str
     value: Any
@@ -43,7 +46,12 @@ class Change:
 @dataclass(frozen=True)
 class Setting:
     """A setting: on/off (`value` is a bool), a choice among `options` (`value` is one of them) or a number from
-    `minimum` to `maximum`, changed by `increment` and stopping at the ends."""
+    `minimum` to `maximum`, changed by `increment` and stopping at the ends.
+
+        Setting("dark", "Dark mode", True)                                   # on/off
+        Setting("mode", "Mode", "auto", options=("read", "auto", "full"))     # choice
+        Setting("size", "Font size", 12, minimum=8, maximum=24)              # number
+    """
 
     key: str
     label: str

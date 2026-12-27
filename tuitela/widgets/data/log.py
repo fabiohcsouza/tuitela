@@ -196,7 +196,10 @@ def level_of(levelno: int) -> LogLevel:
 
 @dataclass(frozen=True, slots=True)
 class Logged:
-    """Message: a `logging` record, formatted (`text`), with its Log level and the logger's name."""
+    """Message: a `logging` record, formatted (`text`), with its Log level and the logger's name.
+
+        Logged("server started", level="info", logger="app")
+    """
 
     text: str
     level: LogLevel = "info"

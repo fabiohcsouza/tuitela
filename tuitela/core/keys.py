@@ -22,7 +22,11 @@ WHEEL_COLUMNS = 4  # columns one notch of the sideways wheel scrolls
 @dataclass(frozen=True, slots=True)
 class Key:
     """A key. Plain characters use the character itself ("a", "+", " ");
-    special keys use names ("enter", "up", "ctrl+c", "shift+tab", ...)."""
+    special keys use names ("enter", "up", "ctrl+c", "shift+tab", ...).
+
+        Key("enter")
+        Key("ctrl+c")
+    """
 
     name: str
 
@@ -36,7 +40,10 @@ class Key:
 
 @dataclass(frozen=True, slots=True)
 class Click:
-    """Click (button pressed). `target` is the `id` of the node drawn there, or None."""
+    """Click (button pressed). `target` is the `id` of the node drawn there, or None.
+
+        Click(10, 5, "left", target="save")
+    """
 
     x: int
     y: int
@@ -64,7 +71,10 @@ class Copies:
 
 @dataclass(frozen=True, slots=True)
 class Release:
-    """Button released (end of a click or a drag). `target` is the `id` of the node drawn there, or None."""
+    """Button released (end of a click or a drag). `target` is the `id` of the node drawn there, or None.
+
+        Release(10, 5, "left")
+    """
 
     x: int
     y: int
@@ -75,7 +85,10 @@ class Release:
 @dataclass(frozen=True, slots=True)
 class Scroll:
     """Mouse wheel: delta -1 scrolls up, +1 down. `sideways` (shift + wheel, or a wheel tilted left and right):
-    -1 scrolls left, +1 right."""
+    -1 scrolls left, +1 right.
+
+        Scroll(10, 5, -1)
+    """
 
     x: int
     y: int
@@ -113,7 +126,10 @@ def row_step(msg: Any, index: int, count: int) -> int | None:
 
 @dataclass(frozen=True, slots=True)
 class MouseMove:
-    """Movement with a button pressed (dragging) or, with `App(hover=True)`, without one."""
+    """Movement with a button pressed (dragging) or, with `App(hover=True)`, without one.
+
+        MouseMove(10, 5, "left")
+    """
 
     x: int
     y: int
@@ -123,19 +139,28 @@ class MouseMove:
 
 @dataclass(frozen=True, slots=True)
 class Paste:
-    """Text pasted at once (bracketed paste): it does not become one key per character."""
+    """Text pasted at once (bracketed paste): it does not become one key per character.
+
+        Paste("milk")
+    """
 
     text: str
 
 
 @dataclass(frozen=True, slots=True)
 class FocusIn:
-    """The terminal window gained focus (with `App(focus_events=True)`)."""
+    """The terminal window gained focus (with `App(focus_events=True)`).
+
+        FocusIn()
+    """
 
 
 @dataclass(frozen=True, slots=True)
 class FocusOut:
-    """The terminal window lost focus (with `App(focus_events=True)`): e.g. pause animations."""
+    """The terminal window lost focus (with `App(focus_events=True)`): e.g. pause animations.
+
+        FocusOut()
+    """
 
 
 Event = Union[Key, Click, Release, Scroll, MouseMove, Paste, FocusIn, FocusOut]

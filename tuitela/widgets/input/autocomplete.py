@@ -36,7 +36,10 @@ def _pair(item) -> tuple[str, str]:
 
 class AutocompleteState(Model):
     """Autocomplete state: the text, the highlighted item and whether the dropdown may show (it shows while
-    `open` and something matches). Clicks on the rows are handled by the `Autocomplete` that draws it."""
+    `open` and something matches). Clicks on the rows are handled by the `Autocomplete` that draws it.
+
+        city = AutocompleteState(field=Field("pa"))        # in the model; Autocomplete(m.city, CITIES)
+    """
 
     field: Field = Field()
     index: int = 0

@@ -12,6 +12,11 @@ from ..render.style import StyleLike
 
 
 class Spacer(Node):
+    """Empty space that takes what is left of a Row or a Col, pushing what follows to the end.
+
+    `Row(Text("left"), Spacer(), Text("right"))`. Two spacers share the space in the measure of their `grow`.
+    """
+
     inert = True
     __slots__ = ()
 
@@ -130,7 +135,10 @@ def covers(over: Rect, rect: Rect) -> bool:
 
 
 class Center(Align):
-    """Center the child horizontally and vertically."""
+    """Center the child horizontally and vertically.
+
+        Center(Text("Loading..."), margin=1)
+    """
 
     __slots__ = ()
 

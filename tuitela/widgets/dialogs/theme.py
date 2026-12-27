@@ -31,7 +31,10 @@ def theme_names() -> list[str]:
 
 
 class ThemePicker(Modal):
-    """Modal with the themes and each one's palette. Each row is a click/hover target: (id, index)."""
+    """Modal with the themes and each one's palette. Each row is a click/hover target: (id, index).
+
+        ThemePicker(0, active="nord")
+    """
 
     __slots__ = ()
 

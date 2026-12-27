@@ -166,7 +166,10 @@ look = Look()
 
 @dataclass(frozen=True, slots=True)
 class SetLook:
-    """Message that changes the look (what `fx.look` sends). The App applies it and passes it on to `update`."""
+    """Message that changes the look (what `fx.look` sends). The App applies it and passes it on to `update`.
+
+        SetLook(theme="nord", border="rounded")
+    """
 
     theme: str | Theme | None = None
     border: Border | None = None

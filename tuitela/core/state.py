@@ -60,19 +60,22 @@ def _owns_states(value: Any) -> bool:
 
 
 def clamp(value: int, low: int, high: int) -> int:
-    """Clamp to [low, high]; with high < low returns low (empty list)."""
+    """Clamp to [low, high]; with high < low returns low (empty list). E.g. `clamp(5, 0, 3)` is 3."""
     return max(low, min(value, high))
 
 
 def set_at(items: tuple[T, ...], i: int, value: T) -> tuple[T, ...]:
+    """A copy of `items` with `value` at `i`: `set_at(("a", "b"), 0, "z")` is `("z", "b")`."""
     return items[:i] + (value,) + items[i + 1 :]
 
 
 def remove_at(items: tuple[T, ...], i: int) -> tuple[T, ...]:
+    """A copy of `items` without the one at `i`: `remove_at(("a", "b"), 0)` is `("b",)`."""
     return items[:i] + items[i + 1 :]
 
 
 def insert_at(items: tuple[T, ...], i: int, value: T) -> tuple[T, ...]:
+    """A copy of `items` with `value` before `i`: `insert_at(("a",), 0, "z")` is `("z", "a")`."""
     return items[:i] + (value,) + items[i:]
 
 
@@ -658,7 +661,7 @@ def _same_end(a: str, b: str, most: int) -> int:
 
 
 def approach(value: float, target: float, rate: float = 0.2, epsilon: float = 0.001) -> float:
-    """Move a fraction of the way to `target` (smooth animation on each tick)."""
+    """Move a fraction of the way to `target` (smooth animation on each tick). E.g. `approach(0.0, 1.0, 0.2)` is 0.2."""
     if abs(target - value) < epsilon:
         return target
     return value + (target - value) * rate

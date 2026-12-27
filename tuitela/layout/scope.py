@@ -77,7 +77,10 @@ def scope_cmd(cmd: Any, path: Path, anchor: Any = None) -> Any:
 
 
 class Scope(Node):
-    """Draws `child`; its widgets' callbacks work on the sub-model at `path` (a field name, "a.b", or a tuple)."""
+    """Draws `child`; its widgets' callbacks work on the sub-model at `path` (a field name, "a.b", or a tuple).
+
+        Scope(Text("x"), "profile")                     # callbacks get m.profile
+    """
 
     __slots__ = ("child", "path")
 

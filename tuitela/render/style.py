@@ -312,7 +312,10 @@ _ALIASES = {"b": "bold", "i": "italic", "u": "underline", "s": "strike", "d": "d
 
 @dataclass(frozen=True, slots=True)
 class Style:
-    """Color and text attributes. None fields do not change what is underneath."""
+    """Color and text attributes. None fields do not change what is underneath.
+
+        Style(fg="$primary", bold=True)
+    """
 
     fg: Color = None
     bg: Color = None

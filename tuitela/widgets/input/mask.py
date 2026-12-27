@@ -55,7 +55,8 @@ def apply_mask(raw: str, mask: str) -> str:
 
 
 def unmask(text: str, mask: str) -> str:
-    """The typed characters of a masked text, without the fixed ones: "(11) 98765-4321" -> "11987654321"."""
+    """The typed characters of a masked text, without the fixed ones: "(11) 98765-4321" -> "11987654321".
+    E.g. `unmask("(11) 98765-4321", "(00) 00000-0000")`."""
     return "".join(text[i] for i in slots(mask) if i < len(text))
 
 

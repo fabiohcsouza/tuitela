@@ -70,7 +70,10 @@ class Checkbox(_Toggle):
 
 
 class Switch(_Toggle):
-    """━━● label. `solid=True` draws a block that says ON or OFF instead of the knob."""
+    """━━● label. `solid=True` draws a block that says ON or OFF instead of the knob.
+
+        Switch(on=True, label="Dark mode")
+    """
 
     __slots__ = ()
 

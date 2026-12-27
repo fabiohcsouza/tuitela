@@ -52,6 +52,8 @@ class Logo(Node):
     more frames once it is whole (unless `rain` falls) and, `hold` seconds later, calls `on_done(model)` (or
     `on_done(model, value)`) once. Shown again after being hidden, it plays again; `key` tells two logos with
     the same text apart. Without an App (a snapshot) it is drawn whole.
+
+        Logo("tuitela", subtitle="tui", hold=1.0)
     """
 
     __slots__ = ("colors", "font", "hold", "key", "on_done", "rain", "reveal", "scale", "subtitle", "text",

@@ -23,7 +23,10 @@ CLOSE_WIDTH = 3  # the " × " at the end of a chip
 
 
 class TagsState(Model):
-    """List of tags and the text being typed. enter or comma adds; ⌫ on the empty field deletes the last one."""
+    """List of tags and the text being typed. enter or comma adds; ⌫ on the empty field deletes the last one.
+
+        tags = TagsState(tags=("python", "tui"))
+    """
 
     tags: tuple[str, ...] = ()
     field: Field = Field()

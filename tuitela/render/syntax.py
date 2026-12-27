@@ -250,6 +250,8 @@ class Code(Node):
     """Read-only code block, with highlighting, line numbers and marked lines.
     `copy=True` adds a copy button at the top right: a click copies the code (no handler needed).
     `marks={12: "error"}` puts a colored mark in the gutter of a line: "error", "warning", "added" or "removed".
+
+        Code("print('hi')", line_numbers=False)
     """
 
     inert = True

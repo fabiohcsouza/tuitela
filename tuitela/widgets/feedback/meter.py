@@ -35,7 +35,10 @@ def _parts(stats: MeterStats) -> tuple[tuple[str, str], ...]:
 class FrameMeter(Text):
     """One line with the last second of frames: mean and slowest frame time, frames, messages and kB per second,
     read from the App's meter (`App(meter=True)` or `TUITELA_PROFILE=1`). It draws itself again every second, so
-    the numbers fall back when the screen goes idle."""
+    the numbers fall back when the screen goes idle.
+
+        FrameMeter(seconds=2)                    # in the view with App(meter=True)
+    """
 
     inert = False  # it asks for its next frame
     __slots__ = ("seconds",)

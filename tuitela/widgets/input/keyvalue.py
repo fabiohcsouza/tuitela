@@ -25,7 +25,10 @@ CHECK_WIDTH = 4
 
 
 class KeyValueRow(Model):
-    """An editor row: enabled or not, key and value."""
+    """An editor row: enabled or not, key and value.
+
+        row = KeyValueRow(key=Field("Host"), value=Field("localhost"))     # in KeyValueState.rows
+    """
 
     enabled: bool = True
     key: Field = Field()

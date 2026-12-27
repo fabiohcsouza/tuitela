@@ -227,6 +227,18 @@ def _update_of(sub: Any) -> Any:
 
 
 class Update:
+    """Turns a message into the next model, by rules added with decorators.
+
+    `@update.on(Saved)` takes a message by its type and `@update.key("q", help="quit")` a shortcut. Each rule is a
+    function that gets the model (and the message, or the key) and returns the next model:
+
+        update = Update()
+
+        @update.key("+", help="add one")
+        def add_one(model: Counter, key: Key) -> Counter:
+            return model.set(count=model.count + 1)
+    """
+
     def __init__(self) -> None:
         self._rules: list[Rule] = []
         self._keys: list[KeyRule] = []

@@ -20,7 +20,10 @@ _BLOCKS = str.maketrans("#.", "█ ")  # font pixels as block characters
 
 
 class BigText(Node):
-    """Big block text (digits, unaccented letters, : . - %). With `colors`, a gradient per column."""
+    """Big block text (digits, unaccented letters, : . - %). With `colors`, a gradient per column.
+
+        BigText("7:30", colors=("$primary", "$secondary"))
+    """
 
     __slots__ = ("colors", "text")
 

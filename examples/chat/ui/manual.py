@@ -1,5 +1,5 @@
 """What the agent reads to answer about the chat itself (app_help). It is made when asked, from what the app uses: the
-lists of shortcuts and commands, the rows of the settings, the modes, and the chapter of the chat in the README."""
+lists of shortcuts and commands, the rows of the settings, the modes, and the manual of the chat on the site."""
 
 from __future__ import annotations
 
@@ -36,8 +36,8 @@ from .tidy import KEYS as TIDY_KEYS
 from .update import update
 from .usage import KEYS as USAGE_KEYS
 
-README = Path(__file__).resolve().parents[3] / "README.md"
-CHAPTER, AFTER_CHAPTER = "**Chat** (", "**Games**"
+MANUAL = Path(__file__).resolve().parents[3] / "docs" / "guides" / "chat.md"
+TITLE = "# The chat, in full\n"
 MOST = 12_000  # characters of one answer
 UNKNOWN = "Nothing about {topic!r} here. If another word finds nothing either, tell the user that you do not know."
 # the keys of each place that is not the conversation
@@ -150,15 +150,13 @@ def files(m: Chat) -> list[str]:
 
 
 def guide(_m: Chat) -> list[str]:
-    """The chapter of the chat in the README, a paragraph each."""
+    """The manual of the chat on the site, a paragraph each."""
     try:
-        text = README.read_text(encoding="utf-8")
+        text = MANUAL.read_text(encoding="utf-8")
     except OSError:
         return []
-    chapter = text.partition(CHAPTER)[2].partition(AFTER_CHAPTER)[0]
-    if not chapter:
-        return []
-    return [p for p in re.split(r"\n\s*\n", CHAPTER + chapter) if not p.startswith(("![", "[Still"))]
+    chapter = text.partition(TITLE)[2].strip()
+    return [p for p in re.split(r"\n\s*\n", chapter) if p and not p.startswith(("![", "[Still"))]
 
 
 TOPICS = {"shortcuts": shortcuts, "commands": commands, "settings": settings_rows, "permissions": permissions,

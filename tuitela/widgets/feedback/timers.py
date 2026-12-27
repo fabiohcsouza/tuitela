@@ -26,7 +26,8 @@ SECONDS_PER_HOUR = 3600
 
 
 def format_duration(seconds: float) -> str:
-    """Seconds as "mm:ss" (or "h:mm:ss" from one hour on). Fractions are dropped."""
+    """Seconds as "mm:ss" (or "h:mm:ss" from one hour on). Fractions are dropped.
+    E.g. `format_duration(125.7)` is "02:05"."""
     if seconds < 0:
         raise ValueError(f"format_duration: seconds cannot be negative (got {seconds})")
     total = int(seconds)

@@ -145,6 +145,66 @@ App(Names(), names_view).run()  # (1)!
 
 1.  No update: the callbacks do all the work.
 
+## Sub-models
+
+A large app splits into parts that each have a model, an update and a view. `update.mount(path, sub_update)` sends
+messages to the sub-model at `path`: its shortcuts (also in the footer), timers and callbacks work on it.
+`Scope(child, path)` makes the widgets drawn inside it work on that sub-model.
+
+```python
+from tuitela import App, Col, Field, Footer, Input, Model, Row, Scope, Text, Update, fx
+
+
+class Player(Model):
+    volume: int = 5
+    muted: bool = False
+
+
+class Page(Model):
+    draft: Field = Field()
+    sent: tuple[str, ...] = ()
+
+
+class Main(Model):
+    player: Player = Player()
+    left: Page = Page()
+    right: Page = Page()
+
+
+player = Update()
+
+
+@player.key("+", help="louder", unless="muted")
+def louder(p: Player) -> Player:
+    return p.set(volume=p.volume + 1)
+
+
+main = Update()
+main.mount("player", player)  # `+` reaches m.player through `player`
+
+
+def send_text(p: Page, text: str):  # works on a Page, not on Main
+    return p.set(sent=(*p.sent, text), draft=Field()), fx.focus("draft")
+
+
+def page_view(p: Page):
+    return Col(Text(f"{len(p.sent)} sent"), Input(p.draft, on_submit=send_text))
+
+
+def main_view(m: Main):
+    pages = Row(Scope(page_view(m.left), "left", grow=1), Scope(page_view(m.right), "right", grow=1), gap=2)
+    return Col(Text(f"volume {m.player.volume}"), pages, Footer())
+
+
+App(Main(), main, main_view).run()
+```
+
+The path is a field name, a dotted path (`"pages.1"`) or a tuple (`("pages", 1)`). It can also be a property of the
+model, so the open page of a gallery can be mounted: `update.mount(Shell.path, Shell.page_update)`.
+`update.mount(other)` adds another `Update` on the same model, to split a big update by screen. With
+`when="configuring", takes_keys=True`, it is a page that covers the others: while it applies, every key goes to it
+alone.
+
 ## Where a key goes
 
 A key goes to the first place that takes it, on the screen on top (a dialog is a screen). A widget that takes a key
@@ -169,3 +229,18 @@ flowchart TD
 
     A text field uses ++ctrl+w++ to delete a word. `keep=True` gives the key to your shortcut instead:
     `@notes.key("ctrl+w", help="close", keep=True)`.
+
+## The modules
+
+Your code imports names from `tuitela`. Each name loads its module on first use, so `import tuitela` is cheap.
+
+```mermaid
+%% alt: your app imports from tuitela, which loads core, render, layout, widgets and graphics
+flowchart TB
+    app["your app: from tuitela import ..."] --> api["tuitela (the public API)"]
+    api --> core["core<br/>App, Model, Update, effects,<br/>workers, keys, focus routing, pilot"]
+    api --> render["render<br/>Node, Text, Style, themes,<br/>buffer and diff, markup, animation, SVG"]
+    api --> layout["layout<br/>Row, Col, Grid, Dock, Fit, Box, Panel,<br/>Viewport, SplitPane, Modal, Scope"]
+    api --> widgets["widgets<br/>input, data, feedback, frame,<br/>dialogs, effects, editor, terminal"]
+    api --> graphics["graphics<br/>Canvas, Plot, Image, QRCode,<br/>diagrams, node editor"]
+```

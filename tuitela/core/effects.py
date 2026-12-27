@@ -63,7 +63,10 @@ class Send(Effect):
 
 @dataclass(frozen=True)
 class Toast(Effect):
-    """A short message in a corner (`toast(...)`); the App gives each shown one its `id`."""
+    """A short message in a corner (`toast(...)`); the App gives each shown one its `id`.
+
+        Toast("Saved", kind="success")
+    """
 
     message: str
     kind: ToastKind = "info"

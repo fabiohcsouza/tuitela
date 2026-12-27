@@ -44,7 +44,12 @@ def to_ansi(buf: Buffer) -> str:
 
 
 def save_frame(buf: Buffer, path: str | Path) -> Path:
-    """Save the frame; the format comes from the suffix: .svg, .ans (ANSI) or anything else as plain text."""
+    """Save the frame; the format comes from the suffix: .svg, .ans (ANSI) or anything else as plain text.
+
+        def view(m):
+            return Text(str(m))
+        save_frame(App(0, view).frame((40, 8)), "screen.svg")
+    """
     path = Path(path)
     writers = {".svg": to_svg, ".ans": to_ansi, ".ansi": to_ansi}
     path.write_text(writers.get(path.suffix.lower(), to_text)(buf), encoding="utf-8")
