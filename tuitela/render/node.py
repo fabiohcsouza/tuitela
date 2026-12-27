@@ -830,7 +830,7 @@ def render(node: Child, w: int, h: int, base: CellStyle | None = None, ctx: Rend
         node.render(buf, Rect(0, 0, w, h))
         while buf.floats:  # a float may register another; draw until empty
             floating, rect = buf.floats.pop(0)
-            area = place_float(rect, w, h)
+            area = place_float(rect, w, h, getattr(floating, "field_rows", 1))
             hide_cursor(buf, area)
             floating.render(buf, area)
     finally:
@@ -844,12 +844,12 @@ def hide_cursor(buf: Buffer, area: Rect) -> None:
         buf.cursor = None
 
 
-def place_float(rect: Rect, w: int, h: int) -> Rect:
-    """Keep the float on screen: if it does not fit below, move it above the origin line."""
+def place_float(rect: Rect, w: int, h: int, field_rows: int = 1) -> Rect:
+    """Keep the float on screen: if it does not fit below, move it above the `field_rows` rows that opened it."""
     height = min(rect.h, h)
     y = rect.y
     if y + height > h:
-        above = rect.y - 1 - height  # rect.y is the line right below the field that opened the float
+        above = rect.y - field_rows - height  # rect.y is the line right below the field that opened the float
         y = above if above >= 0 else max(0, h - height)
     x = max(0, min(rect.x, w - rect.w))
     return Rect(x, y, min(rect.w, w), height)

@@ -5,11 +5,17 @@ change in any minor version.
 
 ## [Unreleased]
 
+### Changed
+- `Select` follows the library look (`look.input`), like `Input`. With the default, "plain", it shows the value and the
+  arrow with no `$surface` block and starts at its first column; `look="filled"` paints the block.
+
 ### Security
 - Chat: the commands you allowed in the settings skipped the question also in a turn another chat started. They ask
   again there; only a turn that a message of Home starts in a chat it opened has them, as before.
 
 ### Added
+- `Select(look=, label=)`, as in `Input`: "box" draws its own border with the label as the title, and "underline" and
+  "filled" write the label before the value. A `Panel` around a `Select` for the border is no longer needed.
 - Chat: the assistant writes documents (a plan, a report, a script): one line in the conversation, the whole text on the
   whiteboard (`f9`), with a part of it to select and answer, Source, Copy and Save…. Nothing is a file of the project until you
   save it, and a file already there is replaced only after you confirm.
@@ -173,6 +179,7 @@ change in any minor version.
   and the welcome card goes away with the first message.
 
 ### Fixed
+- Gallery, "Form" page: the Name field drew nothing with the "box" look of `Input`.
 - `Markdown`: a text of many `[`, one very long word, a very wide table cell or a table with many empty columns froze the
   screen for seconds or minutes. A link whose text has a bracket in it, as `[x [y](url)`, now links only `y`.
 - A dialog that opened over another, from a message the screen under them took, showed the text of the first and sent the

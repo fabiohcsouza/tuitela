@@ -3,6 +3,19 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-27 (looks of Select)
+
+- Did: `Select(look=, label=)` with the drawing of `Input` (`draw_look` in `widgets/input/field.py`). A `Panel` around a
+  `Select` kept its border under every look.
+- Decided: a `Select` left without `look=` follows `look.input`, so the default is "plain", with no `$surface` block.
+- Decided: `Switch` stays as it is. It is a toggle like `Checkbox`, not a field, and its label already follows the mark.
+- Bug: with no room below, the menu would cover a field taller than one row → `place_float` takes the height of the
+  field (`Dropdown(field_rows=)`).
+- Bug: the Name field of the demo "Form" page drew nothing under the "box" look → its row is one line →
+  `look="plain"` there.
+- Checked: all tests, `task lint`, `type` and `sec`.
+- Left: the GIF of the "Input extras" page shows the `Select` with the old `$surface` block.
+
 ## 2026-12-27 (documents in the chat)
 
 - Did: `agent/document.py` and `ui/board/save.py`. The assistant writes a whole text as data of the conversation, shown

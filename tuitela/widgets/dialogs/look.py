@@ -25,7 +25,7 @@ LOOK_HELP = {  # each row, in order, and what it changes
     "solid": "blocks of color: buttons, checks, switches, header, footer",
     "colors": "how many colors the terminal gets",
     "tabs": "every Tabs left without look=",
-    "input": "every Input left without look=",
+    "input": "every Input and Select left without look=",
     "progress": "every Progress left without look=",
     "spinner": "every Spinner left without kind=",
     "grid": "every Table left without grid=",

@@ -34,11 +34,34 @@ MEASURED_WRAP = 1 << 16  # longer texts measure one row per line when wrapping (
 
 CURSOR_SHAPE = "bar"  # the terminal cursor drawn over the focused field
 LOOKS = get_args(InputLook)
-LOOK_ROWS = {"plain": 1, "box": 3, "underline": 2, "filled": 1}  # rows an Input takes in each look
+LOOK_ROWS = {"plain": 1, "box": 3, "underline": 2, "filled": 1}  # rows an Input or a Select takes in each look
 BOX_INSET = (1, 2, 1, 2)  # the border and a space on each side
 FILLED = Style(bg="$surface")
 LEAVE_HINT = ("⇧tab", "leave")  # a TextArea takes tab, so the footer shows the key that always leaves it
 Callback = Callable[..., Any] | None
+
+
+def resolve_look(widget: str, look: InputLook | None) -> InputLook:
+    """`look`, or the library's (`look.input`) when left out; `widget` names it in the error."""
+    look = defaults().input if look is None else look
+    if look not in LOOKS:
+        raise ValueError(f"{widget}: unknown look {look!r} (options: {', '.join(LOOKS)})")
+    return look
+
+
+def look_style(look: InputLook, style: StyleLike) -> StyleLike:
+    return FILLED | as_style(style) if look == "filled" else style
+
+
+def draw_look(buf: Buffer, rect: Rect, look: InputLook, label: str, style: Style, focused: bool) -> Rect:
+    """Draws the border (with `label` as the title) or the line of the look; the rect left for the content."""
+    color = Style(fg="$primary" if focused else "$border")
+    if look == "box":
+        Box(border=True, border_style=color, title=label, style=style).render(buf, rect)
+        return rect.inset(*BOX_INSET)
+    if look == "underline" and rect.h > 1:
+        buf.put(rect.x, rect.y + 1, LOW_LINE * rect.w, (style | color).cell, rect)
+    return rect
 
 
 def _cursor_cell(cell):
@@ -181,12 +204,9 @@ class Input(_FieldWidget):
                  look: InputLook | None = None, label: str = "",
                  on_submit: Callback = None, on_cancel: Callback = None, on_change: Callback = None,
                  value: Any = UNSET, key: Hashable | None = None, style: StyleLike = None, **layout) -> None:
-        look = defaults().input if look is None else look
-        if look not in LOOKS:
-            raise ValueError(f"Input: unknown look {look!r} (options: {', '.join(LOOKS)})")
+        look = resolve_look("Input", look)
         on = {"submit": on_submit, "cancel": on_cancel, "change": on_change}
-        super().__init__(field, placeholder, on, value, key, FILLED | as_style(style) if look == "filled" else style,
-                         layout)
+        super().__init__(field, placeholder, on, value, key, look_style(look, style), layout)
         self.look = look
         self.label = label
         self.password = password
@@ -202,18 +222,8 @@ class Input(_FieldWidget):
     def _measure(self, max_w: int) -> tuple[int, int]:
         return max_w, LOOK_ROWS[self.look]
 
-    def _frame(self, buf: Buffer, rect: Rect) -> Rect:
-        """Draws the border or the line of the look; the rect left for the text."""
-        color = Style(fg="$primary" if self.focused else "$border")
-        if self.look == "box":
-            Box(border=True, border_style=color, title=self.label, style=self.style).render(buf, rect)
-            return rect.inset(*BOX_INSET)
-        if self.look == "underline" and rect.h > 1:
-            buf.put(rect.x, rect.y + 1, LOW_LINE * rect.w, (self.style | color).cell, rect)
-        return rect
-
     def _render(self, buf: Buffer, rect: Rect) -> None:
-        rect = self._frame(buf, rect)
+        rect = draw_look(buf, rect, self.look, self.label, self.style, self.focused)
         if rect.w <= 0 or rect.h <= 0:
             return
         if self.style.bg is not None:  # the field background covers the whole line, not just behind the letters

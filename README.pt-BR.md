@@ -798,7 +798,7 @@ update, `fx.look(...)` muda o visual e redesenha a tela inteira. O `L` da galeri
 from tuitela import fx, look
 
 look.set(theme="nord", border="rounded", solid=True, colors="256")
-look.set(tabs="pill", input="box", grid="full", spinner="arc")  # todo Tabs, Input... que não diz
+look.set(tabs="pill", input="box", grid="full", spinner="arc")  # todo Tabs, Input, Select... que não diz
 print(look.theme.name, look.border, look.solid, look.tabs)  # nord rounded True pill
 print(look.choices["tabs"])  # ("line", "box", "pill"): what each of these accepts
 
@@ -977,7 +977,7 @@ código.
 - `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `look="box"`, `"underline"` ou `"filled"` com `label=`;
   `unmask`), `TextArea` (tab indenta, enter mantém a indentação; shift+tab sempre sai dele).
 - `Button` (`link="https://..."`: um link que recebe foco), `Clickable`, `Checkbox`, `Switch`, `Slider`, `RadioGroup`.
-- `Select`, `SelectState`; `Autocomplete`, `AutocompleteState`; `Tags`, `TagsState`; `Calendar`, `CalendarState`.
+- `Select` (o `look=` e o `label=` do `Input`), `SelectState`; `Autocomplete`, `AutocompleteState`; `Tags`, `TagsState`; `Calendar`, `CalendarState`.
 - `Form`, `FormState`, `FormItem`, `FormField`: formulários declarativos com validação; `kind="multi"` (uma
   tupla de opções) e `page=` (um formulário em etapas, com Voltar e Avançar).
 - `KeyValueEditor`, `KeyValueState`, `KeyValueRow`: linhas chave-valor editáveis.
