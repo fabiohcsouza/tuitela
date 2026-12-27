@@ -3,6 +3,14 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-27
+
+- Did: a documentation site (`zensical.toml`, `docs/build.py`, pages for install, tutorials, guides and components,
+  `.github/workflows/docs.yml`). Its pictures are drawn from the code and its argument tables from the signatures.
+- Did: the pictures the pages use are in `assets/images/`. The same files stay in `docs/images/`, which the READMEs
+  use: a re-recorded GIF goes to both until the READMEs move.
+- Checked: `task docs-build`, `task test`, `lint`, `type` and `sec`; `tests/docs` on Python 3.10 to 3.15.
+
 ## 2026-12-23
 
 - Did: `SequenceView(compact=True)` and `detail=` in the steps of a `Sequence`; the call ladder of the demo uses both,

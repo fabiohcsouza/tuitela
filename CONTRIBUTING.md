@@ -269,3 +269,32 @@ code. To add one:
    edited by hand. `tests/docs` fails while a page has no image or a public node is in no sample.
 
 New library features also land in the demo and, where it fits, in the chat example.
+
+## The documentation site
+
+```bash
+uv run --group docs task docs          # http://localhost:8000/tuitela/, follows the pages and the docstrings
+uv run --group docs task docs-build    # writes it to build/site, and fails on a broken link
+```
+
+The site is made by [Zensical](https://zensical.org/) (`zensical.toml`) with the
+[zensical-folio](https://github.com/fabiohcsouza/zensical-folio) theme, and needs Python 3.12 here. The look comes from
+the theme: the pages have no CSS and no HTML of their own. `docs/build.py` gathers in `build/docs` the pages that `nav`
+of `zensical.toml` lists, `CHANGELOG.md`, the pictures of `assets/` that they use, and one API entry per public name,
+filled from its docstring. A page that is not in `nav` is not published.
+
+To add a page, write it in `docs/` and put it in `nav`. Links are the ones that work on GitHub
+(`../assets/images/counter.svg`); the script adjusts them. A ` ```mermaid ` block is drawn by `tuitela.Diagram`, and its
+`%% alt: text` line describes the picture. Two markers save writing what the code already says:
+
+- A block that starts with ` ```python preview ` is a complete program that defines `app`. The build draws it, light
+  and dark, and shows it in Preview and Code tabs. `size=60x10` sets the screen (without it the picture is as tall as
+  what is drawn) and `press=tab,enter,space` presses keys first. In `tutorials/` and `guides/` the blocks above it run
+  first.
+- A line `<!-- api: Button -->` becomes the table of the arguments of `Button` (`fx.confirm` works too).
+
+Examples must run with the last release on PyPI: do not use a name that is under "Unreleased" in the changelog.
+`tests/docs/test_site.py` runs every block of every page; in `tutorials/` and `guides/` the blocks of a page go on from
+one another.
+
+`.github/workflows/docs.yml` publishes the site to GitHub Pages from `main`.

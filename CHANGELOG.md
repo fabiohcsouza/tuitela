@@ -5,6 +5,9 @@ change in any minor version.
 
 ## [Unreleased]
 
+### Added
+- A documentation site: install, tutorials, guides and a page for each component, with pictures drawn from the code.
+
 ## [0.3.12] - 2026-12-23
 
 ### Added
