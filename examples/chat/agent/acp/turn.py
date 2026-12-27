@@ -21,6 +21,7 @@ from ..env import secrets_of
 from ..guardrails import without_secrets
 from ..mailbox import Reading, as_read
 from ..project import own_instructions
+from ..prompts import mode_said
 from ..providers import error_text
 from ..request import Request
 from ..stream import STOPPED, Delta, Done, Failed, Planned, Thought, ToolCall, ToolResult, cancelled, readable_mail
@@ -122,7 +123,9 @@ class Turn:
             session, knows = await opened(client, req.root, can, session_of(req.history, self.provider.id))
             await self.settings(session)
             before = self.moved() if knows else self.before()
-            said = without_secrets("\n\n".join((*before, *mail, req.prompt)), self.secrets)
+            now = mode_said(req.gate.mode if req.gate else req.mode)  # each turn: the mode can have changed
+            told = filter(None, (*before, *mail, now, req.prompt))
+            said = without_secrets("\n\n".join(told), self.secrets)
             self.session = session  # only now: what a session tells as it opens is of older turns
             result = await client.call("session/prompt", seconds=None, sessionId=session.id,
                                        prompt=[{"type": "text", "text": said}])

@@ -137,7 +137,7 @@ def test_an_agent_is_made_in_the_settings_and_opens_in_the_editor(root):
 
 def test_the_original_comes_back(root):
     t = chat(root).type("/agents").press("enter", "/").type("worker").press("enter", "shift+tab", "enter")
-    t.type("worker.md").press("enter", "f2")
+    t.type("Edit").press("enter", "f2")
     assert path_of(AGENTS, "worker").exists() and names(root).count("worker") == 1
     t.press("shift+tab", "enter").type("original").press("enter").click("yes")
     assert not path_of(AGENTS, "worker").exists() and list(shelf(library.ARCHIVE).iterdir())

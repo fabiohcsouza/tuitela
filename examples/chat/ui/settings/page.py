@@ -10,9 +10,11 @@ from tuitela import Field, Model, fx
 
 from ...agent.env import Variable, variables
 from ...agent.grants import Grant, load_grants
-from ...agent.library import Rule, every_rule
+from ...agent.library import Rule, every_rule, path_of
 from ...agent.notes import Note, notes_of
 from ...agent.project import look
+from ...agent.prompts import Listed as Prompt
+from ...agent.prompts import every_listed
 from ...agent.roster import Listed as Agent
 from ...agent.roster import every_member
 from ...agent.servers import Server, servers
@@ -20,12 +22,13 @@ from ...agent.skills import Listed as Skill
 from ...agent.skills import every_skill
 from ..state import Chat, Entry
 
-GENERAL, PERMISSIONS, MODEL, PROVIDERS, AGENTS, SKILLS, RULES, TOOLS, VARIABLES, MEMORY = (
-    "General", "Permissions", "Model", "Providers", "Agents", "Skills", "Rules", "Tools", "Variables",
+GENERAL, PERMISSIONS, MODEL, PROVIDERS, AGENTS, SKILLS, RULES, PROMPTS, TOOLS, VARIABLES, MEMORY = (
+    "General", "Permissions", "Model", "Providers", "Agents", "Skills", "Rules", "Prompts", "Tools", "Variables",
     "Memory")
 # the row that gets the keys when a section opens
 FIRST = {GENERAL: "name", PERMISSIONS: "new command", MODEL: "model", PROVIDERS: "openrouter",
-         AGENTS: "new agent", SKILLS: "new skill", RULES: "instructions this", TOOLS: "web",
+         AGENTS: "new agent", SKILLS: "new skill", RULES: "instructions this", PROMPTS: "prompt agents assistant",
+         TOOLS: "web",
          VARIABLES: "new variable", MEMORY: "new note"}
 SECTIONS = tuple(FIRST)
 ROW = "setting"  # the keys of the controls: (ROW, name of the row)
@@ -47,6 +50,7 @@ class Config(Model):
     agents: tuple[Agent, ...] = ()
     skills: tuple[Skill, ...] = ()
     rules: tuple[Rule, ...] = ()
+    prompts: tuple[Prompt, ...] = ()  # each with whether it is yours, and how it is
     grants: tuple[Grant, ...] = ()  # the permissions kept between conversations
     errors: tuple[tuple[str, str], ...] = ()  # (section, what could not be read)
 
@@ -76,6 +80,7 @@ def read_again(m: Chat) -> Chat:
                              "agents": read(AGENTS, "agents", every_member),
                              "skills": read(SKILLS, "skills", every_skill),
                              "rules": read(RULES, "rules", every_rule),
+                             "prompts": read(PROMPTS, "prompts", every_listed),
                              "grants": read(PERMISSIONS, "permissions", load_grants)}
     return m.set(config=m.config.set(**found, errors=tuple(errors)), **look(m.root))
 
@@ -104,6 +109,11 @@ def cmd_agents(m: Chat, _arg: str = ""):
 def cmd_skills(m: Chat, _arg: str = ""):
     """/skills: what the agents know how to do."""
     return open_settings(m, section=SKILLS)
+
+
+def cmd_prompts(m: Chat, _arg: str = ""):
+    """/prompts: what the agents are told."""
+    return open_settings(m, section=PROMPTS)
 
 
 def failed(m: Chat, text: str):
@@ -145,4 +155,9 @@ def come_back(m: Chat):
     config = m.config
     m = m.set(bench_open=config.bench, tasks_open=m.tasks_open and not config.bench, config=config.set(away=None))
     m = read_again(m)
-    return m, fx.focus((ROW, config.row or FIRST[config.section]))
+    back = fx.focus((ROW, config.row or FIRST[config.section]))
+    wrong = next((p for p in m.config.prompts
+                  if p.error and path_of(p.prompt.kind, p.prompt.name) == config.away), None)
+    if wrong is None:
+        return m, back
+    return m, [back, fx.toast(f"{wrong.prompt.label} is not used: {wrong.error}", "error")]

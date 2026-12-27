@@ -1186,8 +1186,8 @@ each answer is who wrote it, in how long and how fast.
 the field, for you to read before it goes. It needs `pw-record` or `arecord`, and OpenAI or Groq among your providers:
 the recording goes to that provider and is then deleted.
 
-`f2` opens the settings in a window, in sections with a search: general, model, providers, agents, skills, tools,
-variables, rules and memory. A file opened from there comes back to the same row when you close it.
+`f2` opens the settings in a window, in sections with a search: general, model, providers, agents, skills, rules,
+prompts, tools, variables and memory. A file opened from there comes back to the same row when you close it.
 
 `alt+l` opens the look: the theme, the borders and how tabs, fields, progress and spinners are drawn. The chat keeps it.
 
@@ -1205,6 +1205,15 @@ You write them in the editor of the chat, or bring skills from a git repository 
 A list shows what the repository has, with the whole text of each skill and a warning where one looks risky. Nothing in
 it runs, only the ones you accept are kept, and they stay off until you turn them on. "Look for a new version" shows
 what changed before it takes the place of yours. What you remove goes to an archive.
+
+**Prompts** (`/prompts`) is every text the chat tells a model. Yours to change: the instructions of the assistant, of
+Home and of the sub-agents, of the side chat, both summaries, `/tidy`, `/goals` and `/loop`, and, for each permission
+mode, a text the assistant and its sub-agents are also told while in it (empty at first; it allows nothing more). Each
+one has Edit, Compare with the original and Back to the original, and yours is used from the next turn. The texts for
+goals and for a loop at a set time keep `{goal}` and `{every}`, which the app fills in. A text of yours that is empty
+or lost one of these stops what uses it and says why. An update never erases yours: when the original changed, the row
+says so, Compare shows what changed in it, and "Keep mine" clears the notice. What protects you, and what the app says
+by itself, is listed there to read only, and is said whatever your texts say.
 
 "From Claude Code", in the same settings, brings what you already wrote for it: the agents, the skills and the rules of
 `~/.claude` and `~/.agents`, with `CLAUDE.md`, `AGENTS.md` and `CONTRACT.md` as rules. The same list shows the whole text

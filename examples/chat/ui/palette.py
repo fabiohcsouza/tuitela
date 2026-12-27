@@ -36,6 +36,7 @@ OPTIONS = (
         ("model", "switch the model", "alt+m"),
         ("agents", "change them, or add one", ""),
         ("skills", "how to do things", ""),
+        ("prompts", "what the agents are told", ""),
         ("memory", "what it remembers", "alt+n"),
         ("permissions", "when it asks first", "shift+tab"),
         ("thinking", "how much it thinks", ""),

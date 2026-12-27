@@ -9,6 +9,7 @@ import re
 from pydantic_ai import Tool
 
 from .bridge import Bridge, LoopSaid
+from .prompts import loop_text
 
 MINUTE, HOUR = 60, 3600  # seconds
 SECONDS = {"s": 1, "m": MINUTE, "h": HOUR, "d": 24 * HOUR}  # by the first letter of the unit
@@ -17,12 +18,6 @@ LEADING = re.compile(r"(\d+)([smhd])(?:\s+|$)", re.IGNORECASE)
 TRAILING = re.compile(rf"(?:^|\s+)every\s+(?:(\d+)\s*({NAMES})|(minute|hour|day))$", re.IGNORECASE)
 LONGEST = 30 * SECONDS["d"]
 SOONEST, LATEST = 1, 60  # minutes the agent can wait, when it chooses
-
-AGAIN = "This prompt of the user runs again and again while they may be away. Do it now, once, and answer in short. "
-FIXED = AGAIN + ("It comes back every {every} by itself: do not wait here nor run it twice. When there is no more to "
-                 "do, or going on cannot help, call end_loop.")
-CHOSEN = AGAIN + ("You choose when it comes back: before you end your answer, call next_run with the minutes to wait, "
-                  "from how fast what you watch changes. Without that call the loop ends: that is how you end it.")
 
 
 def split_prompt(text: str) -> tuple[int, str]:
@@ -46,7 +41,7 @@ def span(seconds: float) -> str:
 
 
 def told(every: int) -> str:
-    return FIXED.format(every=span(every)) if every else CHOSEN
+    return loop_text(span(every) if every else "")
 
 
 def loop_tool(bridge: Bridge, every: int) -> Tool:

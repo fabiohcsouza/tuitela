@@ -205,7 +205,10 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   its buttons only write in the field, one visible line that is not a / command, and never send. A document
   (`agent/document.py`) is text checked in the same way, with no character that does not show, and reaches the disk only
   when the person saves it (`ui/board/save.py`): inside the folder of the chat, never its state folder, through no link,
-  and over another file only after a yes. The
+  and over another file only after a yes. What the person can rewrite of what a model is told (`agent/prompts.py`) is
+  on their shelves in `tuitela-own`; what protects them is a fixed part said beside it, never inside it. The places the
+  app fills are replaced, never formatted, and a text that is empty, a link or lacks one stops what uses it. A text of
+  a permission mode is only words: the mode itself is in code. The
   chat that is always there (`agent/home.py`) has no sub-agents it waits for, only background tasks; it reads its own
   terminal. Its file and shell tools (`agent/hands.py`) name a project in each call,
   one of those it can open chats in, and each runs as a chat of that project would, with its guards; in a turn another

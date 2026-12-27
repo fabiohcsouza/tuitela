@@ -9,8 +9,9 @@ from tuitela import Form, FormItem, FormState, Modal, Model, Row, Text, Viewport
 
 from ..agent.bridge import GoalMet
 from ..agent.config import MODES
-from ..agent.goals import ALONE, Work
+from ..agent.goals import Work
 from ..agent.mail import look_at_mail
+from ..agent.prompts import goal_text
 from .draft import cleaner
 from .state import YOU_WROTE, Chat, Entry, Quest, counted
 from .turns import begin
@@ -87,7 +88,10 @@ def next_turn(m: Chat):
     q = m.quest.set(used=m.quest.used + 1)
     goal = q.left[0]
     left = None if q.dollars is None else q.dollars - q.spent(m.cost)
-    work = Work(ALONE.format(goal=goal), left, m.known, m.limits)
+    try:
+        work = Work(goal_text(goal), left, m.known, m.limits)
+    except (OSError, ValueError) as e:  # your text of /goals cannot be used: nothing runs with another
+        return ended(m, str(e))
     m, answer = begin(m.set(quest=q), GO_ON.format(goal=goal), work=work)
     return m.add(Entry("info", f"turn {q.used} of {q.turns} · goal {q.met + 1} of {len(q.goals)}: {goal}")), answer
 

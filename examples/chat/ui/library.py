@@ -7,11 +7,26 @@ from functools import partial
 
 from tuitela import Form, FormItem, FormState, ListGroup, Modal, Model, Viewport, fx
 
-from ..agent.library import AGENTS, MAX_NAME, RULES, SKILLS, Switch, create, name_problem, path_of, remove, set_switch
+from ..agent.library import (
+    AGENTS,
+    MAX_NAME,
+    PROMPTS,
+    RULES,
+    SKILLS,
+    Switch,
+    create,
+    keep_original,
+    name_problem,
+    path_of,
+    remove,
+    set_switch,
+)
+from ..agent.prompts import Prompt, agent_prompt, original_changed, prompt_of
 from ..agent.roster import BUILT_IN, MAIN, Member, text_of
 from ..agent.skills import add_file, files_of, path_problem, starter
 from .bench.update import cmd_edit
 from .commands import BY_NAME
+from .compare import compare, keep
 from .crew import member_model
 from .fetched import ONE, bring
 from .settings.page import changed, failed
@@ -20,6 +35,7 @@ from .state import Chat
 FORM_WIDTH = 74
 KEYS = "tab next field · ctrl+s create · esc cancel"
 MODEL, NEWER, NEW_FILE, REMOVE, RESET = "model", "newer", "new file", "remove", "reset"  # what "Edit" offers
+COMPARE, KEEP = "compare", "keep"
 ONLY_HERE, EVERYWHERE = "only here", "everywhere"
 EXAMPLES = {  # (its name, when to use it)
     AGENTS: ("tester", "Writes and runs the tests of a change"),
@@ -80,10 +96,12 @@ def made(m: Chat, values: dict | None = None, *, kind: str):
     return written(m, kind, values["name"], first_text(kind, values))
 
 
-def written(m: Chat, kind: str, name: str, text: str):
-    """Make the file and open it."""
+def written(m: Chat, kind: str, name: str, text: str, *, original: bool = False):
+    """Make the file and open it. `original`: it starts from one of the chat, which is kept beside it."""
     try:
         path = create(kind, name, text)
+        if original:
+            keep_original(kind, name, text)
     except (OSError, ValueError) as e:
         return failed(m, f"could not make the {ONE[kind]} {name}: {e}")
     return cmd_edit(m, str(path))
@@ -96,36 +114,57 @@ def switch_one(m: Chat, *, kind: str, name: str, switch: Switch):
     return changed(m, partial(set_switch, kind, name, switch.flipped(m.root)), f"the {ONE[kind]}")
 
 
+def of_the_chat(kind: str, name: str) -> Prompt | None:
+    """What the chat starts it with; None for one that is only yours."""
+    if kind == PROMPTS:
+        return prompt_of(name)
+    return agent_prompt(name) if kind == AGENTS and (name in BUILT_IN or name in MAIN) else None
+
+
 def edit_text(m: Chat, *, kind: str, name: str):
     """Its file in the editor. What comes with the chat gets one the first time, with the text it has now."""
     if path_of(kind, name).exists():
         return cmd_edit(m, str(path_of(kind, name)))
-    if kind == AGENTS and name in MAIN:
-        return written(m, kind, name, MAIN[name] + "\n")
-    if kind == AGENTS and name in BUILT_IN:
-        return written(m, kind, name, text_of(BUILT_IN[name]))
+    if found := of_the_chat(kind, name):
+        return written(m, kind, name, found.original, original=True)
     return failed(m, f"the {ONE[kind]} {name} is not there any more")
+
+
+def original_rows(prompt: Prompt) -> list:
+    """What can be done with one the chat starts."""
+    path = path_of(prompt.kind, prompt.name)
+    rows: list = [("Edit", f"/{path.name}", path.name)]
+    if not path.exists():
+        return [*rows, ("Compare with the original", COMPARE, "")]
+    rows.append(("Back to the original", RESET, "yours goes to the archive"))
+    rows.append(("Compare with the original", COMPARE, ""))
+    try:
+        if original_changed(prompt):
+            rows.append(("Keep mine", KEEP, "the original changed: say no more about it"))
+    except (OSError, ValueError):
+        pass  # the row says what is wrong with the file
+    return rows
 
 
 def options(kind: str, name: str, switch: Switch) -> list:
     """What can be done with it: (label, value, help)."""
-    files = files_of(name) if kind == SKILLS else (path_of(kind, name).name,)
-    rows: list = [ListGroup("Files"), *((file, f"/{file}", "") for file in files)]
+    found = of_the_chat(kind, name)
+    if found is None:
+        files = files_of(name) if kind == SKILLS else (path_of(kind, name).name,)
+        rows: list = [ListGroup("Files"), *((file, f"/{file}", "") for file in files), ListGroup("This one")]
+    else:
+        rows = original_rows(found)
     if kind == SKILLS:
         rows.append(("New file", NEW_FILE, "a reference, a template or a script that it names"))
-    rows.append(ListGroup("This one"))
     if kind == AGENTS:
         rows.append(("Model", MODEL, "the one it uses in this conversation"))
-    if name not in MAIN or kind != AGENTS:
+    if kind != PROMPTS and not (kind == AGENTS and name in MAIN):
         rows.append(("Turn on only here", ONLY_HERE, "off in the other projects") if switch.every
                     else ("Turn on in every project", EVERYWHERE, ""))
     if switch.source:
         rows.append(("Look for a new version", NEWER, switch.source))
-    fixed = kind == AGENTS and (name in BUILT_IN or name in MAIN)
-    if not fixed:
+    if found is None:
         rows.append(("Remove", REMOVE, "from every project; its files go to the archive"))
-    elif path_of(kind, name).exists():
-        rows.append(("Back to the original", RESET, "yours goes to the archive"))
     return rows
 
 
@@ -142,6 +181,10 @@ def managed(m: Chat, option: str, *, kind: str, name: str, switch: Switch):
     match option:
         case _ if option == MODEL:
             return member_model(m, who=name)
+        case _ if option == COMPARE:
+            return compare(m, prompt=of_the_chat(kind, name))
+        case _ if option == KEEP:
+            return keep(m, prompt=of_the_chat(kind, name))
         case _ if option == NEWER:
             return bring(m, source=switch.source, only=name, kind=kind)
         case _ if option == NEW_FILE:

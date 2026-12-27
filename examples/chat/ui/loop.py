@@ -69,7 +69,11 @@ def run(m: Chat):
     p = m.loop.set(used=m.loop.used + 1, running=True, wait=None, why="", cost_before=m.cost)
     full, read = attach_files(m.root, p.prompt, cleaner())
     left = None if p.dollars is None else p.dollars - p.spent
-    m, answer = begin(m.set(loop=p), full, work=Work(told(p.every), left, m.known, m.limits, loop=p.every))
+    try:
+        work = Work(told(p.every), left, m.known, m.limits, loop=p.every)
+    except (OSError, ValueError) as e:  # your text of /loop cannot be used: nothing runs with another
+        return ended(m, str(e)), None
+    m, answer = begin(m.set(loop=p), full, work=work)
     m = m.add(Entry("info", f"loop · turn {p.used} of {TURNS}")).add(Entry("user", p.prompt))
     for name, part in read:
         m = m.add(Entry("read", name, part))

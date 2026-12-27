@@ -19,7 +19,7 @@ from ..agent.fetched import (
     review_lines,
     warnings,
 )
-from ..agent.library import AGENTS, RULES, SKILLS, names_on
+from ..agent.library import AGENTS, PROMPTS, RULES, SKILLS, names_on
 from ..agent.mine import MINE, mine
 from .changes import COLORS
 from .settings.page import changed, failed
@@ -29,7 +29,7 @@ WIDTH = 100
 LINE = WIDTH - 8  # of the text, inside the window and beside its bar
 LIST_ROWS, TEXT_ROWS = 6, 16
 NAMED = 6  # with more, the notice says only how many
-ONE = {AGENTS: "agent", SKILLS: "skill", RULES: "rule"}
+ONE = {AGENTS: "agent", SKILLS: "skill", RULES: "rule", PROMPTS: "prompt"}
 KEYS = (("space", "accept"), ("a", "all"), ("tab", "the whole text"), ("enter", "install the accepted ones"),
         ("esc", "none"))
 OFF = "They are off: turn each one on in the projects that need it."

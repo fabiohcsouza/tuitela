@@ -10,6 +10,11 @@ change in any minor version.
   again there; only a turn that a message of Home starts in a chat it opened has them, as before.
 
 ### Added
+- Chat: a Prompts section in the settings (`/prompts`) with every text a model is told. The instructions of the agents,
+  of the side chat, the summaries, `/tidy`, `/goals`, `/loop` and a text for each permission mode are yours to edit,
+  compare with the original and put back; what protects you is shown as fixed. An update never erases yours and says
+  when the original changed. An empty text of yours for an agent now stops the turn and says so, where the original was
+  used in silence.
 - `Select(look=, label=)`, as in `Input`: "box" draws its own border with the label as the title, and "underline" and
   "filled" write the label before the value. A `Panel` around a `Select` for the border is no longer needed.
 - Chat: the assistant writes documents (a plan, a report, a script): one line in the conversation, the whole text on the
