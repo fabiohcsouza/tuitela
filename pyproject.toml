@@ -179,7 +179,7 @@ extra-paths = ["examples", "tests"]
 # The package, the examples (what a user of the library writes) and the tests. The chat example and its tests
 # need their own dependency group, which the check does not install.
 include = ["tuitela", "examples", "tests"]
-exclude = ["examples/chat", "tests/examples/test_chat*.py"]
+exclude = ["examples/chat", "tests/examples/test_chat*.py", "tests/examples/killed_chat.py"]
 
 [tool.ty.terminal]
 error-on-warning = true  # a warning fails the check, here and in CI

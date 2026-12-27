@@ -119,6 +119,18 @@ def test_a_report_for_a_window_without_home_goes_nowhere():
 # ---------------------------------------------------------------- how each one is doing
 
 
+@pytest.fixture
+def long_up(monkeypatch) -> None:
+    """A clock that has run for hours: a machine just booted has less than the silence these tests look back over."""
+    real = time.monotonic
+
+    def later() -> float:
+        return real() + 100 * QUIET_AFTER
+
+    monkeypatch.setattr(time, "monotonic", later)
+
+
+@pytest.mark.usefixtures("long_up")
 def test_an_agent_without_a_sign_for_long_shows_it():
     t = handed(started=time.monotonic() - 2 * QUIET_AFTER)
     assert "Quiet 6m" in t.screen() and "may be stuck" in how_it_goes(chat(t))
@@ -126,6 +138,7 @@ def test_an_agent_without_a_sign_for_long_shows_it():
     assert not chat(t).quiet and state_text(chat(t)) == "Working"
 
 
+@pytest.mark.usefixtures("long_up")
 def test_a_sign_of_the_chat_on_the_screen_counts_also_after_you_leave_it():
     t = handed(started=time.monotonic() - 2 * QUIET_AFTER).click(("chat", 2))
     assert t.model.quiet

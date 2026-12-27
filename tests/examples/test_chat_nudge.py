@@ -4,6 +4,9 @@ import asyncio
 from pathlib import Path
 
 import pytest
+
+pytest.importorskip("pydantic_ai_harness")
+
 from chat.agent.nudge import CLOSING, NO_LIST, QUIET, QUIET_ROUNDS, NumberedPlanStore
 from pydantic_ai import Agent
 from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, UserPromptPart

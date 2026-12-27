@@ -3,6 +3,9 @@
 import asyncio
 
 import pytest
+
+pytest.importorskip("pydantic_ai_harness")
+
 from chat.ui.queue import LATER
 from chat.ui.state import Chat
 from pydantic_ai.messages import ModelRequest, ToolReturnPart, UserPromptPart
