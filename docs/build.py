@@ -25,7 +25,7 @@ import subprocess
 import sys
 import textwrap
 import time
-from functools import lru_cache, reduce
+from functools import cache, reduce
 from itertools import count
 from pathlib import Path
 
@@ -115,7 +115,7 @@ def used_rows(lines: list[str]) -> int:
     return max((row + 1 for row, line in enumerate(lines) if line.strip()), default=1)
 
 
-@lru_cache(maxsize=None)  # `serve` gathers twice a second, and a preview runs a whole app
+@cache  # `serve` gathers twice a second, and a preview runs a whole app
 def pictures_of(code: str, size: str, press: str) -> dict[str, str]:
     """Run the program of a preview and draw its `app`, once for each color scheme."""
     space: dict = {"__name__": "__preview__"}

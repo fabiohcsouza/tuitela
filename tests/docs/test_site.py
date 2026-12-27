@@ -13,7 +13,6 @@ import pytest
 
 import tuitela
 from tuitela import App
-from tuitela.testing import Tester
 
 ROOT = Path(__file__).parents[2]
 CODE = re.compile(r"```python[^\n]*\n(.*?)```", re.DOTALL)
