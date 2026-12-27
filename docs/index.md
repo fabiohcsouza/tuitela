@@ -5,9 +5,9 @@ template: home.html
 home:
   name: tuitela
   buttons:
-    - { label: Get started, href: getting-started/ }
-    - { label: API, href: api/ }
-    - { label: GitHub, href: "https://github.com/fabiohcsouza/tuitela" }
+    - { label: Get started, href: getting-started/, icon: lucide/rocket }
+    - { label: API, href: api/, icon: lucide/code }
+    - { label: GitHub, href: "https://github.com/fabiohcsouza/tuitela", icon: fontawesome/brands/github }
   picture:
     light: assets/images/demo.gif
     dark: assets/images/demo.gif
