@@ -67,6 +67,7 @@ from .sidebar import sidebar
 from .state import ARTIFACT, RUNNING, Chat, Entry, compact, counted
 from .status import plan_box, status_row
 from .tabs import tabs
+from .talk import Talk
 from .terminal import run_here, terminal_pane
 from .tool_text import arguments, plain_args
 from .turns import keep_going
@@ -282,7 +283,7 @@ def view(m: Chat):
 
 
 def chat_view(m: Chat):
-    talk = Viewport(log(m), m.scroll, anchor="bottom", selectable=True, grow=TALK_SHARE)
+    talk = Talk(log(m), m.scroll, anchor="bottom", selectable=True, grow=TALK_SHARE)
     with Box(padding=(1, 2), grow=1):
         if m.focused:
             yield Fit({0: partial(focus, m, talk), FOCUS_WIDTH: partial(focus, m, talk, True)})
