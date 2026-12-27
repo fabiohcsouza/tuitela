@@ -2917,14 +2917,14 @@ wheels = [
 
 [[package]]
 name = "zensical-folio"
-version = "0.0.8"
+version = "0.0.9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "zensical" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e7/af/b2b5055bc95246b325f4f1912f9c7cc66e20ccf0538bb51b8fd8f7669884/zensical_folio-0.0.8.tar.gz", hash = "sha256:bca70a2f307988bb8988bec40bd625249559d207429a4410ef5ef557340c304b", size = 95298, upload-time = "2026-12-27T19:38:20Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/89/ce/37f95c16278426d8ad35878fd6cbf3f522b89e4f8f547ad871282181490b/zensical_folio-0.0.9.tar.gz", hash = "sha256:e885a5a3431990c58f7cbef97b76b4fb9a44606ba7b6dc47b9c4b688d9293970", size = 95550, upload-time = "2026-12-27T21:01:24.153Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4e/05/da1f42f29470deefe498aa565b7aa2a49e0a4d093d13efc01c9bd572f921/zensical_folio-0.0.8-py3-none-any.whl", hash = "sha256:9b6588482ae563c69c0c108648474bca44fae96f2ef2efc94e14667e0343f074", size = 105302, upload-time = "2026-12-27T19:38:18.805Z" },
+    { url = "https://files.pythonhosted.org/packages/b3/80/29eb77e45f0af5f96d14adefdf1146078262147e90eddcff0dde98b20b7d/zensical_folio-0.0.9-py3-none-any.whl", hash = "sha256:e7396832e15ed1fb37c5752ab2654761e352671aad2a2f1635bc03c76ac280b7", size = 105600, upload-time = "2026-12-27T21:01:23.016Z" },
 ]
 
 [[package]]
