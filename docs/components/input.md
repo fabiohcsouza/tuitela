@@ -17,6 +17,7 @@ def view(m: Login):
     yield Input(m.name, placeholder="your name")
     yield Input(m.password, password=True)
 
+
 app = App(Login(), view)
 
 if __name__ == "__main__":
@@ -63,6 +64,7 @@ def view(m: Guest):
     yield Input(m.name, placeholder="your name", on_submit=greet)
     yield Text(m.greeting, style="$success")
 
+
 app = App(Guest(), view)
 
 if __name__ == "__main__":
@@ -85,6 +87,7 @@ def view(m: Shell):
     yield Input(m.command, look="box", label="Command")
     yield Input(m.command, look="underline", label="Command")
     yield Input(m.command, look="filled", label="Command")
+
 
 app = App(Shell(), view)
 
@@ -110,6 +113,7 @@ def view(m: Order):
     yield Input(m.phone, mask="(00) 00000-0000", look="box", label="Phone")
     yield Input(m.price, prefix="$ ", suffix=" USD", look="box", label="Price")
 
+
 app = App(Order(), view)
 
 if __name__ == "__main__":
@@ -130,6 +134,7 @@ class Address(Model):
 
 def view(m: Address):
     yield Input(m.code, look="box", label="Postal code, 8 digits")
+
 
 app = App(Address(), view)
 

@@ -17,6 +17,7 @@ class Trip(Model):
 def view(m: Trip):
     yield Autocomplete(m.city, CITIES, placeholder="city")
 
+
 app = App(Trip(), view)
 
 if __name__ == "__main__":
@@ -58,6 +59,7 @@ def view(m: Trip):
     yield Autocomplete(m.city, CITIES, on_pick=go, placeholder="city")
     yield Text(f"going to {m.target}")
 
+
 app = App(Trip(), view)
 
 if __name__ == "__main__":
@@ -80,6 +82,7 @@ class Shell(Model):
 
 def view(m: Shell):
     yield Autocomplete(m.command, COMMANDS, placeholder="command")
+
 
 app = App(Shell(), view)
 

@@ -13,6 +13,7 @@ def view(m: Model):
         for i in range(1, 30):
             yield Text(f"line {i}")
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -46,6 +47,7 @@ def view(m: Model):
         for i in range(1, 20):
             yield Text(f"message {i}")
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -69,6 +71,7 @@ def view(m: Reader):
         for i in range(1, 30):
             yield Text(f"line {i}")
 
+
 app = App(Reader(), view)
 
 if __name__ == "__main__":
@@ -87,6 +90,7 @@ WIDE = "a very long line of a log that does not fit in the room " * 3
 
 def view(m: Model):
     yield Viewport(Text(WIDE, wrap=False), sideways=True, grow=1)
+
 
 app = App(Model(), view)
 

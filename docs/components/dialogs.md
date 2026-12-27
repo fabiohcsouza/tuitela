@@ -7,7 +7,7 @@ description: Ask a question, show a message or let the person pick something.
 A dialog is an effect: return it from a handler. The answer comes back in a callback.
 
 ```python preview press=enter size=60x14
-from tuitela import App, Button, Model, Text, fx
+from tuitela import App, Button, Model, Row, Text, fx
 
 
 class Files(Model):
@@ -23,8 +23,10 @@ def ask(m: Files):
 
 
 def view(m: Files):
-    yield Button("Delete", variant="error", on_click=ask)
+    with Row():
+        yield Button("Delete", variant="error", on_click=ask)
     yield Text(f"deleted: {m.deleted}", style="$muted")
+
 
 app = App(Files(), view)
 
@@ -58,7 +60,7 @@ def ask_name(m: Note):
 ### Ask for a text
 
 ```python preview press=enter size=60x12
-from tuitela import App, Button, Model, fx
+from tuitela import App, Button, Model, Row, fx
 
 
 def ask(m: Model):
@@ -66,7 +68,9 @@ def ask(m: Model):
 
 
 def view(m: Model):
-    yield Button("New project", on_click=ask)
+    with Row():
+        yield Button("New project", on_click=ask)
+
 
 app = App(Model(), view)
 
@@ -79,7 +83,7 @@ if __name__ == "__main__":
 `fx.choose` calls `on_pick` with the chosen option.
 
 ```python preview press=enter size=60x12
-from tuitela import App, Button, Model, fx
+from tuitela import App, Button, Model, Row, fx
 
 
 class Close(Model):
@@ -95,7 +99,9 @@ def ask(m: Close):
 
 
 def view(m: Close):
-    yield Button("Close", on_click=ask)
+    with Row():
+        yield Button("Close", on_click=ask)
+
 
 app = App(Close(), view)
 
@@ -108,7 +114,7 @@ if __name__ == "__main__":
 `fx.find` searches a list in a dialog.
 
 ```python preview press=enter size=60x14
-from tuitela import App, Button, Model, fx
+from tuitela import App, Button, Model, Row, fx
 
 COMMANDS = ("open file", "save all", "close tab", "reload")
 
@@ -118,7 +124,9 @@ def palette(m: Model):
 
 
 def view(m: Model):
-    yield Button("Commands", on_click=palette)
+    with Row():
+        yield Button("Commands", on_click=palette)
+
 
 app = App(Model(), view)
 

@@ -17,6 +17,7 @@ class Plan(Model):
 def view(m: Plan):
     yield Calendar(m.day)
 
+
 app = App(Plan(), view)
 
 if __name__ == "__main__":
@@ -58,6 +59,7 @@ def view(m: Plan):
     yield Calendar(m.day, on_pick=set_due)
     yield Text(f"due {m.due}")
 
+
 app = App(Plan(), view)
 
 if __name__ == "__main__":
@@ -74,6 +76,7 @@ from tuitela import App, Calendar, Model
 
 def view(m: Model):
     yield Calendar(2026, 12, selected=24)
+
 
 app = App(Model(), view)
 

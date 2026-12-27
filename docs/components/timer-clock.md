@@ -15,6 +15,7 @@ class Pomodoro(Model):
 def view(m: Pomodoro):
     yield Timer(m.timer, big=True)
 
+
 app = App(Pomodoro(), view)
 
 if __name__ == "__main__":
@@ -78,6 +79,7 @@ def ring(m: Egg):
 
 def view(m: Egg):
     yield Timer(m.timer, on_done=ring)
+
 
 app = App(Egg(), view)
 

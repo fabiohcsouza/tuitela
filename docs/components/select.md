@@ -15,6 +15,7 @@ class Setup(Model):
 def view(m: Setup):
     yield Select(m.mode, width=20)
 
+
 app = App(Setup(), view)
 
 if __name__ == "__main__":
@@ -63,6 +64,7 @@ def view(m: Shop):
     yield Select(m.size, on_change=resize, width=20)
     yield Text(f"price: {m.price}")
 
+
 app = App(Shop(), view)
 
 if __name__ == "__main__":
@@ -84,6 +86,7 @@ class Setup(Model):
 def view(m: Setup):
     with Panel(title="Region", width=24):
         yield Select(m.region)
+
 
 app = App(Setup(), view)
 

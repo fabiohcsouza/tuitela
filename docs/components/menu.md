@@ -13,6 +13,7 @@ ITEMS = (MenuItem("Open", "ctrl+o"), MenuItem("Save", "ctrl+s"), None, MenuItem(
 def view(m: Model):
     yield Menu(ITEMS, width=24)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -50,6 +51,7 @@ def view(m: Editor):
     yield Menu(m.menu, on_pick=run, width=20)
     yield Text(f"picked: {m.last}", style="$muted")
 
+
 app = App(Editor(), view)
 
 if __name__ == "__main__":
@@ -71,6 +73,7 @@ class Editor(Model):
 def view(m: Editor):
     yield Menu(m.bar)
 
+
 app = App(Editor(), view)
 
 if __name__ == "__main__":
@@ -82,7 +85,7 @@ if __name__ == "__main__":
 `fx.menu` opens one over the screen, next to a widget or at a point.
 
 ```python preview press=enter size=40x9
-from tuitela import App, Button, MenuItem, Model, fx
+from tuitela import App, Button, MenuItem, Model, Row, fx
 
 
 def options(m: Model):
@@ -90,7 +93,9 @@ def options(m: Model):
 
 
 def view(m: Model):
-    yield Button("Options", on_click=options)
+    with Row():
+        yield Button("Options", on_click=options)
+
 
 app = App(Model(), view)
 

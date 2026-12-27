@@ -17,6 +17,7 @@ class Server(Model):
 def view(m: Server):
     yield Log(m.log, height=4)
 
+
 app = App(Server(), view)
 
 if __name__ == "__main__":
@@ -78,6 +79,7 @@ class Server(Model):
 
 def view(m: Server):
     yield Log(m.log, levels={"warning", "error"}, height=3)
+
 
 app = App(Server(), view)
 

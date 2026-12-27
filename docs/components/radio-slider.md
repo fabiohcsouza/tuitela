@@ -12,6 +12,7 @@ def view(m: Model):
     yield RadioGroup(("card", "transfer", "invoice"), "transfer", height=3)
     yield Slider(40)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -57,6 +58,7 @@ def view(m: Order):
     yield RadioGroup(("card", "transfer", "invoice"), m.payment, on_change=pay_with, height=3)
     yield Text(f"paying by {m.payment}", style="$muted")
 
+
 app = App(Order(), view)
 
 if __name__ == "__main__":
@@ -80,6 +82,7 @@ def set_temperature(m: Room, temperature: float) -> Room:
 def view(m: Room):
     yield Slider(m.temperature, minimum=10, maximum=30, step=0.5, on_change=set_temperature)
 
+
 app = App(Room(), view)
 
 if __name__ == "__main__":
@@ -95,6 +98,7 @@ from tuitela import App, Model, Slider
 def view(m: Model):
     yield Slider(70, solid=True)
     yield Slider(30, label=False)
+
 
 app = App(Model(), view)
 

@@ -21,6 +21,7 @@ DOC = """# Release notes
 def view(m: Model):
     yield Markdown(DOC)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -52,6 +53,7 @@ DOC = "# Guide\n\nRead this first.\n\n## Install\n\nOne command.\n\n## Use\n\nTw
 def view(m: Model):
     yield Markdown(DOC, toc=True, grow=1)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -70,6 +72,7 @@ DOC = "Install it:\n\n```bash\nuv add tuitela\n```"
 
 def view(m: Model):
     yield Markdown(DOC, copy=True)
+
 
 app = App(Model(), view)
 

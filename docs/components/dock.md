@@ -17,6 +17,7 @@ def view(m: Model):
         grow=1,
     )
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -44,6 +45,7 @@ from tuitela import App, Dock, Model, Panel, Text
 def view(m: Model):
     yield Dock(Panel(Text("editing app.py"), grow=1), bottom=Text("line 12, col 4", style="$muted"), grow=1)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -59,6 +61,7 @@ from tuitela import App, Dock, Model, Panel, Text
 def view(m: Model):
     yield Dock(Panel(Text("page"), grow=1), left=Panel(Text("files"), width=14),
                right=Panel(Text("outline"), width=14), gap=(0, 1), grow=1)
+
 
 app = App(Model(), view)
 

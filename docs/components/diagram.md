@@ -18,6 +18,7 @@ flow right
 def view(m: Model):
     yield Diagram(SOURCE)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -56,6 +57,7 @@ CALLS = (
 def view(m: Model):
     yield SequenceView(CALLS)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -84,6 +86,7 @@ def view(m: Pipeline):
     yield Diagram(SOURCE, selected=m.step, on_pick=show)
     yield Text(f"selected: {m.step}", style="$muted")
 
+
 app = App(Pipeline(), view)
 
 if __name__ == "__main__":
@@ -105,6 +108,7 @@ GRAPH = Graph(
 
 def view(m: Model):
     yield GraphView(GRAPH)
+
 
 app = App(Model(), view)
 

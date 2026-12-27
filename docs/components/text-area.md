@@ -15,6 +15,7 @@ class Note(Model):
 def view(m: Note):
     yield TextArea(m.text, height=5)
 
+
 app = App(Note(), view)
 
 if __name__ == "__main__":
@@ -50,6 +51,7 @@ class Editor(Model):
 def view(m: Editor):
     yield TextArea(m.code, language="python", line_numbers=True, height=7)
 
+
 app = App(Editor(), view)
 
 if __name__ == "__main__":
@@ -70,6 +72,7 @@ class Note(Model):
 
 def view(m: Note):
     yield TextArea(m.text, wrap=True, height=5)
+
 
 app = App(Note(), view)
 
@@ -97,6 +100,7 @@ def count(m: Post, text: str) -> Post:
 def view(m: Post):
     yield TextArea(m.text, placeholder="write here", height=3, on_change=count)
     yield Text(f"{m.words} words", style="$muted")
+
 
 app = App(Post(), view)
 

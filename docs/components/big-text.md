@@ -11,6 +11,7 @@ from tuitela import App, BigText, Model
 def view(m: Model):
     yield BigText("12:45")
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -39,6 +40,7 @@ from tuitela import App, BigText, Model
 def view(m: Model):
     yield BigText("READY", colors=("$primary", "$success"))
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -55,6 +57,7 @@ from tuitela import App, Logo, Model
 
 def view(m: Model):
     yield Logo("tuitela", subtitle="terminal UIs")
+
 
 app = App(Model(), view)
 

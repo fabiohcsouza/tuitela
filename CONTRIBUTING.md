@@ -284,7 +284,8 @@ of `zensical.toml` lists, `CHANGELOG.md`, the pictures of `assets/` that they us
 filled from its docstring. A page that is not in `nav` is not published.
 
 To add a page, write it in `docs/` and put it in `nav`. Links are the ones that work on GitHub
-(`../assets/images/counter.svg`); the script adjusts them. Two markers save writing what the code already says:
+(`../assets/images/counter.svg`); the script adjusts them. A ` ```mermaid ` block is drawn by `tuitela.Diagram`, and its
+`%% alt: text` line describes the picture. Two markers save writing what the code already says:
 
 - A block that starts with ` ```python preview ` is a complete program that defines `app`. The build draws it, light
   and dark, and shows it in Preview and Code tabs. `size=60x10` sets the screen (without it the picture is as tall as

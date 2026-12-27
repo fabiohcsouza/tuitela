@@ -48,6 +48,7 @@ from tuitela import App, Button, Header, Model, Text
 def view(m: Model):
     yield Header("app", right=(Text("online", badge="success"), Button("Help")))
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -62,6 +63,7 @@ from tuitela import App, Header, Model
 
 def view(m: Model):
     yield Header("dashboard", "production", solid=True)
+
 
 app = App(Model(), view)
 
@@ -80,6 +82,7 @@ from tuitela import App, Footer, Model
 def view(m: Model):
     yield Footer((("ctrl+s", "send"), ("esc", "cancel")), "draft")
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -96,6 +99,7 @@ from tuitela import App, Breadcrumbs, Model
 
 def view(m: Model):
     yield Breadcrumbs(("home", "docs", "guide"))
+
 
 app = App(Model(), view)
 

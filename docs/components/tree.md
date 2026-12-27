@@ -17,6 +17,7 @@ ROOTS = (
 def view(m: Model):
     yield Tree(ROOTS, height=6)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -57,6 +58,7 @@ def view(m: Order):
     yield Tree(MENU, on_pick=add, height=4)
     yield Text(f"total {m.total:.2f}")
 
+
 app = App(Order(), view)
 
 if __name__ == "__main__":
@@ -75,6 +77,7 @@ DATA = {"users": [{"name": "Ada", "admin": True}, {"name": "Grace", "admin": Fal
 
 def view(m: Model):
     yield Tree(json_tree(DATA), height=8)
+
 
 app = App(Model(), view)
 

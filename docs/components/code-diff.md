@@ -13,6 +13,7 @@ SOURCE = "def greet(name: str) -> str:\n    return f'hello, {name}'"
 def view(m: Model):
     yield Code(SOURCE)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -45,6 +46,7 @@ SOURCE = "total = 0\nfor price in prices:\n    total += price\nprint(totl)"
 def view(m: Model):
     yield Code(SOURCE, highlight_lines={3}, marks={4: "error"})
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -63,6 +65,7 @@ NEW = "name = 'app'\nport = 8080\ndebug = True\n"
 def view(m: Model):
     yield Diff(OLD, NEW)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -80,6 +83,7 @@ NEW = "from math import pi\n\ndef area(r):\n    return pi * r ** 2\n"
 
 def view(m: Model):
     yield Diff(OLD, NEW, side_by_side=True)
+
 
 app = App(Model(), view)
 

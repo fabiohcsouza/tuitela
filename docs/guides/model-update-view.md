@@ -8,12 +8,13 @@ the next model. **`view`** draws the model.
 Everything that happens becomes a message: a key, a click, a timer, the result of a job.
 
 ```mermaid
+%% alt: A message goes to update, the next model to view, and the App writes what changed to the terminal
 flowchart TD
     events["key, click, timer, job result"] -->|message| update
     update -->|next model| view
-    update -.->|"effect: dialog, job, toast"| app["App"]
-    app -.->|"callback with the answer"| update
-    view -->|tree of widgets| app
+    update -.->|effect| app["App"]
+    app -.->|answer| update
+    view -->|widgets| app
     app -->|changed cells| terminal
 ```
 
@@ -145,20 +146,22 @@ App(Names(), names_view).run()  # (1)!
 
 ## Where a key goes
 
-A key goes to the first place that takes it.
+A key goes to the first place that takes it, on the screen on top (a dialog is a screen). A widget that takes a key
+changes its state and runs its callback. Your shortcut is an `@update.key` or a handler that is active. A key nobody
+takes does what the App does with it: `q` or `ctrl+c` quit, and `esc` closes a dialog.
 
 ```mermaid
+%% alt: A key goes to the App, then to the focused widget, then to tab, then to your update
 flowchart TD
-    key["key"] --> appkeys{"an App key?<br/>(ctrl+t)"}
-    appkeys -->|yes| picker["theme picker"]
-    appkeys -->|no| screen["the screen on top<br/>(a dialog is a screen)"]
-    screen --> widget{"focused widget<br/>takes it?"}
-    widget -->|yes| callback["widget state changes,<br/>its callback runs"]
-    widget -->|no| tab{"tab or shift+tab?"}
+    key["key"] --> appkeys{"App key?<br/>(ctrl+t)"}
+    appkeys -->|yes| picker["themes"]
+    appkeys -->|no| widget{"widget<br/>takes it?"}
+    widget -->|yes| callback["its callback"]
+    widget -->|no| tab{"tab?"}
     tab -->|yes| focus["focus moves"]
-    tab -->|no| update{"update: an active<br/>@update.key or handler?"}
-    update -->|yes| handler["your function"]
-    update -->|no| quit["q or ctrl+c quit;<br/>esc closes a dialog"]
+    tab -->|no| update{"your<br/>shortcut?"}
+    update -->|yes| handler["your code"]
+    update -->|no| quit["quit: q<br/>close: esc"]
 ```
 
 !!! tip "A shortcut that wins over the widget"

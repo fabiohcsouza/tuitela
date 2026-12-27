@@ -11,6 +11,7 @@ from tuitela import App, Model, QRCode
 def view(m: Model):
     yield QRCode("https://pypi.org/project/tuitela/")
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -41,6 +42,7 @@ PIXELS = bytes(value for y in range(16) for x in range(32) for value in (x * 8, 
 
 def view(m: Model):
     yield Image(Bitmap(32, 16, PIXELS), height=8)
+
 
 app = App(Model(), view)
 

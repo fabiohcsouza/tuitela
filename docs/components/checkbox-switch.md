@@ -12,6 +12,7 @@ def view(m: Model):
     yield Switch(True, "notifications")
     yield Checkbox(False, "I accept the terms")
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -66,6 +67,7 @@ def view(m: Settings):
     yield Checkbox(m.agreed, "I accept", on_change=set_agreed)
     yield Text(f"sound={m.sound} agreed={m.agreed}", style="$muted")
 
+
 app = App(Settings(), view)
 
 if __name__ == "__main__":
@@ -84,6 +86,7 @@ def view(m: Model):
     yield Switch(True, "on", solid=True)
     yield Switch(False, "off", solid=True)
     yield Checkbox(True, "checked", solid=True)
+
 
 app = App(Model(), view)
 
@@ -113,6 +116,7 @@ def check(m: Chores, row: int) -> Chores:
 def view(m: Chores):
     for i, name in enumerate(NAMES):
         yield Checkbox(m.done[i], name, on_change=check, value=i)
+
 
 app = App(Chores(), view)
 

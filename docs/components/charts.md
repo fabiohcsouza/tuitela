@@ -12,6 +12,7 @@ def view(m: Model):
     yield Sparkline((3, 5, 4, 8, 12, 9, 14, 11, 16, 18, 15, 21))
     yield BarChart((("api", 42), ("web", 27), ("jobs", 11)))
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -45,6 +46,7 @@ MEMORY = (30, 32, 35, 37, 40, 41, 43, 44, 46, 47, 48, 50)
 def view(m: Model):
     yield LineChart((CPU, MEMORY), colors=("$primary", "$secondary"), legend=("cpu", "memory"), height=10)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -63,6 +65,7 @@ def view(m: Model):
     with Row(gap=2):
         yield Gauge(0.72, label="cpu", width=20, height=8)
         yield Gauge(0.35, label="disk", width=20, height=8, style="$success")
+
 
 app = App(Model(), view)
 
@@ -84,6 +87,7 @@ DAYS = {date(2026, 1, 5) + timedelta(days=i): (i * 7) % 11 for i in range(120)}
 
 def view(m: Model):
     yield Heatmap(DAYS)
+
 
 app = App(Model(), view)
 

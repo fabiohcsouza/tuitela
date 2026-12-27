@@ -67,7 +67,7 @@ While it has the focus, every key goes to the program. The `escape` keys, ++ctrl
 update: bind one to move the focus.
 
 ```python
-from tuitela import App, Button, Model, Terminal, TerminalState, Update, fx
+from tuitela import App, Button, Model, Row, Terminal, TerminalState, Update, fx
 
 
 class Shell(Model):
@@ -84,7 +84,8 @@ def leave(m: Shell):
 
 def view(m: Shell):
     yield Terminal(m.term, grow=1)
-    yield Button("Outside")
+    with Row():
+        yield Button("Outside")
 
 
 model = Shell()

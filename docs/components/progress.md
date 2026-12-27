@@ -13,6 +13,7 @@ def view(m: Model):
     yield Spinner()
     yield Stepper(("Account", "Address", "Payment"), 1)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -47,6 +48,7 @@ def view(m: Model):
     yield Progress(0.8, gradient=("$primary", "$success"))
     yield Progress(0.3, look="line", label=True)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -64,6 +66,7 @@ from tuitela import App, Model, Progress, Task
 def view(m: Model):
     tasks = (Task("download", 7, 10), Task("extract", 2, 8))
     yield Progress(tasks, columns=("name", "bar", "count", "percent"))
+
 
 app = App(Model(), view)
 
@@ -89,6 +92,7 @@ def go_to(m: Order, step: int) -> Order:
 
 def view(m: Order):
     yield Stepper(("Cart", "Address", "Payment"), m.step, on_change=go_to)
+
 
 app = App(Order(), view)
 

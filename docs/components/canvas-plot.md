@@ -45,6 +45,7 @@ from tuitela import App, Canvas, Model
 def view(m: Model):
     yield Canvas(40, 8).line(0, 0, 79, 31, "$primary").circle(40, 16, 14, "$warning")
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -62,6 +63,7 @@ from tuitela import App, Canvas, Model
 def view(m: Model):
     yield Canvas(20, 4, mode="block").fill_rect(0, 0, 8, 8, "$success").fill_rect(10, 2, 8, 6, "$error")
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -78,6 +80,7 @@ XS = tuple(range(20))
 
 def view(m: Model):
     yield Plot(title="latency", height=10).scatter(XS, tuple((x * 13) % 17 for x in XS))
+
 
 app = App(Model(), view)
 

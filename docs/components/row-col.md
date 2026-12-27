@@ -49,6 +49,7 @@ def view(m: Model):
         yield Text("grow 1", grow=1, style="$bg on $success")
         yield Text("grow 2", grow=2, style="$bg on $warning")
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -67,6 +68,7 @@ def view(m: Model):
     with Row(gap=2, justify="end"):
         yield Button("Cancel")
         yield Button("Save", variant="primary")
+
 
 app = App(Model(), view)
 
@@ -87,6 +89,7 @@ TAGS = ("python", "terminal", "elm", "widgets", "themes", "tests", "charts", "ta
 def view(m: Model):
     yield Wrap(*(Text(tag, badge="default") for tag in TAGS))
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -103,6 +106,7 @@ from tuitela import App, Center, Model, Text
 
 def view(m: Model):
     yield Center(Text("in the middle"), grow=1)
+
 
 app = App(Model(), view)
 

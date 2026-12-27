@@ -13,6 +13,7 @@ def view(m: Model):
         for name in ("cpu", "memory", "disk", "network", "jobs", "users"):
             yield Panel(Text("ok"), title=name)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -44,6 +45,7 @@ def view(m: Model):
         for i in range(6):
             yield Panel(Text(f"card {i}"))
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -64,6 +66,7 @@ def view(m: Model):
         yield Panel(Text("12%"), title="errors")
         yield Panel(Text("3"), title="jobs")
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -81,6 +84,7 @@ def view(m: Model):
         yield Panel(Text("menu"))
         yield Panel(Text("page"))
         yield Panel(Text("notes"))
+
 
 app = App(Model(), view)
 

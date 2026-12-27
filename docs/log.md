@@ -6,7 +6,7 @@ One entry per work session, newest first. What each release changed for users is
 ## 2026-12-27 (documentation site)
 
 - Did: the site uses the zensical-folio theme, with a home page, install, three tutorials, guides and one page per
-  component. `docs/build.py` draws the `python preview` blocks and writes the argument tables from the signatures.
+  component. `docs/build.py` draws the `python preview` and `mermaid` blocks and writes the argument tables.
   `.github/workflows/docs.yml` is written; nothing is published yet.
 - Decided: only the pages of `nav` are published. The gallery is out of the site; its files stay, since tests write them.
 - Decided: argument tables have no column of meanings, since the docstrings do not say them one by one.

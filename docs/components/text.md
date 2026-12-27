@@ -13,6 +13,7 @@ def view(m: Model):
     yield markup("value: [bold $success]42[/]")
     yield Text("new", badge="success")
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -46,6 +47,7 @@ def view(m: Model):
     yield Text("to the right", align="right")
     yield Text("This one is cut at the edge instead of wrapping onto a new line.", wrap=False)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -65,6 +67,7 @@ def view(m: Model):
         yield Text("warning", badge="warning")
         yield Text("error", badge="error")
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -79,6 +82,7 @@ from tuitela import App, Bullets, Model
 
 def view(m: Model):
     yield Bullets(("install", "write the view", ("state", "widgets"), "run"), marker="1.")
+
 
 app = App(Model(), view)
 

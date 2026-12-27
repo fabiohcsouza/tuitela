@@ -11,6 +11,7 @@ from tuitela import App, Model, Panel, SplitPane, Text
 def view(m: Model):
     yield SplitPane(Panel(Text("files"), grow=1), Panel(Text("editor"), grow=1), ratio=0.3, grow=1)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -38,6 +39,7 @@ from tuitela import App, Model, Panel, SplitPane, Text
 def view(m: Model):
     yield SplitPane(Panel(Text("code"), grow=1), Panel(Text("output"), grow=1), vertical=True, ratio=0.6, grow=1)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -58,6 +60,7 @@ class Layout(Model):
 
 def view(m: Layout):
     yield SplitPane(Panel(Text("menu"), grow=1), Panel(Text(f"ratio {m.split.ratio}"), grow=1), m.split, grow=1)
+
 
 app = App(Layout(), view)
 

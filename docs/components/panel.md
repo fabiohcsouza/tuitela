@@ -13,6 +13,7 @@ def view(m: Model):
         yield Text("write the docs")
         yield Text("answer the issues")
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -47,6 +48,7 @@ def view(m: Model):
     with Panel(title="Careful", kind="warning"):
         yield Text("The disk is almost full.")
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -64,6 +66,7 @@ from tuitela import App, Model, Panel, Text
 def view(m: Model):
     with Panel(title="Repositories", loading="fetching…", height=5):
         yield Text("tuitela")
+
 
 app = App(Model(), view)
 
@@ -84,6 +87,7 @@ def view(m: Model):
     yield Rule("details", align="center")
     yield Text("below")
     yield Rule(border="heavy")
+
 
 app = App(Model(), view)
 

@@ -11,6 +11,7 @@ from tuitela import App, List, Model
 def view(m: Model):
     yield List(("apples", "bread", "coffee"), height=3)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -67,6 +68,7 @@ def row(task: Task) -> Text:
 def view(m: Tasks):
     yield List(m.tasks, render=row, on_pick=toggle, height=4)
 
+
 app = App(Tasks(), view)
 
 if __name__ == "__main__":
@@ -93,6 +95,7 @@ def view(m: Setup):
     yield List(("python", "rust", "go"), multi=True, on_change=choose, height=3)
     yield Text(f"chosen: {', '.join(m.chosen)}", style="$muted")
 
+
 app = App(Setup(), view)
 
 if __name__ == "__main__":
@@ -112,6 +115,7 @@ FOOD = (ListGroup("Fruit"), "apple", "pear", None, ListGroup("Roots"), "carrot",
 def view(m: Model):
     yield List(FOOD, filter=True, height=9)
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -126,6 +130,7 @@ from tuitela import App, List, Model
 
 def view(m: Model):
     yield List((), empty="nothing to do", height=3)
+
 
 app = App(Model(), view)
 

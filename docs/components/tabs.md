@@ -11,6 +11,7 @@ from tuitela import App, Model, Tabs, Text
 def view(m: Model):
     yield Tabs(("Summary", "Notes", "History"), 0, body=Text("All is well."))
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -60,6 +61,7 @@ def open_tab(m: Page, tab: int) -> Page:
 def view(m: Page):
     yield Tabs(("Account", "Look"), m.tab, on_change=open_tab, body=Text(PAGES[m.tab]))
 
+
 app = App(Page(), view)
 
 if __name__ == "__main__":
@@ -79,6 +81,7 @@ def view(m: Model):
     yield Tabs(("One", "Two"), 0, look="box")
     yield Tabs(("One", "Two"), 0, look="pill")
 
+
 app = App(Model(), view)
 
 if __name__ == "__main__":
@@ -95,6 +98,7 @@ from tuitela import App, Model, Tabs, Text
 
 def view(m: Model):
     yield Tabs(("General", "Keys", "About"), 0, vertical=True, body=Text("Settings of the app."))
+
 
 app = App(Model(), view)
 

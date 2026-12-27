@@ -17,6 +17,7 @@ class Code(Model):
 def view(m: Code):
     yield ModalEditor(m.editor, language="python", grow=1)
 
+
 app = App(Code(), view)
 
 if __name__ == "__main__":
@@ -60,6 +61,7 @@ def view(m: Code):
     yield ModalEditor(m.editor, on_command=run, grow=1)
     yield Text(m.status, style="$muted")
 
+
 app = App(Code(), view)
 
 if __name__ == "__main__":
@@ -78,6 +80,7 @@ class Code(Model):
 
 def view(m: Code):
     yield ModalEditor(m.editor, relative=True, grow=1)
+
 
 app = App(Code(), view)
 

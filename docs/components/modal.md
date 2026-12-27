@@ -5,15 +5,17 @@ description: A window over a darkened page, drawn by your view.
 # Modal
 
 ```python preview size=60x10
-from tuitela import App, Button, Layers, Modal, Model, Text
+from tuitela import App, Button, Layers, Modal, Model, Row, Text
 
 
 def view(m: Model):
     yield Layers(
         Text("the page behind", grow=1),
-        Modal(Text("Your session ends in one minute."), Button("Stay", variant="primary"), title="Session"),
+        Modal(Text("Your session ends in one minute."), Row(Button("Stay", variant="primary"), justify="center"),
+              title="Session"),
         grow=1,
     )
+
 
 app = App(Model(), view)
 
@@ -39,7 +41,7 @@ For a question with an answer, use the [dialogs](dialogs.md): they handle focus 
 ### Open and close
 
 ```python preview press=enter size=60x10
-from tuitela import App, Button, Layers, Modal, Model, Text
+from tuitela import App, Button, Layers, Modal, Model, Row, Text
 
 
 class Page(Model):
@@ -55,9 +57,13 @@ def hide(m: Page) -> Page:
 
 
 def view(m: Page):
-    page = Button("About", on_click=show)
-    window = Modal(Text("tuitela demo"), Button("Close", on_click=hide), title="About", width=30) if m.open else None
+    page = Row(Button("About", on_click=show))
+    window = None
+    if m.open:
+        close = Row(Button("Close", on_click=hide), justify="center")
+        window = Modal(Text("tuitela demo"), close, title="About", width=30)
     yield Layers(page, window, grow=1)
+
 
 app = App(Page(), view)
 
@@ -70,7 +76,7 @@ if __name__ == "__main__":
 `fx.push` with `modal=True` opens a view with its own model. `fx.pop` closes it and hands a value to `on_close`.
 
 ```python preview press=enter size=60x10
-from tuitela import App, Button, Modal, Model, Text, fx
+from tuitela import App, Button, Modal, Model, Row, Text, fx
 
 
 class Ask(Model):
@@ -83,8 +89,9 @@ def pick(m: Ask, color: str):
 
 def ask_view(m: Ask):
     with Modal(title="Color", width=30):
-        yield Button("red", on_click=pick, value="red")
-        yield Button("blue", on_click=pick, value="blue")
+        with Row(gap=2, justify="center"):
+            yield Button("red", on_click=pick, value="red")
+            yield Button("blue", on_click=pick, value="blue")
 
 
 class Home(Model):
@@ -100,8 +107,10 @@ def open_colors(m: Home):
 
 
 def view(m: Home):
-    yield Button("Pick a color", on_click=open_colors)
+    with Row():
+        yield Button("Pick a color", on_click=open_colors)
     yield Text(f"color: {m.color}", style="$muted")
+
 
 app = App(Home(), view)
 
@@ -114,11 +123,12 @@ if __name__ == "__main__":
 `Tooltip` shows a short text under a widget while the mouse is over it. The app needs `App(hover=True)`.
 
 ```python preview size=60x4
-from tuitela import App, Button, Model, Tooltip
+from tuitela import App, Button, Model, Row, Tooltip
 
 
 def view(m: Model):
-    yield Tooltip(Button("Save"), "writes the file", show=True)
+    yield Row(Tooltip(Button("Save"), "writes the file", show=True))
+
 
 app = App(Model(), view)
 

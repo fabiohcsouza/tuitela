@@ -16,7 +16,6 @@ home:
     - { icon: lucide/refresh-cw, title: "Model, update, view", text: "All the state is one value. A function draws it." }
     - { icon: lucide/layout-grid, title: Widgets that wire themselves, text: "A widget takes its state from your model. There is no binding code." }
     - { icon: lucide/flask-conical, title: Tests without a terminal, text: "A test presses keys and reads the screen." }
-    - { icon: lucide/package, title: Nothing else to install, text: "Standard library only, on Linux, macOS and Windows." }
   install:
     - { label: uv, command: uv add tuitela }
     - { label: pip, command: pip install tuitela }

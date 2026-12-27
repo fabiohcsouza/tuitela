@@ -17,6 +17,7 @@ class Open(Model):
 def view(m: Open):
     yield Finder(m.files, height=10)
 
+
 app = App(Open(), view)
 
 if __name__ == "__main__":
@@ -56,6 +57,7 @@ def show(title: str) -> Text:
 def view(m: Notes):
     yield Finder(m.notes, preview=show, height=8)
 
+
 app = App(Notes(), view)
 
 if __name__ == "__main__":
@@ -74,6 +76,7 @@ class Run(Model):
 
 def view(m: Run):
     yield Finder(m.commands, boxed=True, placeholder="run a command…", height=9)
+
 
 app = App(Run(), view)
 

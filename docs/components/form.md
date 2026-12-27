@@ -21,6 +21,7 @@ class Signup(Model):
 def view(m: Signup):
     yield Form(m.form)
 
+
 app = App(Signup(), view)
 
 if __name__ == "__main__":
@@ -70,6 +71,7 @@ class Signup(Model):
 def view(m: Signup):
     yield Form(m.form)
 
+
 app = App(Signup(), view)
 
 if __name__ == "__main__":
@@ -95,6 +97,7 @@ class Server(Model):
 def view(m: Server):
     yield Form(m.form)
 
+
 app = App(Server(), view)
 
 if __name__ == "__main__":
@@ -118,6 +121,7 @@ class Signup(Model):
 
 def view(m: Signup):
     yield Form(m.form)
+
 
 app = App(Signup(), view)
 

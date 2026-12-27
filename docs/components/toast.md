@@ -5,7 +5,7 @@ description: A short message that goes away by itself.
 # Toast
 
 ```python preview press=enter size=60x8
-from tuitela import App, Button, Model, fx
+from tuitela import App, Button, Model, Row, fx
 
 
 def save(m: Model):
@@ -13,7 +13,9 @@ def save(m: Model):
 
 
 def view(m: Model):
-    yield Button("Save", on_click=save)
+    with Row():
+        yield Button("Save", on_click=save)
+
 
 app = App(Model(), view)
 
@@ -40,7 +42,7 @@ def save(m: Model):
 `kind` is `"info"`, `"success"`, `"warning"` or `"error"`.
 
 ```python preview press=enter size=60x14
-from tuitela import App, Button, Model, fx
+from tuitela import App, Button, Model, Row, fx
 
 
 def notify(m: Model):
@@ -52,7 +54,9 @@ def notify(m: Model):
 
 
 def view(m: Model):
-    yield Button("Notify", on_click=notify)
+    with Row():
+        yield Button("Notify", on_click=notify)
+
 
 app = App(Model(), view)
 
@@ -65,7 +69,7 @@ if __name__ == "__main__":
 `seconds` is how long it is shown. The default is 3.
 
 ```python preview press=enter size=60x8
-from tuitela import App, Button, Model, fx
+from tuitela import App, Button, Model, Row, fx
 
 
 def warn(m: Model):
@@ -73,7 +77,9 @@ def warn(m: Model):
 
 
 def view(m: Model):
-    yield Button("Continue", on_click=warn)
+    with Row():
+        yield Button("Continue", on_click=warn)
+
 
 app = App(Model(), view)
 

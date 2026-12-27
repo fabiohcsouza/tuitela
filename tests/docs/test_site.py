@@ -18,6 +18,11 @@ ROOT = Path(__file__).parents[2]
 CODE = re.compile(r"^```python[^\n]*\n(.*?)^```$", re.MULTILINE | re.DOTALL)
 
 
+# a top-level definition, or what follows an indented block, with less than two blank lines above it
+CRAMPED = re.compile(
+    r"^[ \t]+\S.*\n\n?(?!else|elif|except|finally)(?=[A-Za-z_@])|^(?![@#])\S.*\n\n?(?=def |class |@)", re.MULTILINE)
+
+
 def load_build() -> ModuleType:
     spec = importlib.util.spec_from_file_location("docs_build", ROOT / "docs" / "build.py")
     assert spec and spec.loader
@@ -125,6 +130,7 @@ def test_the_code_of_a_page_runs(path: str, monkeypatch: pytest.MonkeyPatch, tmp
     for code in blocks(path.removeprefix("docs/")):
         if not path.startswith(STEPS):
             space = {"__name__": "page"}
+        assert not CRAMPED.search(code), "two blank lines go around a top-level definition"
         exec(code, space)  # noqa: S102 (our own text)
         for name, check in list(space.items()):
             if name.startswith("test_"):
@@ -174,7 +180,22 @@ def test_space_is_written_as_a_word_in_press():
 def test_a_preview_without_a_size_is_as_tall_as_what_it_draws():
     files: dict[str, bytes] = {}
     build.expanded(PAGE.replace(" size=20x3 press=+", ""), "a.md", files)
-    assert b'height="17"' in files["previews/a-1-light.svg"]  # one row
+    svg = files["previews/a-1-light.svg"].decode()
+    assert f'height="{17 + 2 * build.MARGIN}"' in svg and 'height="17"' in svg  # one row, and the margin
+    assert f'<svg x="{build.MARGIN}" y="{build.MARGIN}" ' in svg
+
+
+def test_a_mermaid_block_becomes_a_light_and_a_dark_picture_of_the_diagram():
+    files: dict[str, bytes] = {}
+    block = "```mermaid\n%% alt: One then two\nflowchart LR\n    one --> two\n```\n"
+    out = build.expanded(block, "guides/a.md", files)
+    assert "![One then two](../previews/guides/a-diagram-1-light.svg#only-light)" in out and "```" not in out
+    assert "![One then two](../previews/guides/a-diagram-1-dark.svg#only-dark)" in out
+    assert "one" in files["previews/guides/a-diagram-1-dark.svg"].decode()
+    with pytest.raises(RuntimeError, match="fails"):
+        build.expanded(block.replace("one --> two", "one two"), "guides/a.md", {})
+    with pytest.raises(RuntimeError, match="alt"):
+        build.expanded(block.replace("%% alt: One then two\n", ""), "guides/a.md", {})
 
 
 def test_an_api_marker_becomes_a_table_of_the_signature():
@@ -187,5 +208,6 @@ def test_an_api_marker_becomes_a_table_of_the_signature():
 
 
 def test_no_marker_is_left_in_a_page_of_the_site():
-    left = [name for name, text in PAGES.items() if "python preview" in text or "<!-- api:" in text]
+    markers = ("python preview", "<!-- api:", "```mermaid")
+    left = [name for name, text in PAGES.items() if any(marker in text for marker in markers)]
     assert not left

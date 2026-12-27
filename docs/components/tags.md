@@ -15,6 +15,7 @@ class Post(Model):
 def view(m: Post):
     yield Tags(m.tags, width=50)
 
+
 app = App(Post(), view)
 
 if __name__ == "__main__":
@@ -54,6 +55,7 @@ def view(m: Post):
     yield Tags(m.tags, on_change=changed, width=50)
     yield Text(f"{m.count} tags", style="$muted")
 
+
 app = App(Post(), view)
 
 if __name__ == "__main__":
@@ -72,6 +74,7 @@ class Mail(Model):
 
 def view(m: Mail):
     yield Tags(m.to, placeholder="add an address", width=50)
+
 
 app = App(Mail(), view)
 

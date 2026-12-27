@@ -13,6 +13,8 @@ Two markers keep a page true to the code (GitHub shows a normal block and nothin
     ```python preview size=60x12 press=tab,enter       "Preview" (a light and a dark picture of it) and "Code"
     <!-- api: Button -->          # a table of the arguments of `tuitela.Button`, from its signature
 
+A ```mermaid block is drawn by `tuitela.Diagram` (light and dark); its `%% alt: text` line describes the picture.
+
 The API pages are written here too, one entry per public name, and mkdocstrings fills them from the docstrings.
 """
 
@@ -33,8 +35,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))  # run as a script: the package of this checkout, not an installed one
 
 import tuitela  # noqa: E402
+from tuitela import App, Diagram, Model  # noqa: E402
+from tuitela.graphics.diagram import parse_diagram  # noqa: E402
 from tuitela.render.export import to_svg  # noqa: E402
-from tuitela.render.theme import set_theme  # noqa: E402
+from tuitela.render.theme import current_theme, set_theme  # noqa: E402
 from tuitela.testing import Tester  # noqa: E402
 
 OUT = ROOT / "build" / "docs"
@@ -44,6 +48,10 @@ POLL = 0.5  # seconds between two looks at the sources while serving
 RENAMED = {"CHANGELOG.md": "changelog.md"}
 THEMES = {"light": "light", "dark": "tokyo-night"}  # the pictures of a preview, for each color scheme of the site
 WIDTH, TALLEST = 60, 40  # cells of a preview: its width, and the most rows of one that gives no size
+MARGIN = 12  # pixels around a picture, about one cell, so nothing touches its rounded corners
+MERMAID = re.compile(r"^```mermaid\n(?P<code>.*?)^```$", re.MULTILINE | re.DOTALL)
+ALT = re.compile(r"^\s*%% alt: (.+)$", re.MULTILINE)
+CANVAS = 200  # cells each way: room for any diagram of the site, which is then cut to what it draws
 PREVIEW = re.compile(r"^```python preview(?P<options>[^\n]*)\n(?P<code>.*?)^```$", re.MULTILINE | re.DOTALL)
 PYTHON = re.compile(r"^```python[^\n]*\n(.*?)^```$", re.MULTILINE | re.DOTALL)
 STEPS = ("tutorials/", "guides/")  # their blocks go on from one another: a preview runs those above it too
@@ -117,6 +125,14 @@ def used_rows(lines: list[str]) -> int:
     return max((row + 1 for row, line in enumerate(lines) if line.strip()), default=1)
 
 
+def framed(svg: str, background: str) -> str:
+    """The picture inside a larger one, with a margin of its own background."""
+    width, height = (int(n) + 2 * MARGIN for n in re.findall(r' (?:width|height)="(\d+)"', svg)[:2])
+    inner = svg.replace("<svg ", f'<svg x="{MARGIN}" y="{MARGIN}" ', 1)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+            f'viewBox="0 0 {width} {height}"><rect width="100%" height="100%" fill="{background}"/>{inner}</svg>')
+
+
 @cache  # `serve` gathers twice a second, and a preview runs a whole app
 def pictures_of(code: str, size: str, press: str) -> dict[str, str]:
     """Run the program of a preview and draw its `app`, once for each color scheme."""
@@ -129,11 +145,49 @@ def pictures_of(code: str, size: str, press: str) -> dict[str, str]:
     if not height:
         height = used_rows(space["app"].frame(tester.size).lines())
         tester.resize(width, height)
+    return shots(space["app"], width, height)
+
+
+def shots(app: App, width: int, height: int) -> dict[str, str]:
+    """The screen of `app` as a light and a dark picture."""
     pictures = {}
     for mode, theme in THEMES.items():
         set_theme(theme)
-        pictures[mode] = to_svg(space["app"].frame((width, height)))
+        pictures[mode] = framed(to_svg(app.frame((width, height))), current_theme().bg)
     return pictures
+
+
+@cache
+def diagram_pictures(source: str) -> dict[str, str]:
+    """A Mermaid text drawn by `Diagram`, as large as the drawing."""
+    parse_diagram(source)  # raises on a mistake, which `Diagram` would only show in red
+
+    def view(model: Model) -> Diagram:
+        return Diagram(source)
+
+    app = App(Model(), view)
+    lines = app.frame((CANVAS, CANVAS)).lines()
+    return shots(app, max(len(line.rstrip()) for line in lines), used_rows(lines))
+
+
+def shown(pictures: dict[str, str], alt: str, stem: str, page: str, files: dict[str, bytes]) -> str:
+    """The Markdown that shows the picture of each color scheme; the pictures go into `files`."""
+    for mode, svg in pictures.items():
+        files[f"{stem}-{mode}.svg"] = svg.encode()
+    here = os.path.relpath(stem, Path(page).parent).replace(os.sep, "/")
+    return "".join(f"![{alt}]({here}-{mode}.svg#only-{mode})\n" for mode in pictures)
+
+
+def drawn(match: re.Match[str], stem: str, page: str, files: dict[str, bytes]) -> str:
+    """The picture of one Mermaid block."""
+    alt = ALT.search(match["code"])
+    if not alt:
+        raise RuntimeError(f"a diagram of {page} has no `%% alt: text` line")
+    try:
+        pictures = diagram_pictures(match["code"])
+    except ValueError as error:
+        raise RuntimeError(f"the diagram of {page} fails: {stem}") from error
+    return shown(pictures, alt[1], stem, page, files)
 
 
 def tabs(match: re.Match[str], stem: str, page: str, files: dict[str, bytes]) -> str:
@@ -144,12 +198,9 @@ def tabs(match: re.Match[str], stem: str, page: str, files: dict[str, bytes]) ->
         pictures = pictures_of(above + match["code"], options.get("size", ""), options.get("press", ""))
     except Exception as error:
         raise RuntimeError(f"the preview of {page} fails: {stem}") from error
-    for mode, svg in pictures.items():
-        files[f"{stem}-{mode}.svg"] = svg.encode()
-    here = os.path.relpath(stem, Path(page).parent).replace(os.sep, "/")
-    shown = "".join(f"    ![Picture of the example]({here}-{mode}.svg#only-{mode})\n" for mode in THEMES)
+    picture = textwrap.indent(shown(pictures, "Picture of the example", stem, page, files), "    ")
     code = textwrap.indent(f"```python\n{match['code']}```", "    ")
-    return f'===! "Preview"\n\n{shown}\n=== "Code"\n\n{code}'  # `!`: a group of its own, not one with the last
+    return f'===! "Preview"\n\n{picture}\n=== "Code"\n\n{code}'  # `!`: a group of its own, not one with the last
 
 
 def argument(p: inspect.Parameter) -> str:
@@ -180,6 +231,8 @@ def expanded(markdown: str, page: str, files: dict[str, bytes]) -> str:
     """The page with its markers filled in; `files` gets the pictures."""
     stems = (f"previews/{page.removesuffix('.md')}-{n}" for n in count(1))
     markdown = PREVIEW.sub(lambda match: tabs(match, next(stems), page, files), markdown)
+    diagrams = (f"previews/{page.removesuffix('.md')}-diagram-{n}" for n in count(1))
+    markdown = MERMAID.sub(lambda match: drawn(match, next(diagrams), page, files), markdown)
     return API_MARKER.sub(arguments, markdown)
 
 
