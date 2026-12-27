@@ -75,6 +75,7 @@ nav = [
       { "Terminal" = "components/terminal.md" },
     ] },
   ] },
+  { "Command line" = "cli.md" },
   { "API" = [
     "api/index.md",
     { "App and model" = "api/app.md" },
