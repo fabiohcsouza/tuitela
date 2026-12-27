@@ -163,6 +163,8 @@ change in any minor version.
   and the welcome card goes away with the first message.
 
 ### Fixed
+- A text of several lines pasted in a terminal keeps its line breaks: most terminals send them as `\r`, and a field
+  showed the text in one line, with `␍` in place of each break.
 - A selection made with the mouse no longer ends the app with an `IndexError` when the terminal gets smaller.
 - Chat: the conversations show about two seconds after the app opens. They waited for all the libraries of the agent,
   more than ten seconds; now their text comes first and their history a few seconds later.
