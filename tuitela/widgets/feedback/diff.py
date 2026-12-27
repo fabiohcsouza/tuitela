@@ -40,7 +40,10 @@ def _split(old: list[str], new: list[str], context: int) -> tuple[str | tuple[Ha
 
 class Diff(Node):
     """Difference between two texts, line by line (+ green, - red). `side_by_side=True` puts the old text on the
-    left and the new one on the right, with line numbers, changed lines face to face."""
+    left and the new one on the right, with line numbers, changed lines face to face.
+
+        Diff("x = 1", "x = 2", side_by_side=True)
+    """
 
     __slots__ = ("digits", "lines", "rows", "side_by_side")
 

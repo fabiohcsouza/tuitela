@@ -36,7 +36,10 @@ def top_of(values: Sequence[float], maximum: float | None) -> float:
 
 
 class Sparkline(Node):
-    """Mini chart ▁▂▅▇ of the most recent values that fit the width."""
+    """Mini chart ▁▂▅▇ of the most recent values that fit the width.
+
+        Sparkline([1, 4, 2, 7, 3])
+    """
 
     __slots__ = ("maximum", "values")
 
@@ -63,7 +66,10 @@ class Sparkline(Node):
 
 
 class BarChart(Node):
-    """Horizontal bars: [("cpu", 0.7), ("mem", 0.4)]. `format` shapes the values: "{:.0%}" or a function."""
+    """Horizontal bars: [("cpu", 0.7), ("mem", 0.4)]. `format` shapes the values: "{:.0%}" or a function.
+
+        BarChart([("cpu", 0.7), ("mem", 0.4)], format="{:.0%}")
+    """
 
     __slots__ = ("format", "items", "maximum")
 

@@ -60,7 +60,7 @@ def _owns_states(value: Any) -> bool:
 
 
 def clamp(value: int, low: int, high: int) -> int:
-    """Clamp to [low, high]; with high < low returns low (empty list)."""
+    """Clamp to [low, high]; with high < low returns low (empty list). E.g. `clamp(5, 0, 3)` is 3."""
     return max(low, min(value, high))
 
 
@@ -661,7 +661,7 @@ def _same_end(a: str, b: str, most: int) -> int:
 
 
 def approach(value: float, target: float, rate: float = 0.2, epsilon: float = 0.001) -> float:
-    """Move a fraction of the way to `target` (smooth animation on each tick)."""
+    """Move a fraction of the way to `target` (smooth animation on each tick). E.g. `approach(0.0, 1.0, 0.2)` is 0.2."""
     if abs(target - value) < epsilon:
         return target
     return value + (target - value) * rate

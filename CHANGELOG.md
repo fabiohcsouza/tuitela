@@ -14,6 +14,8 @@ change in any minor version.
 ### Added
 - A documentation site: install, tutorials, guides and a page for each component, with pictures drawn from the code. It has an About page,
   and the README and PyPI link to it.
+- On the site: a page for each example, the manual of the chat, and guides for dialogs, writing a widget, app options
+  and performance. Every public name has a docstring, most with an example of use. The READMEs are now one screen long.
 - Chat: a background task that an agent starts has the files it edits (`files` of `run_in_background`): it writes no
   other with the file tools, and the assistant and the other tasks do not write them while it runs. Two tasks with files
   that cross do not both start. A task you start with `/bg` has no such list. Commands of the shell are not checked.

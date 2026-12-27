@@ -138,7 +138,8 @@ def _folder(node: TreeNode, hidden: bool = False) -> tuple[TreeNode, ...]:
 
 def file_roots(root: Path | str, hidden: bool = False) -> tuple[TreeNode, ...]:
     """The entries of folder `root` as tree nodes (folders first); each folder loads its entries when it opens.
-    Each node's `data` is its `Path` and its key the path as text. `hidden=True` shows names that start with "."."""
+    Each node's `data` is its `Path` and its key the path as text. `hidden=True` shows names that start with ".".
+    E.g. `file_roots(".", hidden=True)`."""
     return tuple(_file_node(p, hidden) for p in _entries(Path(root), hidden))
 
 

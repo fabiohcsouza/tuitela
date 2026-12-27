@@ -9,8 +9,8 @@ get wrong. When the two disagree, CONTRIBUTING.md wins and this file should be f
 tuitela is a terminal UI library for Python 3.10+, pure Python, with no runtime dependencies, published on PyPI as
 `tuitela`. It follows the Elm architecture: an immutable model, an `update` that turns messages into the next
 model, and a `view` that returns a tree of nodes. Widgets receive their state straight from the model and the App
-wires them by identity, so apps have no binding code. The README explains the concepts; read it before changing
-public behavior.
+wires them by identity, so apps have no binding code. The guides in `docs/guides/` explain the concepts; read them
+before changing public behavior.
 
 ## Layout
 
@@ -255,7 +255,8 @@ The commands are in `[tool.taskipy.tasks]` of `pyproject.toml`. Judge each by it
 - Work lands on `dev`; `main` gets it by pull request, and releases are tagged on `main`.
 - Conventional commits: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`, `perf:`. Commit only
   when asked.
-- A user-facing change updates `README.md`, `README.pt-BR.md` (the same content in Brazilian Portuguese; code
-  stays in English) and `CHANGELOG.md` in the same commit. New README code must run.
+- A user-facing change updates its page of the site (`docs/`) and `CHANGELOG.md` in the same commit. The READMEs
+  stay short (what it is, install, one example, one image, the link): change both only when one of those changes
+  (`README.pt-BR.md` is the same content in Brazilian Portuguese; code stays in English). New code must run.
 - A new widget, effect or pattern, or a renamed one, also updates `skills/tuitela/` (its code and names are tested in
   `tests/docs/test_skill.py`).

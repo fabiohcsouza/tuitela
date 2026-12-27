@@ -80,6 +80,7 @@ class Bitmap:
     """Immutable RGBA image (`data` has 4 bytes per pixel, row by row).
 
         Bitmap.from_rows([[(255, 0, 0), (0, 0, 255, 128)]]).resize(4, 2)
+        Bitmap(2, 1, bytes(8))                       # two transparent pixels
     """
 
     width: int

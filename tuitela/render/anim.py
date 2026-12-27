@@ -116,13 +116,16 @@ EASES: dict[str, Callable[[float], float]] = {
 
 
 def pulse(frame: int, period: int = 30) -> float:
-    """Smooth 0 -> 1 -> 0, repeating every `period` frames (good for blinking/breathing)."""
+    """Smooth 0 -> 1 -> 0, repeating every `period` frames (good for blinking/breathing). E.g. `pulse(15)` is 1.0."""
     return (1 - math.cos(2 * math.pi * (frame % period) / period)) / 2
 
 
 class Tween(Model):
     """Value that goes from `begin` to `end` over `frames` frames starting at `start`. `ease` names the curve
-    ("linear", "in", "out", "in_out" or "bounce") or is a function from 0..1 to 0..1."""
+    ("linear", "in", "out", "in_out" or "bounce") or is a function from 0..1 to 0..1.
+
+        Tween(0, 100, frames=30, ease="out")
+    """
 
     begin: float = 0.0
     end: float = 1.0
@@ -251,7 +254,8 @@ def _hex(c: Color) -> str | None:
 
 
 def blend(a: Color, b: Color, t: float) -> Color:
-    """Color between `a` and `b` (t=0 is a, t=1 is b). Accepts #hex and theme tokens."""
+    """Color between `a` and `b` (t=0 is a, t=1 is b). Accepts #hex and theme tokens.
+    E.g. `blend("#000000", "#ffffff", 0.5)`."""
     ha, hb = _hex(a), _hex(b)
     if ha is None or hb is None:
         return a if t < 0.5 else b
@@ -262,7 +266,7 @@ def blend(a: Color, b: Color, t: float) -> Color:
 
 
 def gradient(colors: Sequence[Color], n: int) -> list[Color]:
-    """`n` colors going through `colors` in sequence."""
+    """`n` colors going through `colors` in sequence. E.g. `gradient(("$primary", "$success"), 5)`."""
     if n <= 0:
         return []
     if len(colors) == 1 or n == 1:

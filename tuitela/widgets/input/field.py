@@ -272,6 +272,8 @@ class TextArea(_FieldWidget):
 
     `wrap=True` soft-wraps long lines at the last space that fits (the text keeps its lines; ↑/↓ still move by
     line); False (default) scrolls sideways to keep the cursor visible.
+
+        TextArea(Field("hello"), line_numbers=True, language="python")
     """
 
     __slots__ = ("language", "line_numbers", "rows", "wrap")

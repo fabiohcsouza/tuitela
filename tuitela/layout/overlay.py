@@ -16,7 +16,10 @@ BACKDROP = "backdrop"  # the click target of the darkened area around a Modal: a
 
 
 class Layers(Container):
-    """Draw the children on top of each other, in the same area. The first one sets the size."""
+    """Draw the children on top of each other, in the same area. The first one sets the size.
+
+        Layers(Text("base"), Align(Text("top"), "right"))
+    """
 
     __slots__ = ("children",)
     children: Sequence[Node]  # a tuple once filled by `with`
@@ -47,6 +50,8 @@ class Modal(Align):
 
     A click inside the window arrives as `target=id` ("dialog" by default) and outside it as `target=BACKDROP`.
     `side="right"` (or "left") puts the window at that edge, and what is under it stays in sight.
+
+        Modal(Text("Saved"), title="Notice", width=40)
     """
 
     __slots__ = ()

@@ -78,7 +78,10 @@ from .worker import CancelWork, Jobs, Work, callback, end_jobs, run_job_now, sta
 
 @dataclass(frozen=True, slots=True)
 class Resize:
-    """The terminal size: sent once before the first frame, and on each change."""
+    """The terminal size: sent once before the first frame, and on each change.
+
+        Resize(80, 24)
+    """
 
     width: int
     height: int

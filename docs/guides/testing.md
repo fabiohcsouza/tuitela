@@ -71,3 +71,81 @@ def test_the_first_screen():
 ```
 
 The [Testing reference](../api/testing.md) lists every method.
+
+## The pilot
+
+The pilot drives the real event loop, headless or in a terminal:
+
+```python
+from tuitela import App, Model, Text
+
+
+class Counter(Model):
+    count: int = 0
+
+
+def inc(m: Counter) -> Counter:
+    return m.set(count=m.count + 1)
+
+
+def view(m: Counter):
+    return Text(f"value: {m.count}")
+
+
+async def script(pilot):
+    await pilot.press("+")
+    await pilot.press("+")
+    await pilot.wait_for("value: 2")
+
+
+App(Counter(), {"+": inc}, view).run(autopilot=script, headless=True)  # run() returns the final model
+```
+
+## Record a tour
+
+With `record=` and `tour=Tour()` the script runs at a human pace (`Tour(typing=0.08, step=0.6)`), and the recording
+shows the pointer, a ripple on each click and the keys pressed (`pointer=False`, `captions=False` turn them off).
+Without a recording the same script runs at once.
+
+```python
+from pathlib import Path
+
+from tuitela import App, Model, Text, Tour, cast_to_svg, export_gif
+
+
+def view(m: Model):
+    return Text("hello")
+
+
+async def script(pilot):
+    await pilot.wait_for("hello")
+
+
+def record() -> None:
+    App(Model(), view, record="tour.cast").run(autopilot=script, headless=True, tour=Tour())
+    Path("tour.svg").write_text(cast_to_svg("tour.cast"), encoding="utf-8")  # an animated SVG, nothing to install
+    export_gif("tour.cast", "tour.gif")  # a GIF, through the external `agg` when it is on PATH
+```
+
+A tour file keeps the steps as data, so the recording can be made again with one command
+(`uv run tuitela tour examples/tours/todo.toml`, Python 3.11 or newer):
+
+```toml
+app = "../todo.py:Todos"   # a .py file or a module, and an App or the model's class in it
+size = [60, 16]
+cast = "todo.cast"         # written beside the file, or in `--out DIR`
+svg = "todo.svg"
+steps = [
+    { click = "draft" },
+    { type = "buy milk" },
+    { press = "enter" },
+    { wait_for = "task added" },
+    { screenshot = "todo-added.svg" },
+]
+
+[tour]
+step = 0.6
+```
+
+Steps: `type`, `press` (a key or a list), `click` and `hover` (an id, or a list such as `["todos", 0]`), `wait_for`,
+`pause` and `screenshot`.

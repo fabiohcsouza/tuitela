@@ -135,7 +135,10 @@ def covers(over: Rect, rect: Rect) -> bool:
 
 
 class Center(Align):
-    """Center the child horizontally and vertically."""
+    """Center the child horizontally and vertically.
+
+        Center(Text("Loading..."), margin=1)
+    """
 
     __slots__ = ()
 

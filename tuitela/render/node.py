@@ -609,6 +609,8 @@ class Stack(Container):
     "center", "end", "between" (the room between them), "around" (a share around each, half of it at the ends) or
     "evenly" (the same share at the ends and between). A None child is left out: `Col(header if m.header else
     None, body)`.
+
+        Stack(Text("one"), Text("two"), gap=1, justify="center")
     """
 
     __slots__ = ("align", "children", "gap", "justify")
@@ -767,14 +769,20 @@ class Stack(Container):
 
 
 class Row(Stack):
-    """Children side by side."""
+    """Children side by side.
+
+        Row(Text("one"), Text("two"), gap=1)
+    """
 
     __slots__ = ()
     horizontal = True
 
 
 class Col(Stack):
-    """Children stacked vertically."""
+    """Children stacked vertically.
+
+        Col(Text("one"), Text("two"), gap=1)
+    """
 
     __slots__ = ()
 
@@ -857,5 +865,8 @@ def place_float(rect: Rect, w: int, h: int, field_rows: int = 1) -> Rect:
 
 
 def render_to_string(node: Child, w: int, h: int) -> str:
-    """Render without a terminal and return the plain text. Good for tests."""
+    """Render without a terminal and return the plain text. Good for tests.
+
+        render_to_string(Text("hello"), 20, 3)
+    """
     return "\n".join(render(node, w, h).lines()).rstrip("\n")

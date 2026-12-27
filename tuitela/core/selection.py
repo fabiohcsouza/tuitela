@@ -46,7 +46,10 @@ class TextRange:
 
 @dataclass(frozen=True, slots=True)
 class Selected:
-    """What an option of `App(select_menu=)` receives: the text, and the key path of the widget it is in, if any."""
+    """What an option of `App(select_menu=)` receives: the text, and the key path of the widget it is in, if any.
+
+        Selected("hello", path=("list",))
+    """
 
     text: str
     path: tuple[Hashable, ...] = ()
