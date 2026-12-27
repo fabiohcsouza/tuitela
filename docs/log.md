@@ -3,6 +3,16 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-27 (documentation site)
+
+- Did: the site uses the zensical-folio theme, with a home page, install, three tutorials, guides and one page per
+  component. `docs/build.py` draws the `python preview` blocks and writes the argument tables from the signatures.
+  `.github/workflows/docs.yml` is written; nothing is published yet.
+- Decided: only the pages of `nav` are published. The gallery is out of the site; its files stay, since tests write them.
+- Decided: argument tables have no column of meanings, since the docstrings do not say them one by one.
+- Known: the tables come from the code of this branch, so they can list an argument that the last release lacks.
+- Checked: `task docs-build`, `tests/docs`, `task lint`, `type` and `sec`; every block against tuitela 0.3.12.
+
 ## 2026-12-27 (tasks pane in the chat)
 
 - Did: `ui/running.py`. `/tasks` opens a pane beside the conversation with a card for each sub-agent, background task,

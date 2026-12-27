@@ -10,6 +10,7 @@ change in any minor version.
   again there; only a turn that a message of Home starts in a chat it opened has them, as before.
 
 ### Added
+- A documentation site: install, tutorials, guides and a page for each component, with pictures drawn from the code.
 - `Select(look=, label=)`, as in `Input`: "box" draws its own border with the label as the title, and "underline" and
   "filled" write the label before the value. A `Panel` around a `Select` for the border is no longer needed.
 - Chat: the assistant writes documents (a plan, a report, a script): one line in the conversation, the whole text on the
