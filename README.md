@@ -10,7 +10,7 @@
 [![PyPI downloads](https://img.shields.io/pypi/dm/tuitela)](https://pypistats.org/packages/tuitela)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-English · [Português (Brasil)](README.pt-BR.md)
+English · [Português (Brasil)](README.pt-BR.md) · [Documentation](https://fabiohcsouza.github.io/tuitela/)
 
 Terminal UIs in pure Python. Your app is one immutable model, an `update` that turns messages into a new
 model, and a `view` that draws the model as a tree of widgets. Python 3.10+, no dependencies, Linux, macOS and
@@ -29,7 +29,7 @@ Windows 10+.
 - **One way to do each thing.** A callback is a named function. A per-item action passes `value=`. A condition
   is a field or property name. A dialog is an effect that calls you back.
 
-It is good at the things a terminal app needs every day: forms, lists and tables that stay fast with 100,000
+It has forms, lists and tables that stay fast with 100,000
 rows, dialogs that stack, background jobs that report progress, mouse and themes out of the box, and a test
 driver that runs the whole app without a terminal. Only the cells that changed reach the terminal.
 

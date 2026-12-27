@@ -10,7 +10,7 @@
 [![PyPI downloads](https://img.shields.io/pypi/dm/tuitela)](https://pypistats.org/packages/tuitela)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[English](README.md) · Português (Brasil)
+[English](README.md) · Português (Brasil) · [Documentação](https://fabiohcsouza.github.io/tuitela/) (em inglês)
 
 Interfaces de terminal em Python puro. Seu app é um modelo imutável, um `update` que transforma mensagens no
 próximo modelo e uma `view` que desenha o modelo como uma árvore de widgets. Python 3.10+, sem dependências,
@@ -29,7 +29,7 @@ Linux, macOS e Windows 10+.
 - **Um jeito de fazer cada coisa.** Callback é função com nome. Ação por item usa `value=`. Condição é o nome de
   um campo ou propriedade. Diálogo é um efeito que chama você de volta.
 
-Ele é bom no que um app de terminal precisa no dia a dia: formulários, listas e tabelas que continuam rápidas com
+Ele tem formulários, listas e tabelas que continuam rápidas com
 100.000 linhas, diálogos que se empilham, jobs em segundo plano que informam o progresso, mouse e temas prontos,
 e um driver de testes que roda o app inteiro sem terminal. Só as células que mudaram chegam ao terminal.
 
@@ -104,7 +104,7 @@ if __name__ == "__main__":
 
 ![O contador](assets/images/counter.svg)
 
-A view produz os nós de cima para baixo com `yield`, e `with` põe o que é produzido no bloco dentro de um contêiner
+A view produz os nós de cima para baixo com `yield`, e o `with` coloca dentro de um contêiner o que é gerado no bloco
 (aqui uma coluna, num painel, no centro). `+` e `-` chamam `inc` e `dec`. Tab passa de um botão para o outro; enter,
 espaço ou um clique aperta o botão. `Footer()` lista as teclas, e cada rótulo é a primeira linha da docstring da
 função. `q` sai, `ctrl+t` abre o seletor de temas e `run()` devolve o modelo final.

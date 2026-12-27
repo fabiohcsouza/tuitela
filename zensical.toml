@@ -92,6 +92,7 @@ nav = [
     { "Testing" = "api/testing.md" },
   ] },
   { "Changelog" = "changelog.md" },
+  { "About" = "about.md" },
 ]
 
 # The look comes whole from the theme (zensical-folio): content only here, no CSS or HTML of our own.

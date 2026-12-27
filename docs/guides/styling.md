@@ -51,7 +51,7 @@ App(Model(), view, theme="nord")
 Borders are square. `App(border="rounded")` changes them for the whole app; `"heavy"`, `"double"` and `"dashed"` are
 others.
 
-```python
+```python preview size=40x3
 from tuitela import App, Model, Panel
 
 
@@ -59,7 +59,10 @@ def view(m: Model):
     yield Panel(title="Notes")
 
 
-App(Model(), view, border="rounded")
+app = App(Model(), view, border="rounded")
+
+if __name__ == "__main__":
+    app.run()
 ```
 
 ## Markup

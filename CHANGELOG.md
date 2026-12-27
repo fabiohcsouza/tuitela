@@ -10,7 +10,8 @@ change in any minor version.
   again there; only a turn that a message of Home starts in a chat it opened has them, as before.
 
 ### Added
-- A documentation site: install, tutorials, guides and a page for each component, with pictures drawn from the code.
+- A documentation site: install, tutorials, guides and a page for each component, with pictures drawn from the code. It has an About page,
+  and the README and PyPI link to it.
 - Chat: a background task that an agent starts has the files it edits (`files` of `run_in_background`): it writes no
   other with the file tools, and the assistant and the other tasks do not write them while it runs. Two tasks with files
   that cross do not both start. A task you start with `/bg` has no such list. Commands of the shell are not checked.
