@@ -45,6 +45,8 @@ RENAMED = {"CHANGELOG.md": "changelog.md"}
 THEMES = {"light": "light", "dark": "tokyo-night"}  # the pictures of a preview, for each color scheme of the site
 WIDTH, TALLEST = 60, 40  # cells of a preview: its width, and the most rows of one that gives no size
 PREVIEW = re.compile(r"^```python preview(?P<options>[^\n]*)\n(?P<code>.*?)^```$", re.MULTILINE | re.DOTALL)
+PYTHON = re.compile(r"^```python[^\n]*\n(.*?)^```$", re.MULTILINE | re.DOTALL)
+STEPS = ("tutorials/", "guides/")  # their blocks go on from one another: a preview runs those above it too
 API_MARKER = re.compile(r"^<!-- api: (?P<name>[\w.]+) -->$", re.MULTILINE)
 LINK = re.compile(r"(?P<image>!?)\[(?P<text>[^\]\n]*)\]\((?P<path>[^)\s#]+)(?P<anchor>#[^)\s]*)?\)")
 FENCE = re.compile(r"^( *```.*?^ *```)", re.MULTILINE | re.DOTALL)
@@ -123,7 +125,7 @@ def pictures_of(code: str, size: str, press: str) -> dict[str, str]:
     width, height = (int(n) for n in size.split("x")) if size else (WIDTH, 0)
     tester = Tester(space["app"], (width, height or TALLEST))
     if press:
-        tester.press(*press.split(","))
+        tester.press(*(" " if key == "space" else key for key in press.split(",")))  # options hold no spaces
     if not height:
         height = used_rows(space["app"].frame(tester.size).lines())
         tester.resize(width, height)
@@ -137,7 +139,12 @@ def pictures_of(code: str, size: str, press: str) -> dict[str, str]:
 def tabs(match: re.Match[str], stem: str, page: str, files: dict[str, bytes]) -> str:
     """The "Preview" and "Code" tabs of one marked block; its pictures go into `files`."""
     options = dict(option.partition("=")[::2] for option in match["options"].split())
-    for mode, svg in pictures_of(match["code"], options.get("size", ""), options.get("press", "")).items():
+    try:
+        above = "".join(PYTHON.findall(match.string[: match.start()])) if page.startswith(STEPS) else ""
+        pictures = pictures_of(above + match["code"], options.get("size", ""), options.get("press", ""))
+    except Exception as error:
+        raise RuntimeError(f"the preview of {page} fails: {stem}") from error
+    for mode, svg in pictures.items():
         files[f"{stem}-{mode}.svg"] = svg.encode()
     here = os.path.relpath(stem, Path(page).parent).replace(os.sep, "/")
     shown = "".join(f"    ![Picture of the example]({here}-{mode}.svg#only-{mode})\n" for mode in THEMES)

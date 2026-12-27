@@ -12,10 +12,10 @@ from typing import Any
 import pytest
 
 import tuitela
-from tuitela import App
+from tuitela import App, look
 
 ROOT = Path(__file__).parents[2]
-CODE = re.compile(r"```python[^\n]*\n(.*?)```", re.DOTALL)
+CODE = re.compile(r"^```python[^\n]*\n(.*?)^```$", re.MULTILINE | re.DOTALL)
 
 
 def load_build() -> ModuleType:
@@ -108,10 +108,19 @@ def test_getting_started_runs_and_its_test_passes(monkeypatch: pytest.MonkeyPatc
     space["test_the_keys_and_the_buttons_count"]()
 
 
+@pytest.fixture
+def library_look():
+    """An example may change the theme or the borders, which are settings of the whole library."""
+    yield
+    look.set(theme="tokyo-night", border="square")
+
+
+@pytest.mark.usefixtures("library_look")
 @pytest.mark.parametrize("path", [p for p in SOURCES if p not in ("CHANGELOG.md", "docs/getting-started.md")])
 def test_the_code_of_a_page_runs(path: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     monkeypatch.setattr(App, "run", lambda self, **_: self)
     monkeypatch.chdir(tmp_path)  # an example may write a file of its own
+    monkeypatch.setenv("TUITELA_UPDATE_SNAPSHOTS", "1")  # a snapshot of an example has no file yet
     space: dict[str, Any] = {"__name__": "page"}
     for code in blocks(path.removeprefix("docs/")):
         if not path.startswith(STEPS):
@@ -154,6 +163,12 @@ def test_a_preview_becomes_two_tabs_with_a_light_and_a_dark_picture():
     assert "n=1" in light and "n=1" in dark and light != dark  # the key was pressed
     assert "(../previews/components/hello-1-light.svg#only-light)" in out
     assert "(../previews/components/hello-1-dark.svg#only-dark)" in out
+
+
+def test_space_is_written_as_a_word_in_press():
+    files: dict[str, bytes] = {}
+    build.expanded(PAGE.replace("press=+", "press=space").replace('"+"', '" "'), "a.md", files)
+    assert b"n=1" in files["previews/a-1-light.svg"]
 
 
 def test_a_preview_without_a_size_is_as_tall_as_what_it_draws():
