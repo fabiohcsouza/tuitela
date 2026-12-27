@@ -57,7 +57,7 @@ docs = [
     "zensical>=0.1.7; python_version >= '3.12'",
     "mkdocstrings-python>=2.0.12; python_version >= '3.12'",
     "ruff; python_version >= '3.12'",  # breaks the long signatures of the API into lines
-    "zensical-folio>=0.0.2; python_full_version >= '3.12'",
+    "zensical-folio>=0.0.4; python_full_version >= '3.12'",
 ]
 
 # `uv run --group chat task check` runs them all; the workflows in .github/ run the same tasks.
