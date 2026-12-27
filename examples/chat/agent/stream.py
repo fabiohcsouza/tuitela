@@ -38,6 +38,7 @@ from .mail import from_home
 from .mailbox import Reading, as_read
 from .outbox import Outbox
 from .prices import Apart, counted_tokens
+from .prompts import SUMMARY, SUMMARY_FIXED, said
 from .providers import error_text
 from .request import Request
 from .steering import Steering
@@ -339,12 +340,6 @@ def ask(req: Request):
     return stream
 
 
-COMPACT_INSTRUCTIONS = "You write faithful, compact summaries of conversations between a user and a coding assistant."
-COMPACT_PROMPT = (
-    "Summarize the conversation so far so that it can continue from the summary alone. Keep: what the user "
-    "wants, decisions made, files and facts found, results of commands, and what is still open. Use short "
-    "bullet points. Reply with the summary only."
-)
 SUMMARY_HEADER = "Summary of the conversation so far:"
 SUMMARY_ACK = "Understood. I will continue from this summary."
 
@@ -365,8 +360,7 @@ def compact(model: Any, history: tuple, run: int, by: str = ""):
 
     async def summarize() -> Any:
         try:
-            result = await Agent(model, instructions=COMPACT_INSTRUCTIONS).run(COMPACT_PROMPT,
-                                                                              message_history=list(history))
+            result = await Agent(model, instructions=SUMMARY_FIXED).run(said(SUMMARY), message_history=list(history))
         except Exception as e:  # noqa: BLE001 - any failure of a turn is shown in the conversation
             return Failed(run, error_text(e, model))
         summary = str(result.output).strip()

@@ -140,7 +140,7 @@ def files(m: Chat) -> list[str]:
         f"- {state / AUTH_FILE}: keys of providers, variables and MCP servers (only the user reads it)",
         f"- {state / 'prefs.json'}: what the screen shows; {state / 'look.json'}: theme and look",
         f"- {state / 'model'}: the model picked last",
-        (f"- {own}: {OWN_INSTRUCTIONS} and {HOOKS_FILE} of every project, {SWITCHES}, agents/, rules/, "
+        (f"- {own}: {OWN_INSTRUCTIONS} and {HOOKS_FILE} of every project, {SWITCHES}, agents/, rules/, prompts/, "
          f"skills/<name>/{SKILL_FILE}"),
         f"- {general_dir()}: the project for what belongs to none",
         (f"- {trees_dir()}: the git worktrees of chats that edit a project where another chat works; one with work in "

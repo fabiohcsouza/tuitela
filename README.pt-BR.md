@@ -1200,8 +1200,8 @@ O `+` do campo menciona um arquivo, roda um comando ou adiciona ferramentas. `al
 vez, escreve no campo, para você ler antes de enviar. Precisa de `pw-record` ou `arecord`, e da OpenAI ou da Groq entre
 os seus provedores: a gravação vai para esse provedor e depois é apagada.
 
-`f2` abre as configurações numa janela, em seções e com busca: geral, modelo, provedores, agentes, skills, ferramentas,
-variáveis, regras e memória. Um arquivo aberto a partir dali volta para a mesma linha quando você o fecha.
+`f2` abre as configurações numa janela, em seções e com busca: geral, modelo, provedores, agentes, skills, regras,
+prompts, ferramentas, variáveis e memória. Um arquivo aberto a partir dali volta para a mesma linha quando você o fecha.
 
 `alt+l` abre o visual: o tema, as bordas e como abas, campos, progresso e spinners são desenhados. O chat guarda a
 escolha.
@@ -1219,6 +1219,15 @@ Você os escreve no editor do chat, ou traz skills de um repositório git pelo e
 lista mostra o que o repositório tem, com o texto inteiro de cada skill e um aviso onde alguma parece arriscada. Nada
 dele é executado, só ficam as que você aceita, e elas continuam desligadas até você ligar. "Look for a new version"
 mostra o que mudou antes de trocar a sua. O que você remove vai para um arquivo.
+
+**Prompts** (`/prompts`) reúne os textos que o chat diz a um modelo. Você pode mudar: as instruções do assistente,
+do Home e dos subagentes, do chat lateral, os dois resumos, `/tidy`, `/goals` e `/loop` e, para cada modo de permissão,
+um texto que o assistente e os subagentes também recebem enquanto estão nele (vazio no começo; não libera nada). Cada um
+tem Edit, Compare with the original e Back to the original, e o seu vale a partir do próximo turno. Os textos de
+objetivos e de loop com horário mantêm `{goal}` e `{every}`, que o app preenche. Um texto seu vazio ou sem um desses
+para o que o usa e diz por quê. Uma atualização nunca apaga o seu: quando o original mudou, a linha avisa, Compare
+mostra o que mudou nele e "Keep mine" tira o aviso. O que protege você, e o que o app diz sozinho, está listado ali só
+para leitura, e é dito qualquer que seja o seu texto.
 
 "From Claude Code", nas mesmas configurações, traz o que você já escreveu para ele: os agentes, as skills e as regras de
 `~/.claude` e `~/.agents`, com `CLAUDE.md`, `AGENTS.md` e `CONTRACT.md` como regras. A mesma lista mostra o texto inteiro

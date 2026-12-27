@@ -19,6 +19,7 @@ from pydantic_ai_harness.compaction import (
 
 from .bridge import Bridge, Shortened
 from .config import FULL
+from .prompts import SUMMARY_FIXED, auto_request
 
 KEPT = 0.25  # of the window: the latest messages stay as they are
 SMALL_WINDOW = 32_000  # tokens, for a model nobody tells about: too early costs a summary, too late the whole answer
@@ -49,7 +50,9 @@ def shortening(bridge: Bridge, model: Any, window: int, fast: Any = None) -> Sho
     picked for the summaries; when it fails, the one of the conversation writes it."""
     size = window or resolve_context_window(model) or SMALL_WINDOW
     full, kept = int(size * FULL), int(size * KEPT)
-    summaries = [SummarizingCompaction(model=by, max_tokens=full, keep_tokens=kept, preserve_first_user_message=False)
+    request = auto_request()
+    summaries = [SummarizingCompaction(model=by, max_tokens=full, keep_tokens=kept, preserve_first_user_message=False,
+                                       instructions=SUMMARY_FIXED, summary_prompt=request)
                  for by in ([fast, None] if fast is not None else [None])]
     return Shortening(
         fallback_chain=[*summaries, SlidingWindowCompaction(max_tokens=full, keep_tokens=kept)],

@@ -40,7 +40,7 @@ from .plan import cmd_plan
 from .report import answer_for
 from .roles import FAST, role_model
 from .running import cmd_tasks
-from .settings.page import cmd_agents, cmd_memory, cmd_skills
+from .settings.page import cmd_agents, cmd_memory, cmd_prompts, cmd_skills
 from .state import RESUME, YOU_WROTE, Chat, Entry, counted
 from .tasks import change_task
 from .tidy import cmd_tidy
@@ -311,6 +311,7 @@ COMMANDS = (
             model_options),
     Command("agents", "who works here: change them, or add one", cmd_agents, anytime=True),
     Command("skills", "how to do things: write one, or bring them from a repository", cmd_skills, anytime=True),
+    Command("prompts", "what the agents are told: read it, change what is yours", cmd_prompts, anytime=True),
     Command("permissions", "when to ask for permission (harness mode)", cmd_permissions,
             mode_options),
     Command("thinking", "how much the model thinks", _choice("effort", EFFORTS, "thinking"),

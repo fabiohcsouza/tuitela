@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, MutableSet, Sequence
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -96,9 +97,10 @@ from .notebook import memories
 from .notes import GENERAL_WRITES, MEMORY_WRITES
 from .nudge import NumberedPlanStore, PlanReminders, planning
 from .project import own_inside, own_instructions
+from .prompts import SIDE_CHAT, in_mode, said
 from .providers import ANTHROPIC_API, NO_KEY_NEEDED, PRESETS, Provider, provider_of, split_model
 from .reads import ReadRules, file_tools
-from .roster import ASSISTANT, HOME_CHAT, SIDE, Member, main_text, roster
+from .roster import ASSISTANT, HOME_CHAT, SIDE, SIDE_FIXED, Member, main_text, roster
 from .shell import RUN, secret_tools, shell
 from .skills import Known, skills_for
 from .team import members, team
@@ -223,18 +225,20 @@ def watch(bridge: Bridge, root: Path, more: list, who: str, *, far: bool = False
             PlanReminders(store, spent=spent), Trace(bridge, root, who, full=far)]
 
 
-def told(mine: list[str], about_env: str, skills: Known, commands: bool) -> list[str]:
-    """What a sub-agent is told besides its own part: your instructions and skills, and the variables when it runs
-    commands."""
+def told(mine: list[str], about_env: str, skills: Known, gate: Gate | None, commands: bool) -> list:
+    """What a sub-agent is told besides its own part: your instructions and skills, the variables when it runs
+    commands, and your text of the mode of `gate`."""
     more = (COMMANDS, skills.for_commands, about_env) if commands else (skills.told,)
-    return [text for text in (DATA, VERIFIED, *mine, *more) if text]
+    mode = [] if gate is None else [partial(in_mode, gate)]
+    return [*(text for text in (DATA, VERIFIED, *mine, *more) if text), *mode]
 
 
 def staff(ask_first: Callable[[str], list], more: list, bridge: Bridge, root: Path, crew: Crew, skills: Known,
-          who: Sequence[Member], *, far: bool = False) -> list[Agent]:
-    """The sub-agents, `who` they are. `more`: the capabilities that go on them as on the assistant."""
+          who: Sequence[Member], gate: Gate | None, *, far: bool = False) -> list[Agent]:
+    """The sub-agents, `who` they are. `more`: the capabilities that go on them as on the assistant. `gate`: the mode
+    of the turn, for your text of it; None for the side chat, which only reads."""
     known = in_effect(variables(root))
-    instructed = partial(told, own_instructions(root), env_text(known), skills)
+    instructed = partial(told, own_instructions(root), env_text(known), skills, gate)
     files = partial(file_tools, ReadRules(root), denied=closed(root))
     return members(ask_first, partial(watch, bridge, root, [*more, *skills.ability], far=far), instructed,
                    partial(shell, known), partial(secret_tools, known, bridge), files, crew, bridge.models, who)
@@ -246,14 +250,17 @@ def build_member(name: str, bridge: Bridge, *, mode: str | Gate, remembered: Mut
     """A sub-agent alone: a background task, one you go on talking with after the work the assistant gave it, or the one
     of the side chat. `guest`, `chats` and `far` are in `request.Request`."""
     allowed = () if guest else allowed_commands(root)
-    ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered, root=root, allowed=allowed,
+    gate = mode if isinstance(mode, Gate) else Gate(mode)
+    ask_first = partial(guards, bridge=bridge, mode=gate, remembered=remembered, root=root, allowed=allowed,
                         where=str(root) if far else "", chats=chats)
     # the folder comes from the assistant, when it is the one that starts it
     skills = skills_for(root)
     more = [ProjectWorkspace(root, shown=skills.folders), *load_hooks(root, partial(hook_said, bridge)),
             *([] if chats is None else [AsksReads(bridge, root, chats)])]
-    who = (SIDE,) if name == SIDE.name else roster(root)
-    crowd = staff(ask_first, [*more, Ceiling(limits, bridge)], bridge, root, NO_CHOICE, skills, who, far=far)
+    side = name == SIDE.name
+    who = (replace(SIDE, instructions=f"{SIDE_FIXED}\n\n{said(SIDE_CHAT)}"),) if side else roster(root)
+    crowd = staff(ask_first, [*more, Ceiling(limits, bridge)], bridge, root, NO_CHOICE, skills, who,
+                  None if side else gate, far=far)
     found = next((agent for agent in crowd if agent.name == name), None)
     if found is None:
         raise ValueError(f"the agent {name} is off in this project, or was removed (/agents)")
@@ -300,7 +307,8 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
     `unasked` are in `request.Request`. `projects`: only for the chat that is always there, those it can hand a
     task to. `crew`: the models of the sub-agents, or of the chats it opens. `off`: the tools you turned off in this
     conversation."""
-    ask_first = partial(guards, bridge=bridge, mode=mode, remembered=remembered, root=root)
+    gate = mode if isinstance(mode, Gate) else Gate(mode)
+    ask_first = partial(guards, bridge=bridge, mode=gate, remembered=remembered, root=root)
     known = in_effect(variables(root))
     about_env, mine = env_text(known), own_instructions(root)
     hooks = load_hooks(root, partial(hook_said, bridge))  # after `ask_first`: they run once, for what will run
@@ -319,7 +327,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
                  shell(known)]
         bridge.models = crew.models(resolve_model)
         guest = False
-        crowd = staff(ask_first, [*hooks, *purse], bridge, root, crew, skills, roster(root))
+        crowd = staff(ask_first, [*hooks, *purse], bridge, root, crew, skills, roster(root), gate)
         tools += job_tools(bridge, crowd, inbox, work)
         helpers = [*([Lends(), team(crowd, crew, bridge.models)] if crowd else []), RepoContext()]
     else:
@@ -337,8 +345,8 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
     return Agent(
         model,
         retries={"tools": TOOL_RETRIES},
-        instructions=[text for text in (*main, TOLD if sees else "", DATA, MEMORY, ABOUT_THE_PAST, *mine,
-                                        work.told if work else "") if text],
+        instructions=[*(text for text in (*main, TOLD if sees else "", DATA, MEMORY, ABOUT_THE_PAST, *mine,
+                                          work.told if work else "") if text), partial(in_mode, gate)],
         tools=[*([] if WEB in off else [search_tool()]), past_tool(said), show_tool(bridge), document_tool(bridge),
                *tools,
                *([terminal_tool(bridge, secrets_of())] if sees else []),

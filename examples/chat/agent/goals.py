@@ -17,13 +17,6 @@ from .bridge import Bridge, GoalMet
 from .prices import Limits, counted_tokens, turn_cost
 
 SPENT = "the money for this work is spent"
-ALONE = """You work alone through a list of goals of the user, one at a time, turn after turn. The goal now:
-
-{goal}
-
-Do what brings it closer, and nothing beyond it. When it is met, check the result, then call finish_goal. Without that
-call you get another turn for the same goal. When only the user can decide or do something, use ask_user_question."""
-
 
 @dataclass(frozen=True)
 class Work:

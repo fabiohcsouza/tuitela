@@ -42,7 +42,7 @@ def tools(who: Member, guards: Callable[[str], list], files: Callable[..., list]
     return [*files(), shell(tools=("run_command",)), *guards(who.name)]
 
 
-def members(guards: Callable[[str], list], watch: Callable[[str], list], told: Callable[[bool], list[str]],
+def members(guards: Callable[[str], list], watch: Callable[[str], list], told: Callable[[bool], list],
             shell: Callable[..., Shell], secrets: Callable[[str], list[Tool]], files: Callable[..., list], crew: Crew,
             models: Mapping[str, Any], staff: Sequence[Member]) -> list[Agent]:
     """The sub-agents, ready to run. `guards(name)`: the capabilities that ask the person before the sub-agent

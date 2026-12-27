@@ -7,11 +7,25 @@ One entry per work session, newest first. What each release changed for users is
 
 - Did: the site uses the zensical-folio theme, with a home page, install, three tutorials, guides and one page per
   component. `docs/build.py` draws the `python preview` and `mermaid` blocks and writes the argument tables.
-  `.github/workflows/docs.yml` is written; nothing is published yet.
+  `.github/workflows/docs.yml` publishes it on a push to `main`.
 - Decided: only the pages of `nav` are published. The gallery is out of the site; its files stay, since tests write them.
 - Decided: argument tables have no column of meanings, since the docstrings do not say them one by one.
 - Known: the tables come from the code of this branch, so they can list an argument that the last release lacks.
 - Checked: `task docs-build`, `tests/docs`, `task lint`, `type` and `sec`; every block against tuitela 0.3.12.
+
+## 2026-12-27 (the prompts of the chat in the settings)
+
+- Did: a Prompts section (`/prompts`), `agent/prompts.py` with the editable texts, their originals and the places the
+  app fills, a `prompts` shelf in `tuitela-own`, a text per permission mode, the fixed texts to read, and a compare
+  window.
+- Decided: what protects the user is a fixed part said beside each editable text, not inside it.
+- Decided: the original a text started from is kept in `tuitela-own/originals`; edits made before have none and get no
+  notice.
+- Decided: the text of a mode is read at each request, so it follows the mode; it is words only and changes no
+  permission.
+- Decided: places are filled by replacing, never `str.format` on the user's text.
+- Checked: `task lint`, `type`, `sec`, `tests/examples` and `tests/docs`; in a terminal at 150x48 and 90x30 with a
+  scripted model: the section, compare, the mode rows and the fixed texts.
 
 ## 2026-12-27 (tasks pane in the chat)
 

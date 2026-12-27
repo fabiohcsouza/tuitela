@@ -19,7 +19,8 @@ from .store import project_key, state_dir
 from .tree.place import project_of
 
 OWN = "tuitela-own"  # the folder of all of it
-AGENTS, SKILLS, RULES = "agents", "skills", "rules"  # the shelves
+AGENTS, SKILLS, RULES, PROMPTS = "agents", "skills", "rules", "prompts"  # the shelves
+ORIGINALS = "originals"  # what your agents and prompts started from, to say when an update changed it
 SKILL_FILE = "SKILL.md"
 ARCHIVE = "archive"  # what you removed or replaced, for you to take back by hand
 SWITCHES = "on.json"
@@ -195,6 +196,19 @@ def on_in(root: Path, kind: str) -> tuple[str, ...]:
 # ---------------------------------------------------------------- what changes them
 
 
+def original_path(kind: str, name: str) -> Path:
+    return shelf(ORIGINALS) / f"{kind}-{name}.md"
+
+
+def keep_original(kind: str, name: str, text: str) -> None:
+    write_own(original_path(kind, name), text)
+
+
+def kept_original(kind: str, name: str) -> str | None:
+    """None for a file made before originals were kept, or not from one."""
+    return own_text(original_path(kind, name))
+
+
 def create(kind: str, name: str, text: str) -> Path:
     """A new thing on a shelf, on in every project. Never replaces one."""
     if problem := name_problem(name):
@@ -202,6 +216,7 @@ def create(kind: str, name: str, text: str) -> Path:
     path = path_of(kind, name)
     if path.exists():
         raise FileExistsError(f"there is already {name} among the {kind}")
+    original_path(kind, name).unlink(missing_ok=True)  # of one that is gone: not where this one started
     write_own(path, text)
     return path
 
@@ -217,6 +232,7 @@ def put_away(kind: str, name: str) -> Path:
         new = base.with_name(f"{base.name}-{tries}{what.suffix}")
     new.parent.mkdir(parents=True, exist_ok=True)
     what.rename(new)
+    original_path(kind, name).unlink(missing_ok=True)  # what takes its place did not start there
     return new
 
 

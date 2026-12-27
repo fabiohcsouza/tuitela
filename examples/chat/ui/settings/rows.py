@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
 from functools import partial
 from typing import Any
 
@@ -12,7 +11,7 @@ from tuitela import Change, fx
 from ...agent.config import EFFORTS, MODES, TERMINAL, WEB
 from ...agent.grants import COMMAND, Grant, command_error, runs_code
 from ...agent.hooks import HOOKS_FILE
-from ...agent.library import AGENTS, RULES, SKILLS, Switch, path_of
+from ...agent.library import AGENTS, RULES, SKILLS, Switch
 from ...agent.notes import Note
 from ...agent.project import OWN_INSTRUCTIONS
 from ...agent.providers import PRESETS
@@ -35,29 +34,9 @@ from ..servers import SUGGESTED, manage_server, new_server
 from ..state import RESUMES, Chat
 from ..tasks import unpicked_model
 from ..tools import switch_tool
+from .line import Group, Line
 from .page import PROVIDERS, SECTIONS, open_settings
-
-
-@dataclass(frozen=True)
-class Line:
-    """One setting. `on` draws a switch, `button` a button with its text; `run(m)` is what either does. A switch can
-    have a button of its own beside it (`more`, "Edit")."""
-
-    key: str
-    label: str
-    help: str = ""
-    run: Callable[[Chat], Any] | None = None
-    on: bool | None = None
-    button: str = ""
-    more: Callable[[Chat], Any] | None = None
-    waits: bool = False  # not while the agent answers
-
-
-@dataclass(frozen=True)
-class Group:
-    title: str
-    lines: tuple[Line, ...]
-
+from .prompts import prompts, yours
 
 # ---------------------------------------------------------------- general
 
@@ -237,9 +216,8 @@ def shelf_line(m: Chat, kind: str, name: str, about: str, switch: Switch) -> Lin
                 more=partial(manage_one, **this))
 
 
-def main_line(name: str, label: str, about: str) -> Line:
-    changed = " · with your text" if path_of(AGENTS, name).exists() else ""
-    return Line(f"{AGENTS} {name}", label, about + changed,
+def main_line(m: Chat, name: str, label: str, about: str) -> Line:
+    return Line(f"{AGENTS} {name}", label, " · ".join(filter(None, (about, yours(m, AGENTS, name)))),
                 partial(manage_one, kind=AGENTS, name=name, switch=Switch()), button="Edit")
 
 
@@ -256,15 +234,15 @@ def agents(m: Chat) -> Iterator[Group]:
         from_mine(AGENTS),
         *(shelf_line(m, AGENTS, a.name, agent_about(m, a), a.switch) for a in known)))
     yield Group("The ones you talk with", (
-        main_line(ASSISTANT, "Assistant", "the instructions it starts from, in every project"),
-        main_line(HOME_CHAT, "Home", "the same, of the chat that is always there")))
+        main_line(m, ASSISTANT, "Assistant", "the instructions it starts from, in every project"),
+        main_line(m, HOME_CHAT, "Home", "the same, of the chat that is always there")))
 
 
 def agent_about(m: Chat, agent: Any) -> str:
     if agent.member is None:
         return f"does not load: {agent.error}"
     model = short_model(model_of(m, agent.name) or unpicked_model(m, agent.name))
-    return " · ".join(part for part in (agent.member.about, model, "with your text" if agent.yours else "") if part)
+    return " · ".join(filter(None, (agent.member.about, model, yours(m, AGENTS, agent.name))))
 
 
 def skills(m: Chat) -> Iterator[Group]:
@@ -363,7 +341,7 @@ def memory(m: Chat) -> Iterator[Group]:
 # ---------------------------------------------------------------- all of them
 
 BUILD: dict[str, Callable[[Chat], Iterator[Group]]] = dict(zip(SECTIONS, (
-    general, permissions, model, providers, agents, skills, rules, tools, env, memory), strict=True))
+    general, permissions, model, providers, agents, skills, rules, prompts, tools, env, memory), strict=True))
 
 
 def shown(m: Chat) -> tuple[Group, ...]:

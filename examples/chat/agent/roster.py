@@ -70,11 +70,12 @@ MEMBERS = (
 BUILT_IN = {who.name: who for who in MEMBERS}
 # the one of the side chat: you open it, and the assistant cannot hand it work. No file of yours can have its name
 SIDE = Member("side chat", "Talks with the user beside the conversation. Only reads.",
-              "You are in a side chat: the user talks with you about a conversation they have with the assistant, "
-              "which may be working right now. Answer what they ask, short and direct, in the language they write in, "
-              "using simple markdown. Read the project when the answer depends on it. You change nothing, and the "
-              "assistant does not see what is said here: when the user wants something done, give them the text to "
-              "send to it.")
+              "Answer what they ask, short and direct, in the language they write in, using simple markdown. Read the "
+              "project when the answer depends on it. When the user wants something done, give them the text to send "
+              "to the assistant.")
+# said before it, whatever your text of it says
+SIDE_FIXED = ("You are in a side chat: the user talks with you about a conversation they have with the assistant, "
+              "which may be working right now. You change nothing, and the assistant does not see what is said here.")
 
 
 @dataclass(frozen=True)
@@ -144,6 +145,15 @@ def models_of(root: Path) -> tuple[tuple[str, str], ...]:
 
 
 def main_text(name: str) -> str:
-    """The instructions of the assistant, or of the chat that is always there: yours, when you wrote them."""
+    """The instructions of the assistant, or of the chat that is always there: yours, when you wrote them. One that is
+    not right stops the turn, as for a sub-agent: the original would not be what you wrote."""
     text = own_text(path_of(AGENTS, name))
-    return (fields_of(text)[1] if text is not None else "") or MAIN[name]
+    if text is None:
+        return MAIN[name]
+    try:
+        body = fields_of(text)[1]
+    except ValueError as e:
+        raise ValueError(f"the agent {name} does not load (/prompts opens it): {e}") from e
+    if not body:
+        raise ValueError(f"the agent {name} does not load (/prompts opens it): it has no instructions")
+    return body
