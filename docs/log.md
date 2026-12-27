@@ -3,6 +3,12 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-27 (theme 0.0.2)
+
+- Did: `zensical-folio` 0.0.2 from PyPI, in place of the git source: a page after a group in the menu has its gap
+  again. `pip-audit` reads it now.
+- Checked: `task docs-build`, `tests/docs`, `task lint` and `task sec`.
+
 ## 2026-12-27
 
 - Did: a documentation site (`zensical.toml`, `docs/build.py`, pages for install, tutorials, guides and components,
