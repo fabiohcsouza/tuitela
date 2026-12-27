@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 
@@ -36,7 +38,7 @@ def save_as(m: Chat, typed: str, *, folder: Path, text: str):
     except (OSError, ValueError) as e:
         return m, failed(e)
     if old is None:
-        return m, put(path, text)
+        return m, put(folder, path, text)
     if old == text:
         return m, fx.toast(f"{path.name} already has this text", "info")
     asked = f"{path.relative_to(folder)} is there with another text. Replace it?"
@@ -51,7 +53,7 @@ def replace(m: Chat, *, folder: Path, path: Path, text: str):
         there(path, text)
     except (OSError, ValueError) as e:
         return m, failed(e)
-    return m, put(path, text)
+    return m, put(folder, path, text)
 
 
 def target(folder: Path, typed: str) -> Path:
@@ -83,11 +85,29 @@ def there(path: Path, text: str) -> str | None:
     return old
 
 
-def put(path: Path, text: str):
-    # shortcut: a program that swaps a folder for a link between the check and the write wins the race; to close it,
-    # open the parent with O_NOFOLLOW and write relative to it
+@contextmanager
+def pinned(folder: Path, path: Path) -> Iterator[Path]:
+    """`path` through a descriptor of its folder, opened from `folder` one name at a time and through no link: a
+    folder swapped for a link after the check cannot send the write elsewhere.
+    shortcut: needs /proc/self/fd (Linux); elsewhere the race stays, until `write` takes a directory descriptor."""
+    root = Path(os.path.normpath(folder))
+    if not (os.path.isdir("/proc/self/fd") and path.parent.is_dir()):  # with no folder, `write` says so
+        yield path
+        return
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        write(path, text)
+        for name in path.parent.relative_to(root).parts:
+            outer, fd = fd, os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            os.close(outer)
+        yield Path(f"/proc/self/fd/{fd}", path.name)
+    finally:
+        os.close(fd)
+
+
+def put(folder: Path, path: Path, text: str):
+    try:
+        with pinned(folder, path) as held:
+            write(held, text)
     except (OSError, ValueError) as e:
         return failed(e)
     return fx.toast(f"Saved {path}", "success")

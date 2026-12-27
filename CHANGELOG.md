@@ -6,6 +6,8 @@ change in any minor version.
 ## [Unreleased]
 
 ### Security
+- Chat: on Linux, saving a document writes into the folder it checked, even when another program swaps that folder
+  for a link at that moment.
 - Chat: the commands you allowed in the settings skipped the question also in a turn another chat started. They ask
   again there; only a turn that a message of Home starts in a chat it opened has them, as before.
 

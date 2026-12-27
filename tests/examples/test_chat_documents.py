@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from chat.agent import board, document
 from chat.agent.bridge import Drawn
 from chat.agent.stream import Done, ToolCall, ToolResult
+from chat.ui.board import save
 from chat.ui.board.view import drawing, pick_tab
 from chat.ui.entries import joined
 from chat.ui.quote import SELECT_MENU
@@ -289,6 +290,32 @@ def test_the_path_is_checked_again_after_the_yes(tmp_path):
     (root / "docs").symlink_to(other)
     t.click("yes")
     assert not list(other.iterdir()) and any("outside" in toast for toast in t.toasts)
+
+
+@pytest.mark.skipif(not Path("/proc/self/fd").is_dir(), reason="the folder is held open through /proc")
+def test_a_folder_swapped_for_a_link_during_the_write_gets_nothing(tmp_path, monkeypatch):
+    root, other = tmp_path / "root", tmp_path / "other"
+    (root / "docs").mkdir(parents=True)
+    other.mkdir()
+
+    def swapped(path, text, write=save.write):
+        (root / "docs").rename(root / "moved")
+        (root / "docs").symlink_to(other)
+        return write(path, text)
+
+    monkeypatch.setattr(save, "write", swapped)
+    saving(root, "docs/plan.md")
+    assert not list(other.iterdir()) and (root / "moved" / "plan.md").read_text() == PLAN
+
+
+@pytest.mark.skipif(not Path("/proc/self/fd").is_dir(), reason="the folder is held open through /proc")
+def test_a_folder_that_became_a_link_is_not_written_through(tmp_path):
+    root, other = tmp_path / "root", tmp_path / "other"
+    root.mkdir()
+    other.mkdir()
+    (root / "docs").symlink_to(other)
+    save.put(root, root / "docs" / "plan.md", PLAN)
+    assert not list(other.iterdir())
 
 
 def test_a_folder_and_a_folder_that_is_not_there_are_told(tmp_path):
