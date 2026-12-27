@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import time
 
-from tuitela import Clickable, Text, fx
+from tuitela import fx
 
 from ..agent.bridge import LoopSaid
 from ..agent.goals import Work
@@ -120,8 +120,3 @@ def stop_loop(m: Chat):
     if m.loop.running and m.token is not None:
         m.token.cancel()  # side effect on purpose: stops the stream in progress
     return ended(m, "you stopped it"), look_at_mail(m.number, m.mail)
-
-
-def loop_rows(p: Loop) -> tuple:
-    return (Text(p.prompt, wrap=False), Text(how_far(p), style="$muted"),
-            Clickable(Text("■ stop the loop", style="$muted"), on_click=stop_loop, key="stop-loop"))

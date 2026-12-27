@@ -1240,8 +1240,8 @@ que você confirma. Uma versão nova substitui o documento inteiro, e as linhas 
 
 O assistente passa trabalho a três subagentes (um explorer e um reviewer que só leem, e um worker que grava) e deixa
 comandos rodando, como um servidor de desenvolvimento. O trabalho curto ele mesmo faz, e só passa adiante o que é longo
-ou pode seguir à parte. O painel da direita e `/tasks` mostram o que cada um está
-fazendo, com um botão para parar; os comandos param quando o chat fecha.
+ou pode seguir à parte. `/tasks` mostra o que cada um está fazendo, com um botão para parar; os comandos param quando o
+chat fecha.
 
 O assistente espera esses subagentes antes de responder, e cada um é um chat. Um clique nele abre uma janela sobre a
 conversa com o que foi pedido a ele, o que ele pensou,
@@ -1250,14 +1250,20 @@ passo; depois disso, ele continua de onde terminou, com as permissões da conver
 começa com a tarefa que o assistente escreveu e, quando o assistente acha que é preciso, com uma cópia da conversa.
 `esc` volta e `ctrl+c` para o subagente.
 
-Um trabalho longo também pode rodar em segundo plano: um subagente faz sozinho, e a conversa continua. Você começa um com
-`/bg revise o último commit`. A primeira palavra pode ser o agente (`/bg reviewer revise o último commit`); sem ela, quem
-faz é o worker. O assistente e o Home também começam essas tarefas, e uma conversa roda até quatro ao mesmo tempo. Uma
-tarefa em segundo plano não entra na lista de chats: fica na seção Background do painel da direita, com o que está
-fazendo, o tempo e um botão para parar. Quando termina, um aviso aparece e o relatório entra na conversa. O agente que
-começou a tarefa lê o relatório e segue o trabalho assim que a conversa fica livre. Numa que você começou com `/bg`,
-nenhum turno começa, e o agente conhece o relatório a partir da sua próxima mensagem. Um clique na tarefa mostra tudo o
-que ela fez, e depois do fim um botão ali a transforma num chat próprio.
+Um trabalho longo também pode rodar em segundo plano: um subagente faz sozinho, e a conversa continua. Você começa um
+com `/bg revise o último commit`. A primeira palavra pode ser o agente (`/bg reviewer revise o último commit`); sem ela,
+quem faz é o worker. O assistente e o Home também começam essas tarefas, e uma conversa roda até quatro ao mesmo tempo.
+Uma tarefa em segundo plano não entra na lista de chats: fica no painel de tarefas, com o que está fazendo, o tempo e um
+botão para parar. Quando termina, um aviso aparece e o relatório entra na conversa. O agente que começou a tarefa lê o
+relatório e segue o trabalho assim que a conversa fica livre. Numa que você começou com `/bg`, nenhum turno começa, e o
+agente conhece o relatório a partir da sua próxima mensagem. View transcript, no cartão dela, mostra tudo o que ela fez,
+e depois do fim um botão ali a transforma num chat próprio.
+
+`/tasks` abre o painel de tarefas ao lado da conversa, e também o contador `tasks` acima do campo e a linha Tasks do
+painel da direita. Cada subagente, tarefa em segundo plano e comando que roda tem um cartão com o tempo e um botão que o
+para, assim como o loop, com quando roda de novo, e os objetivos. Um clique num cartão abre o que foi pedido, o que está
+sendo feito e o que saiu dali. Stop all tasks pergunta antes e não para a resposta do assistente. O que terminou fica
+recolhido embaixo. O painel ocupa o lugar dos arquivos e do whiteboard, e `×` ou `/tasks` o fecha.
 
 Uma tarefa em segundo plano tem o modo que a conversa tinha quando ela começou. Quando você baixa o modo da conversa, o
 da tarefa baixa junto, e volta a subir quando você sobe, nunca acima daquele em que ela começou. Os pedidos dela aparecem
@@ -1339,14 +1345,12 @@ embaixo do campo, desliga isso numa conversa.
 `f7` é o modo foco: só a conversa, os arquivos quando estão abertos, o campo e o modo de permissão.
 
 O painel da direita (`ctrl+b`) mostra quanto do contexto está em uso, com o quê e quanto falta para um resumo, o plano,
-os subagentes, as tarefas e os comandos em segundo plano, os arquivos que o assistente criou, mudou e leu, as
-ferramentas que usou, quais servidores
-MCP conectaram, as instruções que segue e o que ele lembra. No Linux também tem a CPU, a memória e o disco, e os
-servidores que rodam na pasta do projeto, seja quem for que os iniciou, cada um com a porta e um botão que pergunta
-antes de parar. Um arquivo mudado
-abre o diff, e a conversa fica em Ready for review até você olhar todos. As instruções são o `AGENTS.md` ou o
-`CLAUDE.md` do projeto. Numa tela estreita, sem o painel, `/plan`, `/tasks`, `/changes` e `/memory` abrem as mesmas
-coisas.
+uma linha para o que roda ao lado da resposta, que abre o painel de tarefas, os arquivos que o assistente criou, mudou e
+leu, as ferramentas que usou, quais servidores MCP conectaram, as instruções que segue e o que ele lembra. No Linux
+também tem a CPU, a memória e o disco, e os servidores que rodam na pasta do projeto, seja quem for que os iniciou, cada
+um com a porta e um botão que pergunta antes de parar. Um arquivo mudado abre o diff, e a conversa fica em Ready for
+review até você olhar todos. As instruções são o `AGENTS.md` ou o `CLAUDE.md` do projeto. Numa tela estreita, sem o
+painel, `/plan`, `/tasks`, `/changes` e `/memory` abrem as mesmas coisas.
 
 `/memory` tem dois cadernos: um do projeto e um lido em todos os projetos. Você e o assistente escrevem nos dois; você
 também pode editar, arquivar, trazer de volta e apagar uma nota. Uma arquivada sai do que o assistente lê. Em

@@ -39,9 +39,10 @@ from .mode import set_mode
 from .plan import cmd_plan
 from .report import answer_for
 from .roles import FAST, role_model
+from .running import cmd_tasks
 from .settings.page import cmd_agents, cmd_memory, cmd_skills
 from .state import RESUME, YOU_WROTE, Chat, Entry, counted
-from .tasks import change_task, cmd_tasks
+from .tasks import change_task
 from .tidy import cmd_tidy
 from .usage import cmd_usage
 
@@ -318,7 +319,7 @@ COMMANDS = (
     Command("goals", "let the assistant go on by itself through a list of goals", cmd_goals),
     Command("loop", "run a prompt again and again: /loop 5m look at the tests", cmd_loop, anytime=True),
     Command("bg", "run a task in the background: /bg reviewer review the last commit", cmd_bg, anytime=True),
-    Command("tasks", "see the sub-agents, background tasks and commands, or stop one", cmd_tasks, anytime=True),
+    Command("tasks", "show/hide the tasks: what runs beside the answer, and what finished", cmd_tasks, anytime=True),
     Command("plan", "see the steps the assistant wrote for itself", cmd_plan, anytime=True),
     Command("changes", "see the files the assistant changed", cmd_changes, anytime=True),
     Command("memory", "what the assistant remembers, of this project and of every one", cmd_memory, anytime=True),

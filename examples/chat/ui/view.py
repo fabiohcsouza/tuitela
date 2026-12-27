@@ -60,6 +60,7 @@ from .debug import debug_pane
 from .intro import intro_view
 from .pasted import PromptField, user_view
 from .queue import queue_rows
+from .running import tasks_view
 from .settings.view import settings_view
 from .side.view import side_view
 from .sidebar import sidebar
@@ -300,8 +301,8 @@ def focus(m: Chat, talk: Node, room: bool = False):
 
 def screen(m: Chat, talk: Node, *, wide: bool = False, beside: bool = False, chats: bool = False):
     """The conversation, with the side panel when it is on and the terminal is wide enough for it. Without the
-    panel, which has the tokens, the footer shows them. The files and the whiteboard take the room of the panel and of
-    the list."""
+    panel, which has the tokens, the footer shows them. The files, the tasks and the whiteboard take the room of the
+    panel and of the list."""
     side = wide and m.prefs.sidebar and not m.split
     chats = chats and not m.split
     i, o = m.tokens
@@ -313,11 +314,11 @@ def screen(m: Chat, talk: Node, *, wide: bool = False, beside: bool = False, cha
 
 
 def middle(m: Chat, talk: Node, *, beside: bool = False, note: str = ""):
-    """What is said, the files or the whiteboard when they are open, the field, and under it the terminal or the
-    debug pane. With `note` (focus mode) the tabs and the rows around the field stay out."""
+    """What is said, the files, the tasks or the whiteboard when they are open, the field, and under it the terminal
+    or the debug pane. With `note` (focus mode) the tabs and the rows around the field stay out."""
     if not note:
         yield tabs(m)
-    pane = bench_view(m) if m.bench_shown else board_view(m)
+    pane = bench_view(m) if m.bench_shown else tasks_view(m) if m.tasks_shown else board_view(m)
     if not m.split:
         yield talk
     elif beside:

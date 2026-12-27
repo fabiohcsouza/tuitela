@@ -38,7 +38,7 @@ from pydantic_ai.models.test import TestModel
 from pydantic_ai_harness.sub_agents import TaskOutputPart
 from test_chat_home import at_home
 from test_chat_home import opened as with_home
-from test_chat_team import chat_app, no_disk_writes, opened, until
+from test_chat_team import chat_app, no_disk_writes, opened, transcript, until
 
 from tuitela.testing import Tester
 
@@ -146,14 +146,14 @@ def test_without_a_task_it_asks_for_one_and_an_agent_alone_has_nothing_to_do():
     assert "not started: the task is empty" in refuses(t, "explorer") and len(t.model.tasks) == 1
 
 
-def test_it_shows_only_in_the_background_of_the_side_panel():
+def test_it_shows_as_one_line_in_the_side_panel_and_as_a_card_in_the_pane():
     t = opened()
     task = bg(t, "explorer map the code")
     t.send(ToolCall(task.run, "read_file", '{"path": "parser.py"}', "s1"))
     screen = t.screen()
-    assert screen.count("map the code") == 2  # the line of the conversation and the row of the panel
-    assert "Background" in screen and "Sub-agents" not in screen and "read_file parser.py" in screen
-    t.click(("task", task.id))
+    assert screen.count("map the code") == 1 and "Tasks  1 running" in screen  # only the line of the conversation
+    assert "read_file parser.py" in t.click("tasks").screen()
+    transcript(t, task.id)
     assert t.model.agent.id == task.id and t.focus == ("aside", "draft")
 
 
@@ -286,7 +286,7 @@ def test_one_you_stop_starts_no_turn_and_the_conversation_says_so():
     asks_for(t)
     task = t.model.tasks[0]
     answered(t)
-    t.click(("task", task.id)).click("stop-agent")
+    transcript(t, task.id).click("stop-agent")
     assert task.token.cancelled
     t.send(Failed(task.run, ENDED_BY_YOU)).tick()
     assert t.model.idle and "the user stopped it" in t.model.entries[-1].text
@@ -571,7 +571,7 @@ def test_a_chat_with_a_task_of_home_answers_it_when_its_background_ends():
     task = t.model.tasks[0]
     answered(t)
     assert t.model.owes  # the work is not over
-    t.click(("task", task.id)).click("stop-agent")
+    transcript(t, task.id).click("stop-agent")
     t.send(Failed(task.run, ENDED_BY_YOU)).tick()
     assert t.model.idle and not t.model.owes
 
@@ -668,7 +668,7 @@ def test_a_guest_task_of_home_asks_before_it_reads(tmp_path, chats, questions):
 def test_one_that_ended_becomes_a_chat_and_leaves_the_panel():
     t = opened(mode="edit")
     task = bg(t, "worker fix the parser")
-    t.press("shift+tab").click(("task", task.id))  # the conversation goes up a mode, and the task does not
+    transcript(t.press("shift+tab"), task.id)  # the conversation goes up a mode, and the task does not
     assert "a chat of its own" not in t.screen()
     ends(t, task, "it is fixed")
     t.click("to-chat")
@@ -686,7 +686,7 @@ def test_one_that_only_read_becomes_a_chat_that_only_reads():
     t = opened(mode="edit")
     task = bg(t, "explorer map the code")
     ends(t, task)
-    t.click(("task", task.id)).click("to-chat")
+    transcript(t, task.id).click("to-chat")
     assert t.model.mode == "read-only" and "goes on here in `read-only` mode" in told(t)
 
 
@@ -694,7 +694,7 @@ def test_you_go_on_talking_with_one_and_no_second_report_comes():
     t = opened()
     task = bg(t, "explorer map the code")
     ends(t, task)
-    t.click(("task", task.id)).type("and the tests?").press("enter")
+    transcript(t, task.id).type("and the tests?").press("enter")
     again = t.model.tasks[0]
     assert again.state == RUNNING and again.run != task.run
     ends(t, again, "two files")

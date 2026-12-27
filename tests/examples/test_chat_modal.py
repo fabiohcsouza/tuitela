@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from chat.agent.stream import Delta
 from chat.agent.tasks import TaskSaid
-from test_chat_team import delegating, no_disk_writes
+from test_chat_team import delegating, no_disk_writes, transcript
 
 from tuitela import Scroll
 
@@ -23,7 +23,7 @@ def talking(lines=200):
     t, run = delegating()
     said = "".join(f"line-{n:03}\n\n" for n in range(lines))
     t.batch(TaskSaid(run, "t1", Delta(run, said)))
-    t.click(("task", "t1"))
+    transcript(t, "t1")
     return t, run
 
 

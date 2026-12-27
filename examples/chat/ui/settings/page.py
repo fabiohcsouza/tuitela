@@ -143,5 +143,6 @@ def waiting(m: Chat) -> bool:
 def come_back(m: Chat):
     """The settings again, on the row that opened the file."""
     config = m.config
-    m = read_again(m.set(bench_open=config.bench, config=config.set(away=None)))
+    m = m.set(bench_open=config.bench, tasks_open=m.tasks_open and not config.bench, config=config.set(away=None))
+    m = read_again(m)
     return m, fx.focus((ROW, config.row or FIRST[config.section]))

@@ -31,7 +31,7 @@ from typing import Any
 from ..render.buffer import Buffer
 from ..render.look import SetLook, look
 from ..render.meter import profiling
-from ..render.node import Child
+from ..render.node import Child, Widget
 from ..render.options import Border, ToastKind, ToastPlace
 from ..render.record import Recorder
 from ..render.settings import load as load_settings
@@ -461,6 +461,16 @@ class App(Commands, Dev, Drawing):
             return replace(msg, target=self._last.target_at(msg.x, msg.y))
         return msg
 
+    def _still_there(self, msg: Any) -> Any:
+        """A `Clickable` is its own target, and a frame built since the click has another object for it: that one
+        takes the click, only if it is the same one at the same place. A click never goes to what nobody saw yet."""
+        if not isinstance(msg, Click) or not isinstance(msg.target, Widget) or self._last is None:
+            return msg
+        seen, now = msg.target, self._last.target_at(msg.x, msg.y)
+        if not isinstance(now, Widget) or type(now) is not type(seen) or (now.key, now.value) != (seen.key, seen.value):
+            return msg
+        return replace(msg, target=now) if seen.key is not None or now.on == seen.on else msg
+
     def _apply(self, msg: Any) -> bool:
         """Process one message. Return False to stop."""
         if isinstance(msg, (Key, Paste, Click)):
@@ -486,6 +496,7 @@ class App(Commands, Dev, Drawing):
             msg.apply()
             self._save_settings()
         self._redraw_before(msg)
+        msg = self._still_there(msg)
         routed = self._route(msg)
         return routed if routed is not None else self._run(self._update, self.model, msg)
 

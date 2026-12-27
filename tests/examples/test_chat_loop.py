@@ -113,7 +113,7 @@ def test_what_ends_it(how):
         if how == "stop":
             t.type("/loop stop").press("enter")
         elif how == "panel":
-            t.click("stop-loop")
+            t.click("tasks").click(("stop", "loop"))
         else:
             t.type("/clear").press("enter").type("y")
     assert t.model.loop is None

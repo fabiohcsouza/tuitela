@@ -1224,10 +1224,10 @@ as a file. It is not in the project
 until you save it: you say the name, inside the folder of the chat, and a file that is already there is replaced only
 after you confirm. A new version replaces the whole document, and the lines of the earlier ones open the latest.
 
-The assistant hands work to three sub-agents (an explorer and a reviewer that only read, and a worker that writes),
-and leaves commands such as a development server running. It does the short work itself, and hands out only what is long
-or can go on apart. The panel on the right and `/tasks` show what each
-one is doing, with a button to stop it; the commands stop when the chat closes.
+The assistant hands work to three sub-agents (an explorer and a reviewer that only read, and a worker that writes), and
+leaves commands such as a development server running. It does the short work itself, and hands out only what is long or
+can go on apart. `/tasks` shows what each one is doing, with a button to stop it; the commands stop when the chat
+closes.
 
 The assistant waits for these sub-agents before it answers, and each one is a chat. A click on it opens a window over
 the conversation with what it was asked, its thinking, its
@@ -1239,11 +1239,17 @@ goes back and `ctrl+c` stops it.
 Long work can also run in the background: a sub-agent does it alone, and the conversation goes on. You start one with
 `/bg review the last commit`. The first word can be the agent (`/bg reviewer review the last commit`); without one it is
 the worker. The assistant and Home start them too, and a conversation runs up to four at once. A background task is not
-in the list of chats: it is in the Background section of the panel on the right, with what it is doing, its time and a
-button to stop it. When it ends, a notice says so and its report enters the conversation. The agent that started it reads
-the report and goes on, as soon as the conversation is idle. For one you started with `/bg` no turn begins, and the
-agent knows the report from your next message on. A click on the task shows all it did, and after it ends a button there
-turns it into a chat of its own.
+in the list of chats: it is in the tasks pane, with what it is doing, its time and a button to stop it. When it ends, a
+notice says so and its report enters the conversation. The agent that started it reads the report and goes on, as soon
+as the conversation is idle. For one you started with `/bg` no turn begins, and the agent knows the report from your
+next message on. View transcript, on its card, shows all it did, and after it ends a button there turns it into a chat
+of its own.
+
+`/tasks` opens the tasks pane beside the conversation, and so do the `tasks` count above the field and the Tasks line of
+the panel on the right. Each sub-agent, background task and command that runs has a card with its time and a button that
+stops it, as do the loop, with when it runs next, and the goals. A click on a card opens what was asked, what it is
+doing and what came of it. Stop all tasks asks first and does not stop the answer of the assistant. What finished is
+folded at the bottom. The pane takes the place of the files and of the whiteboard, and `×` or `/tasks` closes it.
 
 A background task has the mode the conversation had when it started. When you lower the mode of the conversation, that of
 the task goes down too, and it comes back up when you raise it, never above the one it started with. Its requests show
@@ -1320,14 +1326,12 @@ only you type in it. What it reads goes to the provider of the model: "Read the 
 turns that off for a conversation.
 
 The panel on the right (`ctrl+b`) shows how full the context is, with what and how much is left before a summary, the
-plan, the sub-agents, the background tasks and commands, the files the assistant made, changed and read, the tools it
-used, which MCP
-servers connected, the instructions it follows and what it remembers. On Linux it also has the CPU, the memory and the
-disk, and the servers running in the folder of the project, whoever started them, each with its port and a button that
-asks before it stops it. A changed file opens its diff,
-and a conversation stays Ready for review until you have looked at them all. The instructions are the project's
-`AGENTS.md` or `CLAUDE.md`. On a narrow terminal, which has no panel, `/plan`, `/tasks`, `/changes` and `/memory` open
-the same things.
+plan, one line for what runs beside the answer, which opens the tasks pane, the files the assistant made, changed and
+read, the tools it used, which MCP servers connected, the instructions it follows and what it remembers. On Linux it
+also has the CPU, the memory and the disk, and the servers running in the folder of the project, whoever started them,
+each with its port and a button that asks before it stops it. A changed file opens its diff, and a conversation stays
+Ready for review until you have looked at them all. The instructions are the project's `AGENTS.md` or `CLAUDE.md`. On a
+narrow terminal, which has no panel, `/plan`, `/tasks`, `/changes` and `/memory` open the same things.
 
 `/memory` has two notebooks: one of the project, and one read in every project. You and the assistant write in both; you
 can also edit, archive, bring back and delete a note. An archived one leaves what the assistant reads. In `read-only`

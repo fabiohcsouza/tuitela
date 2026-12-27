@@ -12,8 +12,8 @@ from .config import BOARD_KEY, DEBUG_KEY, FILES_KEY, FOCUS_KEY, TERMINAL_KEY
 from .mode import next_mode
 from .palette import run_option
 from .plan import cmd_plan, progress, step_row
+from .running import cmd_tasks, running_count
 from .state import Chat, lasted
-from .tasks import cmd_tasks
 
 MODE_COLORS = {"read-only": "$success", "edit": "$primary", "auto": "$warning", "full": "$error"}
 PLAN_ROWS = 5  # of the box: the steps around the current one
@@ -22,7 +22,7 @@ NOW = "in_progress"
 ROOMY_FROM = 72  # columns from which the row tells the cost of the last answer and the time
 PANES = (("Changes", "changes", ""), ("Files", "files", FILES_KEY),
          ("Whiteboard", "whiteboard", BOARD_KEY), ("Terminal", "terminal", TERMINAL_KEY),
-         ("Background tasks", "tasks", ""), ("Home chat", "home", "alt+a"), ("Debug", "debug", DEBUG_KEY),
+         ("Tasks", "tasks", ""), ("Home chat", "home", "alt+a"), ("Debug", "debug", DEBUG_KEY),
          ("Side panel", "panel", "ctrl+b"), ("Chat list", "list", "f4"), ("Focus", "focus", FOCUS_KEY))
 
 
@@ -68,8 +68,8 @@ def row(m: Chat, *, roomy: bool):
                    "review", "the files it changed (/changes)", cmd_changes)
     if m.plan:
         yield link(f"  plan {progress(m)}", "plan", "every step (/plan)", cmd_plan)
-    if m.tasks:
-        yield link(f"  tasks {len(m.running_tasks) or len(m.tasks)}", "tasks", "sub-agents and commands (/tasks)",
+    if m.tasks or m.loop or m.quest:
+        yield link(f"  tasks {running_count(m) or len(m.tasks)}", "tasks", "what runs beside the answer (/tasks)",
                    cmd_tasks)
     yield link("  panels ▾", "panes", "open a panel", open_panes)
 

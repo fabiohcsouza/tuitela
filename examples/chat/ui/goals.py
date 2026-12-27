@@ -10,6 +10,7 @@ from tuitela import Form, FormItem, FormState, Modal, Model, Row, Text, Viewport
 from ..agent.bridge import GoalMet
 from ..agent.config import MODES
 from ..agent.goals import ALONE, Work
+from ..agent.mail import look_at_mail
 from .draft import cleaner
 from .state import YOU_WROTE, Chat, Entry, Quest, counted
 from .turns import begin
@@ -114,6 +115,13 @@ def ended(m: Chat, why: str) -> Chat:
         return m
     left = f", {counted(len(q.left), 'goal')} left: /goals goes on" if q.left else ""
     return m.set(quest=q.set(going=False)).add(Entry("info", f"goals stopped: {why}{left}" if left else why))
+
+
+def stop_goals(m: Chat):
+    """Their turn stops too. The messages of other chats were waiting for this."""
+    if m.busy and m.token is not None:
+        m.token.cancel()  # side effect on purpose: stops the stream in progress
+    return ended(m, "you stopped them"), look_at_mail(m.number, m.mail)
 
 
 def goal_met(m: Chat, msg: GoalMet) -> Chat:

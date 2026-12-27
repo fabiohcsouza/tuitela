@@ -81,9 +81,9 @@ def on_part(side: Update, m: Chat, fn: Callable) -> tuple[Chat, list]:
 def ready(m: Chat) -> tuple[Chat, list]:
     """The bench of this project on the screen, made the first time."""
     if m.bench is not None:
-        return m.set(bench_open=True, board_open=False), []
+        return m.set(bench_open=True, board_open=False, tasks_open=False), []
     return on_part(in_editor, m.set(benches=(*m.benches, new_bench(m.folder)), bench_open=True,
-                                    board_open=False), index)
+                                    board_open=False, tasks_open=False), index)
 
 
 def index(m: Editor):

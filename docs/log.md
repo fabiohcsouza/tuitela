@@ -3,6 +3,20 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-27 (tasks pane in the chat)
+
+- Did: `ui/running.py`. `/tasks` opens a pane beside the conversation with a card for each sub-agent, background task,
+  command, loop and goals. The four sections of the side panel that listed them are one line that opens it.
+- Decided: the pane, the files and the whiteboard share one place, one at a time.
+- Decided: the side panel only links to the pane, so the list is not in two places.
+- Decided: goals that ended stay under Finished, with their list.
+- Decided: stop all acts on what runs at the yes, and does not stop the answer of the assistant.
+- Bug: a click on a link was lost when the model had changed since the last frame → a `Clickable` is its own target, and
+  the frame built before the click has another object → `_still_there` in `core/app.py` gives the click to the same one
+  at the same place, never to what was not on the screen yet → `tests/core/test_batch.py`.
+- Checked: all tests, `task lint`, `type` and `sec`; in a terminal at 150x48 and 90x30, with a scripted model: open and
+  close, cards, transcript, stop one, stop all, finished, the loop and the other panes.
+
 ## 2026-12-27 (documents in the chat)
 
 - Did: `agent/document.py` and `ui/board/save.py`. The assistant writes a whole text as data of the conversation, shown

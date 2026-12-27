@@ -9,7 +9,6 @@ from datetime import datetime
 from tuitela import Box, Clickable, Col, Collapsible, Progress, Row, Text, Viewport
 
 from ..agent.config import ANSWERS, FULL, SETUP, TOOLS, YOU
-from ..agent.loop import span
 from ..agent.notes import Note
 from ..agent.usage import DAY
 from .bar import PLACE
@@ -18,16 +17,15 @@ from .board.view import open_artifact
 from .changes import change_row, cmd_changes
 from .commands import cmd_rename, toggle_section
 from .config import PENCIL
-from .goals import goal_rows
 from .home import handed_rows
-from .loop import loop_rows
 from .machine import machine_rows, server_row, servers_here
 from .notes import open_note
 from .plan import progress, step_row
+from .running import cmd_tasks
 from .settings.page import TOOLS as TOOLS_SECTION
 from .settings.page import open_settings
 from .state import Chat, Entry, compact, counted
-from .tasks import tally, task_row
+from .tasks import tally
 from .tidy import cmd_tidy
 from .tool_text import arguments
 from .tools import on_here
@@ -132,22 +130,23 @@ def sections(m: Chat):
         yield side_section(m, "System", "", *rows)
 
 
+def tasks_line(m: Chat):
+    """All that runs beside the answer in one line; the pane has each one."""
+    parts = [tally(m.tasks)] if m.tasks else []
+    parts += ["loop"] * bool(m.loop)
+    parts += [f"goals {m.quest.met}/{len(m.quest.goals)}"] if m.quest else []
+    if parts:
+        line = Text(("▸ ", "$primary"), ("Tasks", "bold"), (f"  {' · '.join(parts)}", "$muted"))
+        yield Clickable(line, on_click=cmd_tasks, key=("side", "Tasks"), tip="open the tasks (/tasks)")
+
+
 def at_work(m: Chat):
     """What the agent is on, and what runs beside it."""
-    if m.quest:
-        yield side_section(m, "Goals", f"{m.quest.met}/{len(m.quest.goals)}", *goal_rows(m))
-    if m.loop:
-        yield side_section(m, "Loop", span(m.loop.every) if m.loop.every else "its own pace", *loop_rows(m.loop))
+    yield from tasks_line(m)
     if m.plan:
         yield side_section(m, "Plan", progress(m), *map(step_row, m.plan))
     if m.handed:
         yield side_section(m, "Handed out", counted(len(m.handed), "task"), *handed_rows(m))
-    if m.tasks:
-        agents, behind = ([t for t in reversed(m.tasks) if (t.command or t.background) == one] for one in (False, True))
-        if agents:
-            yield side_section(m, "Sub-agents", tally(agents), *map(task_row, agents))
-        if behind:
-            yield side_section(m, "Background", tally(behind), *map(task_row, behind))
     if servers := servers_here(m):
         yield side_section(m, "Servers", str(len(servers)), *map(server_row, servers))
 

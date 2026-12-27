@@ -15,7 +15,7 @@ from .tasks import ICONS as TASK_ICONS
 from .tasks import open_task, seconds
 
 LIST_WIDTH = 30
-AGENTS_SHOWN = 4  # sub-agents under a conversation, the latest: the side panel has them all
+AGENTS_SHOWN = 4  # sub-agents under a conversation, the latest: the tasks pane has them all
 STATES = (NEEDS_INPUT, WORKING, REVIEW, IDLE, FAILED)
 PAD = (0, 1)  # on each row and not on the panel, so the color of the current chat reaches past its text
 ICONS = {IDLE: "○", NEEDS_INPUT: "?", REVIEW: "✓", FAILED: "×"}  # a working one has a spinner
@@ -41,7 +41,7 @@ def agent_row(t: Talk, task: Task):
 
 
 def with_agents(t: Talk, current: bool):
-    """A conversation and its sub-agents, set in under it. What runs in the background shows only in the side panel."""
+    """A conversation and its sub-agents, set in under it. What runs in the background shows only in the tasks pane."""
     agents = [task for task in t.tasks if not (task.command or task.background)]
     yield chat_row(t, current)
     yield from (agent_row(t, task) for task in agents[-AGENTS_SHOWN:])

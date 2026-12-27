@@ -68,6 +68,27 @@ def delegating(**kw) -> tuple[Tester, int]:
     return t, run
 
 
+def transcript(t: Tester, task_id: str) -> Tester:
+    """The chat of a sub-agent, opened from its card in the tasks pane."""
+    if not t.model.tasks_shown:
+        t.click("tasks")
+    task = next(task for task in t.model.tasks if task.id == task_id)
+    if task.state != "running" and "finished" not in t.model.open_cards:
+        t.click("finished")
+    if task_id not in t.model.open_cards:
+        t.click(("task", task_id))
+    return t.click(("transcript", task_id))
+
+
+async def transcript_live(p, task_id: str) -> None:
+    """The same in a running app."""
+    await p.click("tasks")
+    if next(task for task in p.model.tasks if task.id == task_id).state != "running":
+        await p.click("finished")
+    await p.click(("task", task_id))
+    await p.click(("transcript", task_id))
+
+
 def with_command(**kw) -> Tester:
     """A chat whose answer ended and left a command running."""
     t = opened(**kw)
@@ -84,8 +105,8 @@ def with_command(**kw) -> Tester:
 def test_a_subagent_shows_what_it_is_doing_and_how_it_ended():
     t, run = delegating()
     t.send(TaskSaid(run, "t1", ToolCall(run, "read_file", '{"path": "parser.py"}', "s1")))
-    screen = t.screen()
-    assert "worker" in screen and "fix the parser" in screen and "read_file parser.py" in screen
+    screen = t.click("tasks").screen()
+    assert "worker" in screen and "read_file parser.py" in screen
     t.send(TaskEnded(run, "t1", "done", "the parser is fixed"))
     task = t.model.tasks[0]
     assert task.state == "done" and task.output == "the parser is fixed" and not t.model.running_tasks
@@ -128,7 +149,7 @@ def test_stopping_a_subagent_ends_it_and_the_assistant_goes_on():
         await p.type("go")
         await p.press("enter")
         await until(p, lambda m: m.running_tasks)
-        await p.click(("task", p.model.tasks[0].id))
+        await transcript_live(p, p.model.tasks[0].id)
         await p.click("stop-agent")
         await until(p, lambda m: m.idle)
 
@@ -141,7 +162,7 @@ def test_stopping_a_subagent_ends_it_and_the_assistant_goes_on():
 
 def test_a_command_left_running_is_listed_until_it_ends():
     t = with_command()
-    assert [c.title for c in t.model.commands] == ["npm run dev"] and "npm run dev" in t.screen()
+    assert [c.title for c in t.model.commands] == ["npm run dev"] and "npm run dev" in t.click("tasks").screen()
     t.send(CommandSeen(COMMAND_ID, "listening on 3000\n[status: running]", True))
     assert t.model.commands and "listening" in t.model.tasks[0].output
     t.send(CommandSeen(COMMAND_ID, "bye\n[status: finished]", False))
@@ -196,7 +217,7 @@ def test_clearing_keeps_the_running_command_and_quitting_mentions_it():
 
 def test_a_stopped_command_leaves_the_list_only_when_it_really_stopped():
     t = with_command()
-    t.click(("task", COMMAND_ID)).press("2")
+    t.click("tasks").click(("stop", COMMAND_ID))
     assert t.model.commands
     t.send(CommandSeen(COMMAND_ID, "RuntimeError: no shell", True, True))
     assert t.model.commands

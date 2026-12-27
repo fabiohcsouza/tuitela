@@ -6,10 +6,9 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import Sequence
-from functools import partial
 from pathlib import Path
 
-from tuitela import Clickable, Col, Row, Spinner, Text, Viewport, fx
+from tuitela import Col, Text, Viewport, fx
 
 from ..agent.background import CommandSeen, command_tool
 from ..agent.bridge import Traced
@@ -17,7 +16,7 @@ from ..agent.roster import models_of
 from ..agent.shell import CHECK, START, STOP, is_over, started_id
 from ..agent.tasks import DELEGATE, TaskAssigned, TaskEnded, TaskSaid
 from .chats import switch
-from .crew import model_of, short_model
+from .crew import model_of
 from .debug import traced
 from .draft import Draft
 from .entries import joined, latest
@@ -25,10 +24,8 @@ from .roles import AGENTS_MODEL, role_model
 from .state import BROKEN, DONE, RUNNING, STOPPED, Aside, Chat, Entry, Task, lasted
 from .tool_text import arguments, plain_args
 
-TASKS_KEPT = 30  # in the panel, the latest; one still running is never dropped
+TASKS_KEPT = 30  # of the conversation, the latest; one still running is never dropped
 ICONS = {DONE: ("✓", "$success"), BROKEN: ("×", "$error"), STOPPED: ("■", "$muted")}
-STOP_IT, LEAVE_IT = "Stop it", "Close"
-LAST_LINES = 8  # of the output, in the dialog of a running command
 TASK_WIDTH = 80
 
 
@@ -168,23 +165,6 @@ def seconds(task: Task) -> str:
     return lasted((task.ended or time.monotonic()) - task.started)
 
 
-def task_row(task: Task):
-    """Who and for how long, the model of a sub-agent, what for, and what it is doing now."""
-    icon = Spinner() if task.state == RUNNING else Text(ICONS[task.state][0], style=ICONS[task.state][1], wrap=False)
-    lines = [Row(icon, Text(" "), Text(task.name, style="bold", wrap=False, grow=1),
-                 Text(seconds(task), style="$muted", wrap=False)),
-             Text(f"  {first_line(task.title)}", style="$muted", wrap=False)]
-    if task.model:
-        lines.insert(1, Text(f"  {short_model(task.model)}", style="$muted", wrap=False))
-    if task.state == RUNNING and (now := doing(task)):
-        lines.append(Text(f"  {now}", style="$secondary", wrap=False))
-    row = Clickable(Col(*lines), on_click=open_task, value=task.id, key=("task", task.id), grow=1)
-    if task.state != RUNNING:
-        return row
-    return Row(row, Clickable(Text(" ■", style="$error", wrap=False), on_click=stop_task, value=task.id,
-                              key=("stop", task.id), tip="stop it"))
-
-
 def doing(task: Task) -> str:
     """The last tool a sub-agent called, with what for."""
     i = latest(task.entries, "tool")
@@ -213,34 +193,12 @@ def opened(m: Chat, task: Task) -> Chat:
 
 
 def open_task(m: Chat, task_id: str):
-    """The chat of a sub-agent; of a command, a dialog with it as it is now. One still running can be stopped
-    there, and shows only the end of what it printed, so the buttons stay in sight."""
+    """The chat of a sub-agent; of a command, a dialog with all it printed, as it is now."""
     task = find_task(m, task_id)
     if task is None:
         return m
     if not task.command:
         return opened(m, task), fx.focus(("aside", "draft"))
-    last = LAST_LINES if task.state == RUNNING else None
-    lines: list = [Text(first_line(task.title) if last else task.title), Text("")]
-    if task.output:
-        lines += [Text(line) for line in tail(task.output.split("\n"), last)]
+    lines = [Text(task.title), Text(""), *(Text(line) for line in task.output.split("\n") if task.output)]
     title = " · ".join((task.name, task.state, seconds(task)))
-    if last is None:
-        return m, fx.alert(Viewport(Col(*lines), grow=1), title=title, width=TASK_WIDTH)
-    return m, fx.choose("", (LEAVE_IT, STOP_IT), title=title, body=lines, on_pick=partial(picked, task_id=task_id))
-
-
-def tail(lines: Sequence[str], n: int | None) -> Sequence[str]:
-    return lines if n is None else lines[-n:]
-
-
-def picked(m: Chat, option: str, *, task_id: str):
-    return stop_task(m, task_id) if option == STOP_IT else m
-
-
-def cmd_tasks(m: Chat, _arg: str = ""):
-    """/tasks: find a sub-agent or a command of this conversation, the latest first."""
-    if not m.tasks:
-        return m.add(Entry("info", "no sub-agents, background tasks or commands in this conversation"))
-    rows = [(first_line(t.title) or t.name, t.id, f"{t.name} · {t.state}") for t in reversed(m.tasks)]
-    return m, fx.find(rows, title="Tasks", on_pick=open_task)
+    return m, fx.alert(Viewport(Col(*lines), grow=1), title=title, width=TASK_WIDTH)

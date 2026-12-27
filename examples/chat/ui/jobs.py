@@ -241,7 +241,7 @@ def whose(m: Chat) -> dict:
 
 
 def to_chat(m: Chat, task_id: str):
-    """A task that ended goes on as a chat in its folder, with all it did, and leaves the panel. The chat may do what
+    """A task that ended goes on as a chat in its folder, with all it did, and leaves the pane. The chat may do what
     the task could, and no more: one that only read has `read-only`, whatever the mode it was launched in."""
     task = find_task(m, task_id)
     if task is None or not task.background:

@@ -272,6 +272,7 @@ class Talk(Model):
     over: str = ""  # the one that ended while the agent was answering: it reads it next
     token: Any = None
     team: Any = None  # DelegationTasks of the answer being written: it can stop one sub-agent
+    open_cards: tuple[str, ...] = ()  # those open in the tasks pane, and whether what finished shows
     artifact: str = ""  # the one the whiteboard shows; empty: all of them
     source_shown: bool = False  # the Markdown of that one as written
     aside: Aside | None = None  # the sub-agent whose chat is open
@@ -446,6 +447,7 @@ class Chat(Talk):
     benches: tuple = ()  # Bench of each project whose files were opened
     bench_open: bool = False  # the files show beside the conversation
     board_open: bool = False  # the whiteboard shows beside the conversation; the files go before it
+    tasks_open: bool = False  # the tasks pane shows beside the conversation
     debugging: bool = False  # the debug pane is showing
     config: Any = None  # Config of the settings, while they are open or wait for a file
     focused: bool = False  # focus mode: only the conversation, without what surrounds it
@@ -481,9 +483,13 @@ class Chat(Talk):
         return self.board_open and not self.bench_shown and not self.playing_intro
 
     @property
+    def tasks_shown(self) -> bool:
+        return self.tasks_open and not self.bench_shown and not self.playing_intro
+
+    @property
     def split(self) -> bool:
-        """Something shares the width with the conversation: the files or the whiteboard."""
-        return self.bench_shown or self.board_shown
+        """Something shares the width with the conversation: the files, the whiteboard or the tasks."""
+        return self.bench_shown or self.board_shown or self.tasks_shown
 
     @property
     def configuring(self) -> bool:

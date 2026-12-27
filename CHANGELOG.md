@@ -13,11 +13,15 @@ change in any minor version.
 - Chat: the assistant writes documents (a plan, a report, a script): one line in the conversation, the whole text on the
   whiteboard (`f9`), with a part of it to select and answer, Source, Copy and Save…. Nothing is a file of the project until you
   save it, and a file already there is replaced only after you confirm.
+- Chat: a tasks pane beside the conversation, opened by `/tasks`, the `tasks` count above the field or the Tasks line of
+  the side panel. It has a card for each sub-agent, background task and command that runs, and for the loop and the
+  goals, with a button that stops it. A card opens to what was asked, what it is doing and what came of it. Stop all
+  tasks asks first, and what finished is folded at the bottom.
 - Chat: background tasks. `/bg <task>` gives work to a sub-agent (`/bg reviewer review the last commit` names it) and
-  the conversation goes on; the assistant and Home start them too, up to four at once. They are in the Background
-  section of the side panel and not in the list of chats, their report enters the conversation at the end, and a button
-  turns one that ended into a chat. Agents start at most ten until you write again. The answer of the assistant no
-  longer waits for a sub-agent in the background.
+  the conversation goes on; the assistant and Home start them too, up to four at once. They are in the tasks pane and
+  not in the list of chats, their report enters the conversation at the end, and a button turns one that ended into a
+  chat. Agents start at most ten until you write again. The answer of the assistant no longer waits for a sub-agent in
+  the background.
 - Chat: a click on a paste or quote marker, or `alt+o`, shows its text; in a message already sent, it shows the message
   as it was sent.
 - Chat: the list of chats, "Handed out" and the chat finder (`ctrl+g`) show how many steps of its plan each chat has
@@ -160,6 +164,8 @@ change in any minor version.
   comes from the cache of a provider counts at its own price.
 
 ### Changed
+- Chat: the Goals, Loop, Sub-agents and Background sections of the side panel are one Tasks line, which opens the tasks
+  pane, and `/tasks` shows that pane in place of a search.
 - Chat: the assistant and Home do the short work themselves, and hand out only what is long or can go on apart.
 - The widgets under a `Modal`, or an `Align(backdrop=True)`, take no focus, keys or clicks while it is there, without
   `fx.push`.
@@ -173,6 +179,8 @@ change in any minor version.
   and the welcome card goes away with the first message.
 
 ### Fixed
+- A click on a `Clickable` was lost when the model had changed since the last frame: in the chat, a link such as the
+  `tasks` count could ignore the mouse.
 - `Markdown`: a text of many `[`, one very long word, a very wide table cell or a table with many empty columns froze the
   screen for seconds or minutes. A link whose text has a bracket in it, as `[x [y](url)`, now links only `y`.
 - A dialog that opened over another, from a message the screen under them took, showed the text of the first and sent the

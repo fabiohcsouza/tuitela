@@ -161,10 +161,21 @@ def finish(t: Tester, *, met: bool = False, tokens=(10, 5)) -> Tester:
     return t.send(Done(run, ("history",), tokens, 15))
 
 
+def goals_card(t: Tester) -> str:
+    """The screen with the card of the goals open in the tasks pane."""
+    if not t.model.tasks_shown:
+        t.click("tasks")
+    if not t.model.quest.going and "finished" not in t.model.open_cards:
+        t.click("finished")
+    if "goals" not in t.model.open_cards:
+        t.click(("task", "goals"))
+    return t.screen()
+
+
 def test_the_assistant_goes_from_one_goal_to_the_next_until_all_are_met():
     t = started("tests pass\ndocs are written")
     assert t.model.busy and t.model.quest.goals == ("tests pass", "docs are written")
-    assert "Goals" in t.screen() and "turn 1 of 20" in t.screen()
+    assert "/goals" in goals_card(t) and "turn 1 of 20" in t.screen()
     finish(t)
     assert t.model.busy and t.model.quest.used == 2 and t.model.quest.met == 0
     finish(t, met=True)
@@ -183,7 +194,7 @@ def test_the_goals_stop_at_the_number_of_turns_and_the_form_offers_those_left():
 def test_the_goals_stop_when_the_money_is_spent():
     t = started(dollars="0.05", limits=PRICED, cost=3.0)
     finish(t, tokens=(20, 5))
-    assert t.model.busy and "$0.03 of $0.05" in t.screen()
+    assert t.model.busy and "$0.03 of $0.05" in goals_card(t)
     finish(t, tokens=(20, 5))
     assert not t.model.busy and "$0.05 spent" in t.model.entries[-1].text
 
@@ -198,7 +209,7 @@ def test_a_turn_that_fails_stops_the_goals_and_its_money_counts():
     t = started(limits=PRICED, dollars="1")
     t.send(Failed(t.model.run, "HTTP 500", tokens=(100, 50)))
     assert not t.model.busy and not t.model.quest.going and "failed" in t.model.entries[-1].text
-    assert t.model.cost == pytest.approx(0.2) and "$0.20 of $1.00" in t.screen()
+    assert t.model.cost == pytest.approx(0.2) and "$0.20 of $1.00" in goals_card(t)
 
 
 @pytest.mark.parametrize("last", [Done(2, ("history",), (1, 1), 2), Failed(2, STOPPED)])

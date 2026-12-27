@@ -19,7 +19,7 @@ from chat.ui.commands import exit_question
 from chat.ui.state import WORKING
 from pydantic_ai.messages import ModelResponse, TextPart, ThinkingPart, ToolCallPart, ToolReturnPart, UserPromptPart
 from pydantic_ai.models.function import DeltaToolCall, FunctionModel
-from test_chat_team import chat_app, delegating, no_disk_writes, until
+from test_chat_team import chat_app, delegating, no_disk_writes, transcript, transcript_live, until
 
 __all__ = ["no_disk_writes"]  # a fixture of the other file, for these tests too
 
@@ -32,7 +32,7 @@ def test_a_subagent_opens_as_a_chat_with_all_it_said():
     t, run = delegating()
     says(t, run, Thought(run, "let me look"), ToolCall(run, "read_file", '{"path": "parser.py"}', "s1"),
          ToolResult(run, "def parse(): ...", "s1"), Delta(run, "the parser "), Delta(run, "is fine"))
-    t.click(("task", "t1"))
+    transcript(t, "t1")
     assert [e.role for e in t.model.agent.entries] == ["peer", "thinking", "tool", "assistant"]
     screen = t.screen()
     for part in ("fix the parser", "read_file", "parser.py", "def parse()", "the parser is fine", "■ stop"):
@@ -54,11 +54,11 @@ def test_the_keys_of_the_window_do_not_reach_the_conversation_under_it():
     t, run = delegating()
     t.send(Thought(run, "under"))
     says(t, run, Thought(run, "over"))
-    t.click(("task", "t1")).press("ctrl+o")
+    transcript(t, "t1").press("ctrl+o")
     assert t.model.agent.entries[-1].open and not t.model.entries[-1].open
     t.press("esc")
     assert t.model.aside is None and t.model.busy and t.focus == ("draft",)
-    t.click(("task", "t1")).click((0, 0))
+    transcript(t, "t1").click((0, 0))
     assert t.model.aside is None
 
 
@@ -81,7 +81,7 @@ def test_you_go_on_talking_with_a_subagent_after_its_work():
         await p.type("go")
         await p.press("enter")
         await until(p, lambda m: m.idle and m.tasks)
-        await p.click(("task", p.model.tasks[0].id))
+        await transcript_live(p, p.model.tasks[0].id)
         for text in ("one", "two"):
             await p.type(text)
             await p.press("enter")
@@ -118,7 +118,7 @@ def test_what_you_write_reaches_a_subagent_at_work():
         await p.type("go")
         await p.press("enter")
         await until(p, lambda m: m.running_tasks)
-        await p.click(("task", p.model.tasks[0].id))
+        await transcript_live(p, p.model.tasks[0].id)
         await p.type("only the tests")
         await p.press("enter")
         await until(p, lambda m: m.agent.entries[-1].text == "only the tests")
@@ -140,7 +140,7 @@ def just_written_to() -> tuple:
     """A finished sub-agent you just wrote to."""
     t, run = delegating()
     t.batch(TaskEnded(run, "t1", "done", "all good"), Done(run, (), (1, 1)))
-    t.click(("task", "t1")).type("and now?").press("enter")
+    transcript(t, "t1").type("and now?").press("enter")
     return t, t.model.tasks[0].run
 
 

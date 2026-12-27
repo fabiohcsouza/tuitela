@@ -131,12 +131,13 @@ def test_a_model_picked_for_a_subagent_stays_with_the_conversation(tmp_path):
 
 @pytest.mark.parametrize(("args", "crew_", "shown"), [
     ({"model": OPUS}, (), OPUS), ({"model": None}, (), HAIKU), ({}, (("worker", SONNET),), SONNET)])
-def test_the_panel_says_which_model_a_subagent_uses(tmp_path, args, crew_, shown):
+def test_its_card_says_which_model_a_subagent_uses(tmp_path, args, crew_, shown):
     t = chat(tmp_path, crew=crew_)
     run = t.model.run
     t.batch(ToolCall(run, "delegate_task", json.dumps({"agent_name": "worker", "task": "fix it", **args}), "c0"),
             TaskAssigned(run, "t1", "worker", "fix it"))
-    assert t.model.tasks[0].model == shown and shown.split("/")[-1] in t.screen()
+    screen = t.click("tasks").click(("task", "t1")).screen()
+    assert t.model.tasks[0].model == shown and shown.split("/")[-1] in screen
 
 
 # ---------------------------------------------------------------- through the harness

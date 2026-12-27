@@ -87,11 +87,12 @@ def cmd_board(m: Chat):
     """f9: show or hide the whiteboard; from the files, it takes their place."""
     if m.board_shown:
         return m.set(board_open=False), fx.focus("draft")
-    return m.set(board_open=True, bench_open=False), fx.focus("draft")
+    return m.set(board_open=True, bench_open=False, tasks_open=False), fx.focus("draft")
 
 
 def open_artifact(m: Chat, name: str):
-    return m.set(board_open=True, bench_open=False, artifact=name, source_shown=False), fx.focus("draft")
+    m = m.set(board_open=True, bench_open=False, tasks_open=False, artifact=name, source_shown=False)
+    return m, fx.focus("draft")
 
 
 def pick_tab(m: Chat, i: int) -> Chat:
