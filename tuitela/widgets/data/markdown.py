@@ -23,7 +23,7 @@ from ...render.buffer import Buffer
 from ...render.node import Col, Component, Node, Rect, Row, Stack, Text, Widget
 from ...render.options import Side
 from ...render.style import Style, StyleLike, as_style, safe_link
-from ...render.syntax import Code, CopyCode, highlight_line
+from ...render.syntax import CopyCode, highlight_line
 from ..input.button import Clickable
 
 _INLINE = re.compile(
@@ -42,6 +42,7 @@ _TABLE_RULE = re.compile(r"^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$")
 _TABLE_CELL = re.compile(r"(?:`[^`]*`|\\\||[^|])+")  # `|` inside code or escaped does not split
 SHELLS = frozenset(("bash", "bat", "cmd", "fish", "sh", "shell", "zsh"))  # languages of the blocks `on_run` can run
 RUN_ICON = "▶"
+TAB = 4  # columns of a tab in a fenced block
 TABLE_GAP = 3  # columns between cells (where the │ separator goes)
 TABLE_FILL = 4  # cells a table may have for each one written: short rows are filled up to its columns
 FEW_CELLS = 1000  # always drawn as a table
@@ -266,19 +267,22 @@ def _fence(lines: list[str], i: int, copy: bool, on_run: Callable | None) -> Blo
     lang = lines[i].strip()[3:].strip() or None
     source = "\n".join(lines[i + 1 : end])
     runs = on_run is not None and end < len(lines)  # a block still open can be half a command
-    if runs and source.strip() and lang is not None and lang.split()[0].lower() in SHELLS:
-        block: Node = _runnable(source, lang, copy, on_run)
-    else:
-        block = Code(source, lang, line_numbers=False, copy=copy, style="$fg")
+    shell = lang is not None and lang.split()[0].lower() in SHELLS
+    block = _code(source, lang, copy, on_run if runs and shell and source.strip() else None)
     return [Box(block, style="on $surface", padding=(0, 1))], end + 1, False
 
 
-def _runnable(source: str, lang: str, copy: bool, on_run: Callable | None) -> Node:
-    """Commands with the button that runs them. A long line wraps instead of being cut: you see all that would run."""
-    spans: list[Any] = [span for line in source.split("\n") for span in (*highlight_line(line, lang), "\n")]
-    button = Clickable(Text(f"{RUN_ICON} ", style="$success", wrap=False), on_click=on_run, value=source, tip="run")
+def _code(source: str, lang: str | None, copy: bool, on_run: Callable | None) -> Node:
+    """A fenced block. A long line wraps instead of being cut: you read, and see before running, all of it."""
+    lines = source.expandtabs(TAB).rstrip("\n").split("\n")
+    spans: list[Any] = [span for line in lines for span in (*highlight_line(line, lang), "\n")]
+    text = Text(*spans[:-1], style="$fg", grow=1)
+    buttons: list[Node] = [CopyCode(source)] if copy else []
+    if on_run is not None:
+        buttons.append(Clickable(Text(f"{RUN_ICON} ", style="$success", wrap=False), on_click=on_run, value=source,
+                                 tip="run"))
     # the buttons are in a row of their own height: beside the text they would stretch along the whole block
-    return Row(Text(*spans[:-1], style="$fg", grow=1), Col(Row(Text(" "), *[CopyCode(source)] * copy, button)))
+    return Row(text, Col(Row(Text(" "), *buttons))) if buttons else text
 
 
 def _table(lines: list[str], i: int) -> Block:

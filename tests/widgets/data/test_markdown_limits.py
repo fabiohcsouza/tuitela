@@ -61,3 +61,9 @@ def test_links_read_as_before(source, plain):
 def test_short_rows_still_make_a_table():
     rows = "| a | b | c |\n|---|---|---|\n" + "| x |\n" * 300
     assert "─┼─" in render_to_string(Markdown(rows), 40, 6)
+
+
+def test_a_long_line_of_a_fenced_block_wraps_instead_of_being_cut():
+    line = "total = " + " + ".join(f"value_{i}" for i in range(12))
+    screen = render_to_string(Markdown(f"```python\ndef f():\n    {line}\n```", copy=True), 40, 10)
+    assert "value_0" in screen and "value_11" in screen and "    total" in screen
