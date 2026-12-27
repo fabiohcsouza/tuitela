@@ -12,6 +12,7 @@ from chat.agent import store
 from chat.agent.home import general_dir
 from chat.ui.chats import projects
 from chat.ui.state import Chat, Entry, Talk
+from chat.ui.turns import said
 from chat.ui.update import update
 from chat.ui.view import view
 from pydantic_ai.models.test import TestModel
@@ -127,3 +128,11 @@ def test_a_file_changed_by_hand_neither_breaks_the_lists_nor_chooses_where_to_wr
         path.write_text(f'{{"id": "../../../escaped", "entries": {entries}}}')
     assert len(store.archived_sessions()) == 3
     assert store.load_session("20261123-100001")().id == "20261123-100001"
+
+
+def test_a_saved_message_that_is_not_text_is_read_as_text(tmp_path):
+    odd = {"role": "tool", "text": 2, "detail": None, "received": ["a line"]}
+    store.save_session("s2", "x/y", [odd], (), root=str(tmp_path))()
+    (entry,) = store.entries_of("s2")
+    assert (entry["text"], entry["detail"], entry["received"], entry["foot"]) == ("2", "", "['a line']", "")
+    assert said((Entry(**{k: entry[k] for k in ("role", "text", "detail", "received")}),))

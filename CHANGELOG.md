@@ -193,6 +193,8 @@ change in any minor version.
   and the welcome card goes away with the first message.
 
 ### Fixed
+- Chat: a saved message with something that is not text (a damaged or hand-edited file) no longer breaks the
+  search of past conversations.
 - A click on a `Clickable` was lost when the model had changed since the last frame: in the chat, a link such as the
   `tasks` count could ignore the mouse.
 - An `Input` or `Select` with the "box" look drew nothing where it gets a single row (`Autocomplete`, `Finder`, a cell of

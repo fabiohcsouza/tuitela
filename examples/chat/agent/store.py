@@ -448,9 +448,16 @@ def archive_project(root: Path, *, archived: bool = True):
     return run
 
 
+TEXTS = ("role", "text", "detail", "received", "foot")  # the fields of a message that the app reads as text
+
+
 def _said(data: dict) -> tuple[dict, ...]:
-    """The messages the screen can show."""
-    return tuple(e for e in data.get("entries", []) if isinstance(e, dict) and "role" in e)
+    """The messages the screen can show. A damaged or hand-edited file can hold anything in them: what is not text
+    becomes text, so the message is kept and the next save does not lose it."""
+    return tuple(
+        e | {k: v if isinstance(v, str) else "" if v is None else str(v) for k in TEXTS for v in [e.get(k)]}
+        for e in data.get("entries", [])
+        if isinstance(e, dict) and "role" in e)
 
 
 def entries_of(session_id: str) -> tuple[dict, ...]:
