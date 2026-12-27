@@ -16,7 +16,7 @@ python -c "import tuitela; help(tuitela.Table)"
 ```
 
 `uvx tuitela` opens a gallery of every widget with its code. The same samples are in the
-[reference](https://github.com/oornnery/tuitela/blob/main/docs/README.md#reference).
+[reference](https://github.com/fabiohcsouza/tuitela/blob/main/docs/README.md#reference).
 
 Choosing a widget, a container or a dialog: read [references/choosing.md](references/choosing.md).
 Arranging a whole screen (sidebar, list and detail, workbench, dashboard, chat, board): copy from

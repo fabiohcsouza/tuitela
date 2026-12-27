@@ -30,7 +30,7 @@ tests/                mirrors the package; snapshots in tests/snapshots/
 assets/images/        the pictures of the READMEs and of docs/
 docs/                 the gallery (README.md), the reference (one file per demo group), the pages of the site (index.md,
                       getting-started.md, guides/), its build (build.py, with zensical.toml), the log and the RFCs
-skills/tuitela/       the skill for agents that write apps with tuitela (`npx skills add oornnery/tuitela`)
+skills/tuitela/       the skill for agents that write apps with tuitela (`npx skills add fabiohcsouza/tuitela`)
 ```
 
 ## Conventions

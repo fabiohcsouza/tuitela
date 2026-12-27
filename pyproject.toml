@@ -36,10 +36,10 @@ dependencies = []
 authors = [{ name = "Fabio Souza" }]
 
 [project.urls]
-Homepage = "https://github.com/oornnery/tuitela"
-Source = "https://github.com/oornnery/tuitela"
-Issues = "https://github.com/oornnery/tuitela/issues"
-Changelog = "https://github.com/oornnery/tuitela/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/fabiohcsouza/tuitela"
+Source = "https://github.com/fabiohcsouza/tuitela"
+Issues = "https://github.com/fabiohcsouza/tuitela/issues"
+Changelog = "https://github.com/fabiohcsouza/tuitela/blob/main/CHANGELOG.md"
 
 [project.scripts]
 tuitela = "tuitela.__main__:main"
