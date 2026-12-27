@@ -15,6 +15,7 @@ from pydantic_ai_harness.sub_agents import DelegationTasks
 from .config import ROOT, Gate, TaskLimits
 from .crew import Crew
 from .goals import Work
+from .owned import Owner
 
 
 @dataclass(frozen=True)
@@ -52,4 +53,5 @@ class Request:
     checkpoint: Any = None  # the `Checkpoint` that writes the turn at each step, for it to go on after a restart
     limits: TaskLimits = TaskLimits()
     moved: bool = False  # `root` is a worktree made for this turn: what was said before was about another folder
+    owner: Owner | None = None  # the files it may write, and those the tasks hold
     unasked: bool = False  # the report of a background task started it, and not a message of the person

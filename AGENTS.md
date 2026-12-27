@@ -235,7 +235,9 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   another chat started, the task is `read-only`, with nothing you allowed, and so is the turn its report starts; one of
   Home then asks before each read too. Home names a project as in `agent/hands.py`. A task has no tool to start another
   one, nor to give work to anyone, and the side chat, other agents, `/goals` and `/loop` do not start any. One that
-  edits does not start in a folder where another chat works, and counts as work there (`works_in`). Its report is
+  edits does not start in a folder where another chat works, and counts as work there (`works_in`). One an agent starts
+  writes only the files it was given, and nobody else in the conversation writes them while it runs (`agent/owned.py`);
+  it holds in the file tools, not in commands nor in other agents (`agent/acp/`), and in one conversation. Its report is
   masked and goes to the model as data. The turns that reports start count with those of messages (`WAKE_LIMIT`), and
   none starts after the person stopped the task or the assistant. What another chat wrote stays in the history, so such
   a turn has the rights of the person only when nobody else wrote since they did: `Talk.peers` keeps who did, it is

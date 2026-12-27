@@ -25,6 +25,7 @@ from pydantic_ai_harness import FileSystem
 
 from .grants import load_grants
 from .instead import FileToolsFirst
+from .owned import OwnedFiles, Owner
 from .tree.place import project_of
 
 READ, DENY, ASK, ALLOW = "read", "deny", "ask", "allow"
@@ -220,10 +221,12 @@ class _Patterns:
         return self.patterns.denied_by(path)
 
 
-def file_tools(rules: ReadRules, *, denied: tuple[str, ...], read_only: bool = False) -> list[AbstractCapability]:
+def file_tools(rules: ReadRules, *, denied: tuple[str, ...], read_only: bool = False,
+               owner: Owner | None = None) -> list[AbstractCapability]:
     """The file tools of an agent, under the rules."""
     files = FileSystem(denied_patterns=denied, read_only=read_only)
     # shortcut: the harness takes only deny globs, with no exceptions; its matcher is swapped, a private attribute
     toolset = files._file_system_toolset()
     toolset._patterns = _Patterns(toolset._patterns, rules)
-    return [FileToolsFirst(rules.root), ReadGuard(rules), files]
+    owned = [OwnedFiles(rules.root, owner)] if owner and not read_only else []
+    return [FileToolsFirst(rules.root), ReadGuard(rules), *owned, files]

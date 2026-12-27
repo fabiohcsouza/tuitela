@@ -1266,6 +1266,10 @@ in the same dialog, which says who asks. What you told the conversation not to a
 edits does not start in a folder where another chat is working. The tasks stop when their chat or the app closes, and
 the question before closing says how many there are.
 
+When the assistant or Home start one that edits, they give it its files: it writes no other with the file tools, and
+nobody else in the conversation writes them while it runs, so tasks that run together do not overwrite each other. It
+does not check commands of the shell. A task you start with `/bg` has no list.
+
 Each background task has its own limit of money and tokens, so the agents start at most ten in a conversation until you
 write again. Those you start with `/bg` do not count. And if another chat wrote to the conversation since your last
 message, the turn that a report starts asks before each write and command, as a turn of that chat does, until you write.

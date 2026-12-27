@@ -347,7 +347,8 @@ def moved_to(m: Chat, root: Path) -> Chat:
         return m
     if m.term is not None and m.term.running:
         m.term.hangup()
-    return m.set(root=root, mode="read-only", remembered=set(), term=None, term_open=False, **look(root))
+    return m.set(root=root, mode="read-only", remembered=set(), claims={}, term=None,
+                 term_open=False, **look(root))
 
 
 def cmd_project(m: Chat):

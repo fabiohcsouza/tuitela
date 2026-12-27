@@ -29,14 +29,27 @@ ICONS = {DONE: ("✓", "$success"), BROKEN: ("×", "$error"), STOPPED: ("■", "
 TASK_WIDTH = 80
 
 
+def claim(m: Chat, task: Task) -> None:
+    """Its files are its own while it runs. Side effect on purpose: the tools of the other agents read them."""
+    if task.state == RUNNING and task.files:
+        m.claims[task.id] = (task.root, task.files)
+    else:
+        m.claims.pop(task.id, None)
+
+
 def add_task(m: Chat, task: Task) -> Chat:
+    claim(m, task)
     tasks = (*m.tasks, task)
     old = [t.id for t in tasks if t.state != RUNNING][:max(0, len(tasks) - TASKS_KEPT)]
     return m.set(tasks=tuple(t for t in tasks if t.id not in old))
 
 
 def change_task(m: Chat, task_id: str, **changes) -> Chat:
-    return m.set(tasks=tuple(t.set(**changes) if t.id == task_id else t for t in m.tasks))
+    tasks = tuple(t.set(**changes) if t.id == task_id else t for t in m.tasks)
+    for t in tasks:
+        if t.id == task_id:
+            claim(m, t)
+    return m.set(tasks=tasks)
 
 
 def find_task(m: Chat, task_id: str) -> Task | None:

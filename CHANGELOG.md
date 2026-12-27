@@ -10,16 +10,15 @@ change in any minor version.
   again there; only a turn that a message of Home starts in a chat it opened has them, as before.
 
 ### Added
-<<<<<<< HEAD
 - A documentation site: install, tutorials, guides and a page for each component, with pictures drawn from the code.
-||||||| dcbd445
-=======
+- Chat: a background task that an agent starts has the files it edits (`files` of `run_in_background`): it writes no
+  other with the file tools, and the assistant and the other tasks do not write them while it runs. Two tasks with files
+  that cross do not both start. A task you start with `/bg` has no such list. Commands of the shell are not checked.
 - Chat: a Prompts section in the settings (`/prompts`) with the texts the chat tells a model. The instructions of the
   agents, of the side chat, the summaries, `/tidy`, `/goals`, `/loop` and a text for each permission mode are yours to
   edit, compare with the original and put back; what protects you is shown as fixed. An update never erases yours and says
   when the original changed. An empty text of yours for an agent now stops the turn and says so, where the original was
   used in silence.
->>>>>>> feat/chat-prompt-settings
 - `Select(look=, label=)`, as in `Input`: "box" draws its own border with the label as the title, and "underline" and
   "filled" write the label before the value. A `Panel` around a `Select` for the border is no longer needed.
 - Chat: the assistant writes documents (a plan, a report, a script): one line in the conversation, the whole text on the

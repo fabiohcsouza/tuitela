@@ -117,6 +117,7 @@ class Task(Model):
     guest: bool = False  # launched in a turn another chat started: so is the turn its report starts
     home: bool = False  # and in one a message of Home did
     chats: tuple[str, ...] | None = None  # those that wrote, in such a turn of Home
+    files: tuple[str, ...] | None = None  # the only ones it writes; None: not limited
     wakes: bool = False  # an agent launched it, and goes on with the report; else you did
     owed: bool = False  # its report did not come yet
 
@@ -228,6 +229,8 @@ class Talk(Model):
     # what was allowed with "don't ask again"; the harness stores and checks this set
     remembered: Any = field(default_factory=set, compare=False, repr=False)
     gate: Any = field(default=None, compare=False, repr=False)  # Gate of the turn that runs
+    # task id -> (folder, files) of the background tasks that run: the tools of its agents read it
+    claims: Any = field(default_factory=dict, compare=False, repr=False)
     turn_mode: str = ""  # the same, to draw it: a turn another chat started is read-only whatever `mode` says
     asks: tuple = ()  # open requests from the agent: ((id, Ask), ...)
     entries: tuple[Entry, ...] = ()

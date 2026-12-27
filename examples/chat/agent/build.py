@@ -96,6 +96,7 @@ from .mcp import server_tools
 from .notebook import memories
 from .notes import GENERAL_WRITES, MEMORY_WRITES
 from .nudge import NumberedPlanStore, PlanReminders, planning
+from .owned import Owner
 from .project import own_inside, own_instructions
 from .prompts import SIDE_CHAT, in_mode, said
 from .providers import ANTHROPIC_API, NO_KEY_NEEDED, PRESETS, Provider, provider_of, split_model
@@ -234,19 +235,20 @@ def told(mine: list[str], about_env: str, skills: Known, gate: Gate | None, comm
 
 
 def staff(ask_first: Callable[[str], list], more: list, bridge: Bridge, root: Path, crew: Crew, skills: Known,
-          who: Sequence[Member], gate: Gate | None, *, far: bool = False) -> list[Agent]:
+          who: Sequence[Member], gate: Gate | None, *, far: bool = False,
+          owner: Owner | None = None) -> list[Agent]:
     """The sub-agents, `who` they are. `more`: the capabilities that go on them as on the assistant. `gate`: the mode
     of the turn, for your text of it; None for the side chat, which only reads."""
     known = in_effect(variables(root))
     instructed = partial(told, own_instructions(root), env_text(known), skills, gate)
-    files = partial(file_tools, ReadRules(root), denied=closed(root))
+    files = partial(file_tools, ReadRules(root), denied=closed(root), owner=owner)
     return members(ask_first, partial(watch, bridge, root, [*more, *skills.ability], far=far), instructed,
                    partial(shell, known), partial(secret_tools, known, bridge), files, crew, bridge.models, who)
 
 
 def build_member(name: str, bridge: Bridge, *, mode: str | Gate, remembered: MutableSet, root: Path,
                  limits: TaskLimits = DEFAULT_LIMITS, guest: bool = False, chats: tuple[str, ...] | None = None,
-                 far: bool = False) -> Agent:
+                 far: bool = False, owner: Owner | None = None) -> Agent:
     """A sub-agent alone: a background task, one you go on talking with after the work the assistant gave it, or the one
     of the side chat. `guest`, `chats` and `far` are in `request.Request`."""
     allowed = () if guest else allowed_commands(root)
@@ -260,7 +262,7 @@ def build_member(name: str, bridge: Bridge, *, mode: str | Gate, remembered: Mut
     side = name == SIDE.name
     who = (replace(SIDE, instructions=f"{SIDE_FIXED}\n\n{said(SIDE_CHAT)}"),) if side else roster(root)
     crowd = staff(ask_first, [*more, Ceiling(limits, bridge)], bridge, root, NO_CHOICE, skills, who,
-                  None if side else gate, far=far)
+                  None if side else gate, far=far, owner=owner)
     found = next((agent for agent in crowd if agent.name == name), None)
     if found is None:
         raise ValueError(f"the agent {name} is off in this project, or was removed (/agents)")
@@ -279,7 +281,8 @@ def listed(root: Path, inbox: Any) -> tuple[str, ...]:
 
 
 def home_hand(root: Path, model: Any, tool: str, chats: tuple[str, ...] | None, *, bridge: Bridge, mode: str | Gate,
-              remembered: MutableSet, yours: bool) -> Agent:
+              remembered: MutableSet, yours: bool,
+              owner: Owner | None = None) -> Agent:
     """The agent of one call of Home in the project `root`. In a turn another chat started (`chats`, those that wrote),
     it is read-only whatever the mode of Home, nothing you allowed holds and every call asks; `yours`: what you
     allowed in the settings does."""
@@ -287,7 +290,7 @@ def home_hand(root: Path, model: Any, tool: str, chats: tuple[str, ...] | None, 
     gate: str | Gate = Gate("read-only") if guest else mode
     hooks = load_hooks(root, partial(hook_said, bridge), general=False)  # those of every project ran in Home
     return Agent(model, capabilities=[
-        ProjectWorkspace(root), *file_tools(ReadRules(root), denied=closed(root)),
+        ProjectWorkspace(root), *file_tools(ReadRules(root), denied=closed(root), owner=owner),
         *([shell(in_effect(variables(root)), tools=(RUN,))] if tool == RUN else []),
         *guards(bridge=bridge, mode=gate, remembered=set() if guest else remembered, root=root, where=str(root),
                 allowed=allowed_commands(root) if yours else (), chats=chats),
@@ -301,7 +304,8 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
                 session: str = "new", inbox: Any = None, said: tuple[tuple[str, str], ...] = (), window: int = 0,
                 work: Work | None = None, projects: tuple[Path, ...] | None = None, crew: Crew = NO_CHOICE,
                 off: tuple[str, ...] = (), manual: Callable[[str], str] | None = None,
-                limits: TaskLimits = DEFAULT_LIMITS, unasked: bool = False) -> Agent:
+                limits: TaskLimits = DEFAULT_LIMITS, unasked: bool = False,
+                owner: Owner | None = None) -> Agent:
     """One agent per question: the bridge (queue of requests to the screen) belongs to that run. `session` and
     `inbox` are those of the conversation, for the other agents to write to it; `said`, `window`, `work` and
     `unasked` are in `request.Request`. `projects`: only for the chat that is always there, those it can hand a
@@ -323,11 +327,12 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
     if projects is None:
         main = (main_text(ASSISTANT), COMMANDS, about_env, skills.for_commands)
         tools = secret_tools(known, bridge)
-        hands = [ProjectWorkspace(root, shown=skills.folders), *file_tools(ReadRules(root), denied=closed(root)),
+        hands = [ProjectWorkspace(root, shown=skills.folders),
+                 *file_tools(ReadRules(root), denied=closed(root), owner=owner),
                  shell(known)]
         bridge.models = crew.models(resolve_model)
         guest = False
-        crowd = staff(ask_first, [*hooks, *purse], bridge, root, crew, skills, roster(root), gate)
+        crowd = staff(ask_first, [*hooks, *purse], bridge, root, crew, skills, roster(root), gate, owner=owner)
         tools += job_tools(bridge, crowd, inbox, work)
         helpers = [*([Lends(), team(crowd, crew, bridge.models)] if crowd else []), RepoContext()]
     else:
@@ -335,7 +340,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
         hands, helpers = [], []
         guest = inbox is not None
         asks = not yours
-        one = partial(home_hand, bridge=bridge, mode=mode, remembered=remembered, yours=yours)
+        one = partial(home_hand, bridge=bridge, mode=mode, remembered=remembered, yours=yours, owner=owner)
         far = Hands(bridge, projects, one, guest=guest)
         tools = [start_tool(bridge, office, projects, crew.menu, asks=asks), archive_tool(bridge, asks=asks),
                  rename_tool(bridge, asks=asks), tasks_tool(bridge),

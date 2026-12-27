@@ -43,15 +43,18 @@ def job_tools(bridge: Bridge, crowd: Sequence[Agent], inbox: Reading | None, wor
     home = inbox is not None and inbox.of_home  # a message of Home started the turn
     guest = inbox is not None and not home  # another chat did
 
-    async def run_in_background(task: str, agent: str = DEFAULT_AGENT) -> str:
+    async def run_in_background(task: str, agent: str = DEFAULT_AGENT, files: list[str] | None = None) -> str:
         """Give long, independent work to a sub-agent that goes on by itself while you and the user talk. Four at most
         run at once. For a part you need before you go on, use delegate_task, which waits.
 
         Args:
             task: all it needs to know, since it sees nothing of this conversation. Its first line says what it is.
             agent: one of the sub-agents: worker edits files and runs commands, explorer and reviewer only read.
+            files: those of an agent that edits, files or folders: it writes no other, and nobody else writes
+                them while it runs. Give each task its own, and keep the shared ones for yourself. Without them
+                it edits nothing.
         """
-        return await asked(bridge, agent=agent, prompt=task, guest=guest, home=home)
+        return await asked(bridge, agent=agent, prompt=task, guest=guest, home=home, files=tuple(files or ()))
 
     return [Tool(run_in_background)]
 
@@ -61,7 +64,8 @@ def home_job_tools(bridge: Bridge, hands: Hands, work: Work | None, *, asks: boo
     if work is not None:
         return []
 
-    async def run_in_background(ctx: RunContext[Any], project: str, task: str, agent: str = DEFAULT_AGENT) -> str:
+    async def run_in_background(ctx: RunContext[Any], project: str, task: str, agent: str = DEFAULT_AGENT,
+                                files: list[str] | None = None) -> str:
         """Give work in a project to a sub-agent that goes on by itself, without a chat of its own. Four at most run at
         once.
 
@@ -70,12 +74,15 @@ def home_job_tools(bridge: Bridge, hands: Hands, work: Work | None, *, asks: boo
             project: the folder, or its name when only one project has it.
             task: all it needs to know, since it sees nothing of this conversation. Its first line says what it is.
             agent: worker edits files and runs commands, explorer and reviewer only read.
+            files: those of an agent that edits, files or folders of the project: it writes no other. Without
+                them it edits nothing.
         """
         root = hands.root_of(project)
         if isinstance(root, str):
             return root
         chats = senders(ctx.messages, ctx.run_id) if hands.guest else None
-        return await asked(bridge, agent=agent, prompt=task, root=root, guest=hands.guest, chats=chats)
+        return await asked(bridge, agent=agent, prompt=task, root=root, guest=hands.guest, chats=chats,
+                           files=tuple(files or ()))
 
     return [Tool(run_in_background, requires_approval=asks)]
 

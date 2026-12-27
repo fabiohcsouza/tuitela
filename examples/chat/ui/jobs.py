@@ -17,6 +17,7 @@ from ..agent.build import resolve_model
 from ..agent.config import Gate, lowest
 from ..agent.copied import lent, repaired
 from ..agent.home import title_of
+from ..agent.owned import Owner, overlap
 from ..agent.prices import Limits
 from ..agent.request import Request
 from ..agent.roster import SIDE, Member, roster
@@ -65,9 +66,10 @@ def follow(m: Chat, task_id: str, prompt: str):
     run = 1 + max(m.run_seq, m.run)
     alone = task.background
     mode, remembered, root = (task.gate.mode, None, task.root) if alone else (m.mode, m.remembered, m.root)
+    owner = Owner(m.claims, task.id, task.files if alone else None)
     req = Request(resolve_model(model_for(m, task), m.providers), prompt, history, run, CancellationToken(), m.effort,
                   mode, remembered, root, f"{m.session}-{task.id}", member=task.name, guest=task.guest,
-                  chats=task.chats, far=alone and m.home, gate=task.gate,
+                  chats=task.chats, far=alone and m.home, gate=task.gate, owner=owner,
                   limits=replace(task_limits(m), price=m.limits.get(task.model, Limits())))
     m = change_task(m.set(run_seq=run), task_id, state=RUNNING, run=run, token=req.token, history=history,
                     started=time.monotonic(), ended=0.0)
@@ -113,7 +115,10 @@ def member_of(m: Chat, task: Task, prompt: str) -> Member | str:
     if task.name not in known:
         return f"no agent {task.name} is on in this project. These are: {', '.join(known) or 'none'}"
     who = known[task.name]
-    return (occupied(m, task.root) if who.writes else "") or who
+    if not who.writes:
+        return who
+    taken = overlap(task.root, task.files, m.claims) if task.files else ""
+    return occupied(m, task.root) or taken or who
 
 
 def launch(m: Chat, task: Task, prompt: str):
@@ -143,7 +148,7 @@ def job_wanted(m: Chat, msg: NewTask):
     prompt = cleaner()(msg.prompt)
     task = Task(id="", name=msg.agent, title=prompt, root=msg.root or m.root,
                 ceiling=lowest(mode, handed_mode(m)) if m.home else mode,
-                guest=msg.guest, home=msg.home, chats=msg.chats, wakes=True,
+                guest=msg.guest, home=msg.home, chats=msg.chats, wakes=True, files=msg.files,
                 entries=(Entry("peer", prompt, "Home" if m.home else "the assistant"),))
     found = TOO_MANY if m.launched >= MAX_LAUNCHED else launch(m.set(launched=m.launched + 1), task, prompt)
     msg.future.set_result(found if isinstance(found, str) else "")

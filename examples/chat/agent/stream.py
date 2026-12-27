@@ -228,11 +228,12 @@ def agent_of(req: Request, bridge: Bridge, mail: Reading | None) -> Agent:
     remembered = req.remembered if req.remembered is not None else set()
     if req.member:
         return build_member(req.member, bridge, mode=req.gate or req.mode, remembered=remembered, root=req.root,
-                            limits=req.limits, guest=req.guest, chats=req.chats, far=req.far)
+                            limits=req.limits, guest=req.guest, chats=req.chats, far=req.far,
+                            owner=req.owner)
     return build_agent(req.model, bridge, mode=req.gate or req.mode, root=req.root, session=req.session, inbox=mail,
                        remembered=remembered, said=req.said, window=req.window, work=req.work,
                        projects=req.projects, crew=req.crew, off=req.off, manual=req.manual, limits=req.limits,
-                       unasked=req.unasked)
+                       unasked=req.unasked, owner=req.owner)
 
 
 def watching(req: Request, bridge: Bridge) -> tuple[Outbox | None, list]:

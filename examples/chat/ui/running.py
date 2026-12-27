@@ -145,6 +145,8 @@ def task_details(task: Task):
         return Col(request, printed(task.output), link("All output →", task.id, "output"))
     calls = [e for e in task.entries if e.role == "tool"]
     rows: list = [request]
+    if task.files is not None:
+        rows.append(Text(f"writes only: {', '.join(task.files) or 'nothing'}", style="$muted"))
     if calls:
         rows.append(tool_in_use(calls[-1], ("argument", task.id)))
     done = sum("\n" in e.detail for e in calls)  # a result goes under the call

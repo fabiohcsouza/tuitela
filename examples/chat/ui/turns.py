@@ -15,6 +15,7 @@ from ..agent.checkpoint import Checkpoint
 from ..agent.config import TASK_DOLLARS, TASK_TOKENS, TURN_REQUESTS, Gate, TaskLimits
 from ..agent.crew import crew
 from ..agent.goals import Work
+from ..agent.owned import Owner
 from ..agent.project import look
 from ..agent.request import Request
 from ..agent.roster import models_of
@@ -85,7 +86,8 @@ def begin(m: Chat, prompt: str, *, guest: bool = False, work: Work | None = None
                   crew(m.models, m.providers, m.limits, tuple(models.items()), yours(m.entries),
                        rest=role_model(m, AGENTS_MODEL), fast=role_model(m, FAST)), m.off,
                   outbox=m.outbox, steered=not guest, gate=gate, home=bool(home), checkpoint=checkpoint,
-                  manual=partial(m.manual, m) if m.manual else None, limits=task_limits(m), unasked=unasked)
+                  manual=partial(m.manual, m) if m.manual else None, limits=task_limits(m), unasked=unasked,
+                  owner=Owner(m.claims))
     m = m.set(busy=True, paused="", careful=False, gate=gate, turn_mode=mode, started=time.monotonic(), heard=0.0,
               token=req.token, team=req.tasks, failed=False, limited=False,
               wrote=(0, 0.0),

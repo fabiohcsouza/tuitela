@@ -52,3 +52,4 @@ class NewTask:
     guest: bool = False  # another chat started the turn
     home: bool = False  # a message of Home did
     chats: tuple[str, ...] | None = None  # those that wrote, in such a turn of Home
+    files: tuple[str, ...] = ()  # the only ones it writes

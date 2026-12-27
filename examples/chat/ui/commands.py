@@ -160,7 +160,7 @@ def do_clear(m: Chat):
     m = m.set(entries=(), history=(), tokens=(0, 0), context=0, cost=0.0, last_cost=0.0, worked=0.0, shares=(),
               scroll=0, title="", edits=(), failed=False, limited=False, unseen=False, tasks=m.commands,
               plan=(), trace=ListState(), **YOU_WROTE, quest=None, loop=None, handed=(), aside=None, artifact="",
-              queued=(), outbox=Outbox(), reports=())
+              queued=(), outbox=Outbox(), reports=(), claims={})
     if told is not None:
         return m, told
     return (m, autosave(m)) if m.home else m  # home opens again with what its file has

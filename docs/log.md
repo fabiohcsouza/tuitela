@@ -3,6 +3,14 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-27 (files owned by background tasks)
+
+- Did: `run_in_background` takes `files`; an agent's task writes only those (`agent/owned.py`), and the assistant and
+  other tasks cannot write them while it runs. Tasks with crossing lists do not both start. The card shows the list.
+- Known: not checked in shell commands, in external (ACP) agents, in waited sub-agents' own lists, nor across chats.
+- Bug: `CHANGELOG.md` was committed with conflict markers in the merge of the prompts branch -> search for markers after
+  a conflict -> fixed.
+
 ## 2026-12-27 (documentation site)
 
 - Did: the site uses the zensical-folio theme, with a home page, install, three tutorials, guides and one page per

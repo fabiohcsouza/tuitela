@@ -1280,6 +1280,14 @@ no mesmo diálogo, que diz quem está pedindo. O que você disse à conversa par
 pergunta. Uma que edita não começa numa pasta em que outro chat está trabalhando. As tarefas param quando o chat delas ou
 o app fecha, e a pergunta antes de fechar diz quantas são.
 
+Quando o assistente ou a Home começam uma que edita, dão a ela os seus arquivos: ela não grava outro com as
+ferramentas de arquivo, e ninguém mais na conversa grava neles enquanto ela roda, para que tarefas juntas não apaguem o
+trabalho uma da outra. Os comandos do shell não são verificados. Uma tarefa que você começa com `/bg` não tem lista.
+
+Quando o assistente ou a Home começam uma que edita, dão a ela os seus arquivos: ela não grava outro com as
+ferramentas de arquivo, e ninguém mais na conversa grava neles enquanto ela roda, para que tarefas juntas não apaguem o
+trabalho uma da outra. Os comandos do shell não são verificados. Uma tarefa que você começa com `/bg` não tem lista.
+
 Cada tarefa em segundo plano tem o próprio limite de dinheiro e tokens, por isso os agentes começam no máximo dez numa
 conversa até você escrever de novo. As que você começa com `/bg` não contam. E se outro chat escreveu para a conversa
 desde a sua última mensagem, o turno que um relatório começa pergunta antes de cada escrita e comando, como um turno
