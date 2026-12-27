@@ -277,7 +277,7 @@ uv run --group docs task docs-build    # writes it to build/site, and fails on a
 
 The site is made by [Zensical](https://zensical.org/) (`zensical.toml`) with the
 [zensical-folio](https://github.com/fabiohcsouza/zensical-folio) theme, and needs Python 3.12 here. The look comes from
-the theme: the pages have no CSS and no HTML of their own. `docs/build.py` gathers in `build/docs` the pages that `nav`
+the theme: the pages have no CSS and no HTML of their own. `scripts/docs.py` gathers in `build/docs` the pages that `nav`
 of `zensical.toml` lists, `CHANGELOG.md`, the pictures of `assets/` that they use, and one API entry per public name,
 filled from its docstring. A page that is not in `nav` is not published.
 

@@ -1,8 +1,8 @@
 """The `tuitela` command: the demo, or `tuitela tour FILE` to record a tour file (`tuitela.core.tours`).
 
     uv run tuitela                                   # the gallery
-    uv run tuitela tour docs/tours/todo.toml         # record the tour: its cast, SVG, GIF and screenshots
-    uv run tuitela tour docs/tours/todo.toml --out /tmp/tour
+    uv run tuitela tour examples/tours/todo.toml         # record the tour: its cast, SVG, GIF and screenshots
+    uv run tuitela tour examples/tours/todo.toml --out /tmp/tour
 """
 
 from __future__ import annotations

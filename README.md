@@ -855,7 +855,7 @@ export_gif("tour.cast", "tour.gif")  # a GIF, through the external `agg` when it
 ```
 
 A tour file keeps the steps as data, so the recording can be made again with one command
-(`uv run tuitela tour docs/tours/todo.toml`, Python 3.11 or newer):
+(`uv run tuitela tour examples/tours/todo.toml`, Python 3.11 or newer):
 
 ```toml
 app = "../../examples/todo.py:Todos"   # a .py file or a module, and an App or the model's class in it

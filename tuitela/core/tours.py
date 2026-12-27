@@ -1,6 +1,6 @@
 """Tour files: the steps of a recorded tour as plain data (TOML), so docs can be recorded again with one command.
 
-    uv run tuitela tour docs/tours/todo.toml
+    uv run tuitela tour examples/tours/todo.toml
 
     app = "../../examples/todo.py:Todos"   # a .py file or a module, and a name in it
     size = [60, 16]

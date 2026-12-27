@@ -20,12 +20,12 @@ A tour is a TOML file with the app to run and the steps to take. `tuitela tour` 
 recording, so a picture in your docs can be made again after the app changes. It needs Python 3.11 or newer.
 
 ```bash
-tuitela tour docs/tours/todo.toml
+tuitela tour examples/tours/todo.toml
 ```
 
 ```text
-recording docs/tours/todo.toml...
-wrote docs/tours/todo.cast, docs/tours/todo.svg, docs/tours/todo-added.svg in 5.8s
+recording examples/tours/todo.toml...
+wrote examples/tours/todo.cast, examples/tours/todo.svg, examples/tours/todo-added.svg in 5.8s
 ```
 
 With `--out DIR`, the files go to `DIR` instead of the folder of the tour file.

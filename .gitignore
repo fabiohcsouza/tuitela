@@ -10,5 +10,7 @@ tuitela-*.cast
 dist/
 .coverage
 build/
-scripts/
+# local dev scripts stay out; the build of the documentation site is part of the project
+scripts/*
+!scripts/docs.py
 overrides/partials/folio/facts.html

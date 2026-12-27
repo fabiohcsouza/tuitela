@@ -11,7 +11,7 @@ from tuitela.core import tours
 from tuitela.core.cues import Clock
 from tuitela.core.tours import TourError, build_app, read_tour, run_tour
 
-TODO_TOUR = Path(__file__).parents[2] / "docs" / "tours" / "todo.toml"
+TODO_TOUR = Path(__file__).parents[2] / "examples" / "tours" / "todo.toml"
 needs_toml = pytest.mark.skipif(sys.version_info < (3, 11), reason="tour files are read with tomllib (3.11)")
 APP = """
 from tuitela import App, Col, Key, Model, Text, Update

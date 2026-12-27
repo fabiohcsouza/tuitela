@@ -29,8 +29,8 @@ examples/             counter, todo, pomodoro, countdown, explorer, monitor, edi
 tests/                mirrors the package; snapshots in tests/snapshots/
 assets/images/        the pictures of the READMEs and of docs/
 docs/                 the gallery (README.md), the reference (one file per demo group), the pages of the site (index.md,
-                      getting-started.md, components/, tutorials/, guides/), its build (build.py, with zensical.toml),
-                      the RFCs
+                      getting-started.md, components/, tutorials/, guides/) and the RFCs: pages only
+scripts/              docs.py, the build of the site (with zensical.toml)
 skills/tuitela/       the skill for agents that write apps with tuitela (`npx skills add fabiohcsouza/tuitela`)
 ```
 
@@ -126,7 +126,7 @@ assert t.model.rating.stars == 2
   `TUITELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest -q tests/docs`; never edit them by hand. A new page needs
   its image in `assets/images/pages/` (a GIF of it in use, or an SVG still when nothing on it moves), and every
   public node must be in some page's sample.
-- The site is gathered in `build/docs` by `docs/build.py` (CONTRIBUTING.md, "The documentation site"). A page written by
+- The site is gathered in `build/docs` by `scripts/docs.py` (CONTRIBUTING.md, "The documentation site"). A page written by
   hand goes in `nav` of `zensical.toml` (only those are published), and `tests/docs/test_site.py` runs its code. A
   ` ```python preview ` block gets its pictures from the build, and `<!-- api: Name -->` the table of arguments. A
   widget, container or dialog that is new or changed updates its page in `docs/components/`. `task docs-build` must
