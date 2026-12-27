@@ -86,7 +86,7 @@ def test_what_would_change_the_turn_waits_for_the_answer_and_stop_ends_it():
 
 
 def test_the_step_in_progress_shows_its_time_and_the_box_leaves_with_the_answer(monkeypatch):
-    now = time.monotonic()
+    now = 1000.0  # a whole number: from the real clock, +65 is not always 65.0
     monkeypatch.setattr(time, "monotonic", lambda: now)
     t = opened().type("go").press("enter")
     run = t.model.run
