@@ -3,6 +3,23 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-27 (documents in the chat)
+
+- Did: `agent/document.py` and `ui/board/save.py`. The assistant writes a whole text as data of the conversation, shown
+  on the whiteboard, and the person saves it. A long answer in the conversation was hard to read, select and keep.
+- Decided: the tool writes no file, so it works in `read-only` and asks nothing. The save is the act of the person.
+- Decided: a document is drawn whole only on its own tab. In the conversation and in the tab with all it is one line.
+- Decided: what is read is what is saved. Code scrolls sideways, Markdown has its source a click away, and a character
+  that does not show is refused.
+- Bug: 99,000 `[` took 82 s to draw, also in an answer → the pattern of a link read the rest of the text from each
+  bracket. One long word, one wide table cell and a table with many empty columns were slow too →
+  `tests/widgets/data/test_markdown_limits.py`.
+- Bug: a save passed through a link inside the folder, up to the state folder of the chat → only the end of the path was
+  checked → `target` in `ui/board/save.py` and its tests.
+- Checked: all tests, `task lint`, `type` and `sec`; in a terminal, with a scripted model: open, save, replace, select and
+  reply, source.
+- Left: a program that swaps a folder for a link in the instant of the save can still win (`put` in `ui/board/save.py`).
+
 ## 2026-12-26 (background tasks in the chat)
 
 - Did: `agent/jobs.py` and `ui/jobs.py`. `/bg`, the assistant and Home start a sub-agent in a turn of its own, the one

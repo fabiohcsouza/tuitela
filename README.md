@@ -1217,6 +1217,13 @@ buttons that write a request in the field for you to send. It sends them as data
 code runs. An artifact stays in the conversation, and `f9` opens the whiteboard beside it, with the last version of
 each one. Ask for a change and the new version takes the place of the old.
 
+For a text to read or keep, such as a plan, a report or a script, the assistant writes a document. In the conversation
+it is one line with its name and size. A click opens it on the whiteboard, with Markdown formatted and code in colors.
+Select a part of it to answer, use Source to see the Markdown as written, Copy for the whole text, or Save… to write it
+as a file. It is not in the project
+until you save it: you say the name, inside the folder of the chat, and a file that is already there is replaced only
+after you confirm. A new version replaces the whole document, and the lines of the earlier ones open the latest.
+
 The assistant hands work to three sub-agents (an explorer and a reviewer that only read, and a worker that writes),
 and leaves commands such as a development server running. It does the short work itself, and hands out only what is long
 or can go on apart. The panel on the right and `/tasks` show what each

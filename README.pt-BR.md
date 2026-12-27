@@ -1231,6 +1231,13 @@ caixas, colunas e botões que escrevem um pedido no campo para você enviar. Ele
 desenha; nenhum código roda. Um artefato fica na conversa, e `f9` abre o whiteboard ao lado, com a última versão de cada
 um. Peça uma mudança e a versão nova toma o lugar da antiga.
 
+Para um texto que você vai ler ou guardar, como um plano, um relatório ou um script, o assistente escreve um documento. Na
+conversa ele é uma linha com o nome e o tamanho. Um clique o abre no whiteboard, com o Markdown formatado e o código em
+cores. Selecione um trecho para responder, use Source para ver o Markdown original, Copy para o texto inteiro
+ou Save… para gravar um arquivo. Ele só entra no
+projeto quando você salva: você diz o nome, dentro da pasta do chat, e um arquivo que já existe só é substituído depois
+que você confirma. Uma versão nova substitui o documento inteiro, e as linhas das anteriores abrem a mais recente.
+
 O assistente passa trabalho a três subagentes (um explorer e um reviewer que só leem, e um worker que grava) e deixa
 comandos rodando, como um servidor de desenvolvimento. O trabalho curto ele mesmo faz, e só passa adiante o que é longo
 ou pode seguir à parte. O painel da direita e `/tasks` mostram o que cada um está

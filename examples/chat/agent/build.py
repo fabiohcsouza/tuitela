@@ -15,6 +15,7 @@
 - goals.py: what it needs to go on alone, through a list of goals
 - terminal.py: reads your terminal, where only you type
 - board.py: shows what is better seen than read, made of components of tuitela
+- document.py: writes a whole text for you to read and save; it is not a file until you do
 - Planning: a list of steps, shown in the side panel
 - Trace: what the agents do, for the debug pane (trace.py)
 - home.py: the chat that is always there hands out tasks, to chats and to the background
@@ -75,6 +76,7 @@ from .config import (
 from .copied import Lends
 from .counted import Counted
 from .crew import NO_CHOICE, Crew
+from .document import document_tool
 from .env import env_text, in_effect, secrets_of, variables
 from .errors import TOOL_RETRIES, ForgivingTools
 from .goals import Purse, Work, finish_tool
@@ -337,7 +339,8 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str | Gate, remembered: Mut
         retries={"tools": TOOL_RETRIES},
         instructions=[text for text in (*main, TOLD if sees else "", DATA, MEMORY, ABOUT_THE_PAST, *mine,
                                         work.told if work else "") if text],
-        tools=[*([] if WEB in off else [search_tool()]), past_tool(said), show_tool(bridge), *tools,
+        tools=[*([] if WEB in off else [search_tool()]), past_tool(said), show_tool(bridge), document_tool(bridge),
+               *tools,
                *([terminal_tool(bridge, secrets_of())] if sees else []),
                *([work_tool(work, bridge)] if work else [])],
         toolsets=server_tools(root, known, bridge, mode=mode, remembered=remembered, off=off, guest=guest),

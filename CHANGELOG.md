@@ -10,6 +10,9 @@ change in any minor version.
   again there; only a turn that a message of Home starts in a chat it opened has them, as before.
 
 ### Added
+- Chat: the assistant writes documents (a plan, a report, a script): one line in the conversation, the whole text on the
+  whiteboard (`f9`), with a part of it to select and answer, Source, Copy and Save…. Nothing is a file of the project until you
+  save it, and a file already there is replaced only after you confirm.
 - Chat: background tasks. `/bg <task>` gives work to a sub-agent (`/bg reviewer review the last commit` names it) and
   the conversation goes on; the assistant and Home start them too, up to four at once. They are in the Background
   section of the side panel and not in the list of chats, their report enters the conversation at the end, and a button
@@ -170,6 +173,8 @@ change in any minor version.
   and the welcome card goes away with the first message.
 
 ### Fixed
+- `Markdown`: a text of many `[`, one very long word, a very wide table cell or a table with many empty columns froze the
+  screen for seconds or minutes. A link whose text has a bracket in it, as `[x [y](url)`, now links only `y`.
 - A dialog that opened over another, from a message the screen under them took, showed the text of the first and sent the
   answer to the second, or ended the app when they were of different kinds. In the chat, two requests of agents at the
   same time could show one command and allow the other.

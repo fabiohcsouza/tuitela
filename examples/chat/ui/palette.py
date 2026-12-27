@@ -68,7 +68,7 @@ OPTIONS = (
     ("View", (
         ("files", "the files of the project", FILES_KEY),
         ("edit", "open a file in the editor", "alt+e"),
-        ("whiteboard", "what the assistant drew", BOARD_KEY),
+        ("whiteboard", "what the assistant drew and wrote", BOARD_KEY),
         ("terminal", "a pane with your shell", TERMINAL_KEY),
         ("debug", "each step of the agents", DEBUG_KEY),
         ("focus", "only the conversation", FOCUS_KEY),

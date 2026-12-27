@@ -202,7 +202,10 @@ At the end of a work session, add an entry at the top of `docs/log.md`: what cha
   links, and only what the person saw whole and accepted is written, turned off. What the person wrote for Claude Code
   (`agent/mine.py`) is read only when they ask, from their home folder and never from a project, without following a link
   to a secret; it passes by the same window, and starts on. An artifact (`agent/board.py`) is data checked against a closed list of components, with limits of size and depth, and is checked again when read from disk;
-  its buttons only write in the field, one visible line that is not a / command, and never send. The
+  its buttons only write in the field, one visible line that is not a / command, and never send. A document
+  (`agent/document.py`) is text checked in the same way, with no character that does not show, and reaches the disk only
+  when the person saves it (`ui/board/save.py`): inside the folder of the chat, never its state folder, through no link,
+  and over another file only after a yes. The
   chat that is always there (`agent/home.py`) has no sub-agents it waits for, only background tasks; it reads its own
   terminal. Its file and shell tools (`agent/hands.py`) name a project in each call,
   one of those it can open chats in, and each runs as a chat of that project would, with its guards; in a turn another

@@ -6,6 +6,7 @@ from tuitela import set_at
 
 from ..agent.board import SHOW
 from ..agent.bridge import Drawn
+from ..agent.document import WRITE
 from ..agent.stream import Delta, Thought, ToolCall, ToolResult
 from .state import ARTIFACT, Entry
 from .tool_text import short_result
@@ -20,7 +21,7 @@ def joined(entries: tuple[Entry, ...], msg: Said) -> tuple[Entry, ...]:
             return written(entries, "assistant", text)
         case Thought(text=text):
             return written(entries, "thinking", text)
-        case ToolCall(name=name) if name == SHOW:
+        case ToolCall(name=name) if name in (SHOW, WRITE):
             return entries  # what it shows comes by itself (`drawn`)
         case ToolCall():
             return (*entries, Entry("tool", msg.name, msg.args, call=msg.call))

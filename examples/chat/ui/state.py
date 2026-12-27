@@ -273,6 +273,7 @@ class Talk(Model):
     token: Any = None
     team: Any = None  # DelegationTasks of the answer being written: it can stop one sub-agent
     artifact: str = ""  # the one the whiteboard shows; empty: all of them
+    source_shown: bool = False  # the Markdown of that one as written
     aside: Aside | None = None  # the sub-agent whose chat is open
     started: float = 0.0  # time.monotonic() when the answer started (the status line counts the seconds)
     heard: float = 0.0  # time.monotonic() of the last sign of its agent, to within HEARD_EVERY

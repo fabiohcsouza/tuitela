@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from functools import lru_cache
 from typing import Annotated, Any, Literal, Union
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, field_validator
 from pydantic_ai import ModelRetry, Tool
 
 from .bridge import Bridge, Drawn
@@ -33,6 +33,15 @@ Number = Annotated[float, Field(ge=-1e15, le=1e15, allow_inf_nan=False)]
 Count = Annotated[float, Field(ge=0, le=1e15, allow_inf_nan=False)]
 Color = Annotated[str, Field(pattern=r"^(primary|secondary|success|warning|error|muted|#[0-9a-fA-F]{6})$")]
 Cell = Union[Label, bool, int, float, None]
+
+
+def one_line(text: str) -> str:
+    if not text.isprintable():
+        raise ValueError("one line of text, with nothing that does not show")
+    return text
+
+
+Title = Annotated[str, Field(min_length=1, max_length=80), AfterValidator(one_line)]
 
 
 class Part(BaseModel):
@@ -178,7 +187,7 @@ Component = Annotated[Union[Words, Big, Source, Changes, Table, Bars, Lines, Hea
 
 class Artifact(Part):
     name: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")]
-    title: Annotated[str, Field(min_length=1, max_length=80)]
+    title: Title
     content: Annotated[tuple[Component, ...], Field(min_length=1)]
 
 
@@ -255,14 +264,17 @@ def checked(data: Any) -> Artifact:
     return made
 
 
+def parsed(text: str) -> Any:
+    try:
+        return json.loads(text)
+    except RecursionError:
+        raise ValueError("too many components one inside another") from None
+
+
 @lru_cache(maxsize=READ_CACHE)
 def read(text: str) -> Artifact:
     """An artifact as a message keeps it. The file of a conversation can be changed by hand: it is checked again."""
-    try:
-        data = json.loads(text)
-    except RecursionError:
-        raise ValueError("too many components one inside another") from None
-    return checked(data)
+    return checked(parsed(text))
 
 
 def show_tool(bridge: Bridge) -> Tool:

@@ -10,8 +10,9 @@ heading, enter (or a click) scrolls the document to it; pgup/pgdn, home/end and 
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
 from collections.abc import Callable, Hashable
-from functools import lru_cache
+from functools import lru_cache, partial
 from typing import Any
 
 from ...core.keys import WHEEL_LINES, Click, Scroll, is_wheel
@@ -26,7 +27,9 @@ from ...render.syntax import Code, CopyCode, highlight_line
 from ..input.button import Clickable
 
 _INLINE = re.compile(
-    r"\*\*(?P<b>.+?)\*\*|~~(?P<s>.+?)~~|`(?P<c>[^`]+)`|\[(?P<lt>[^\]]+)\]\((?P<lu>(?:[^()]|\([^()]*\))+)\)"
+    r"\*\*(?P<b>.+?)\*\*|~~(?P<s>.+?)~~|`(?P<c>[^`]+)`"
+    # no bracket inside the text of a link, but that of an image: a run of "[" is then read once, not once from each
+    r"|\[(?P<lt>(?=[^\]])[^\[\]]*(?:(?<=!)\[[^\[\]]*)?)\]\((?P<lu>(?:[^()]|\([^()]*\))+)\)"
     r"|(?<![\w*])\*(?P<i>[^*\s][^*]*?)\*|(?<!\w)_(?P<i2>[^_\s][^_]*?)_(?!\w)"
 )
 _STYLES = {"b": "bold", "s": "strike $muted", "c": "$warning on $surface", "lt": "underline $primary",
@@ -40,6 +43,8 @@ _TABLE_CELL = re.compile(r"(?:`[^`]*`|\\\||[^|])+")  # `|` inside code or escape
 SHELLS = frozenset(("bash", "bat", "cmd", "fish", "sh", "shell", "zsh"))  # languages of the blocks `on_run` can run
 RUN_ICON = "▶"
 TABLE_GAP = 3  # columns between cells (where the │ separator goes)
+TABLE_FILL = 4  # cells a table may have for each one written: short rows are filled up to its columns
+FEW_CELLS = 1000  # always drawn as a table
 MIN_COLUMN = 6  # minimum column width when the table does not fit
 WIDE = 10_000  # "unlimited" width to measure text without wrapping
 MARKDOWN_CACHE = 1024  # documents whose built tree is kept (a chat has one per answer)
@@ -108,6 +113,27 @@ def _align(mark: str) -> Side:
     return "right" if mark.endswith(":") else "left"
 
 
+def _shrunk(widths: list[int], room: int) -> list[int]:
+    """The widest columns lose a cell at a time, the leftmost first, until all fit in `room` or none is wider than
+    `MIN_COLUMN`. The level they end at is searched, not walked: one cell can be very long."""
+    widest = max(widths)
+    if sum(widths) <= room or widest <= MIN_COLUMN:
+        return widths
+    levels = range(MIN_COLUMN + 1, widest + 1)
+    level = MIN_COLUMN + bisect_right(levels, room, key=partial(_capped, widths))
+    out = [min(w, level) for w in widths]
+    spare = max(0, room - sum(out)) if _capped(widths, level) <= room else 0
+    for i in reversed(range(len(widths))):
+        if spare and widths[i] > level:
+            out[i] += 1
+            spare -= 1
+    return out
+
+
+def _capped(widths: list[int], level: int) -> int:
+    return sum(min(w, level) for w in widths)
+
+
 class _Table(Node):
     """Markdown table: cells with inline styles, wrapping when the table does not fit."""
 
@@ -136,10 +162,7 @@ class _Table(Node):
 
     def _widths(self, max_w: int) -> list[int]:
         widths = [max(r[c].measure(WIDE)[0] for r in self.rows) for c in range(self.columns)]
-        room = max_w - TABLE_GAP * (self.columns - 1)
-        while sum(widths) > room and max(widths) > MIN_COLUMN:  # shrinks the widest column until it fits
-            widths[widths.index(max(widths))] -= 1
-        return widths
+        return _shrunk(widths, max_w - TABLE_GAP * (self.columns - 1))
 
     def _heights(self, widths: list[int]) -> list[int]:
         return [max(cell.measure(w)[1] for cell, w in zip(r, widths, strict=True)) for r in self.rows]
@@ -261,7 +284,10 @@ def _runnable(source: str, lang: str, copy: bool, on_run: Callable | None) -> No
 def _table(lines: list[str], i: int) -> Block:
     end = _table_end(lines, i)
     header, aligns = _cells(lines[i]), [_align(c) for c in _cells(lines[i + 1])]
-    return [_Table(header, aligns, [_cells(line) for line in lines[i + 2 : end]])], end, False
+    rows = [_cells(line) for line in lines[i + 2 : end]]
+    if len(header) * len(rows) > TABLE_FILL * (len(header) + sum(map(len, rows))) + FEW_CELLS:
+        return [Text("\n".join(lines[i:end]))], end, False
+    return [_Table(header, aligns, rows)], end, False
 
 
 def _heading(level: int, text: str) -> list[Node]:

@@ -82,7 +82,7 @@ SHORTCUTS = (
     ("f6", "show/hide the files of the project (enter edits one, :w saves it, :q closes it)"),
     ("f7", "focus mode: hide what surrounds the conversation"),
     ("f8", "show/hide the debug pane: each request, answer and tool of the agents"),
-    ("f9", "show/hide the whiteboard: the charts, tables and drawings of this conversation"),
+    ("f9", "show/hide the whiteboard: the charts, drawings and documents of this conversation"),
     ("e", "with a file marked in the files of the project: edit it here"),
     ("ctrl+t", "switch the theme"),
     ("alt+l", "the look: borders, tabs, fields, spinner, colors"),
