@@ -5,6 +5,8 @@ change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.13] - 2026-12-27
+
 ### Security
 - Chat: on Linux, saving a document writes into the folder it checked, even when another program swaps that folder
   for a link at that moment.
