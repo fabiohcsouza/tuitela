@@ -267,7 +267,7 @@ def rename_tool(bridge: Bridge, *, asks: bool) -> Tool:
 def tasks_tool(bridge: Bridge) -> Tool:
     async def task_status() -> str:
         """How each chat you gave a task to is doing: working and for how long, waiting for the user, failed and why,
-        ended, or closed before it ended."""
+        ended, or closed before it ended; and how many steps of its last plan are done."""
         future = asyncio.get_running_loop().create_future()
         await bridge.queue.put(LookAtTasks(bridge.run, future))
         found = await future

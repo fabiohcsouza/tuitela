@@ -8,14 +8,15 @@ from pydantic_ai_harness.planning import PlanItem
 
 from tuitela import Col, Row, Text, Viewport, fx
 
-from .state import Chat, Entry
+from ..agent.store import steps_done
+from .state import Chat, Entry, Talk
 
 ICONS = {"pending": ("○", "$muted"), "in_progress": ("▸", "$secondary"), "completed": ("✓", "$success"),
          "cancelled": ("×", "$muted"), "blocked": ("■", "$warning")}
 
 
-def progress(m: Chat) -> str:
-    return f"{sum(s.status.value == 'completed' for s in m.plan)}/{len(m.plan)}"
+def progress(t: Talk) -> str:
+    return steps_done([s.status.value for s in t.plan])
 
 
 def step_row(s: PlanItem):

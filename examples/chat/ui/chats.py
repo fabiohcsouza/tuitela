@@ -28,7 +28,7 @@ from ..agent.store import (
 from ..agent.stream import Compacted, Done, Failed
 from ..agent.tree.make import leave
 from ..agent.tree.place import TreeKept, TreeMade
-from .report import answer_for, cut
+from .report import answer_for, cut, state_text
 from .requests import request_dialog, settle
 from .state import FAILED, NEEDS_INPUT, Chat, Entry, Talk, counted
 
@@ -197,7 +197,9 @@ def cmd_new(m: Chat, _arg: str = ""):
 
 def cmd_chats(m: Chat):
     """find a chat"""
-    rows = [(t.name, str(t.number), f"{'every project' if t.home else t.base.name} · {t.status}") for t in m.talks]
+    # the state first: beside a long name, the end of the note is cut
+    rows = [(t.name, str(t.number), f"{state_text(t)} · {'every project' if t.home else t.base.name}")
+            for t in m.talks]
     return m, fx.find(rows, title="Chats", on_pick=picked_chat)
 
 

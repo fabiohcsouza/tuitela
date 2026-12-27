@@ -10,6 +10,8 @@ change in any minor version.
   again there; only a turn that a message of Home starts in a chat it opened has them, as before.
 
 ### Added
+- Chat: the list of chats, "Handed out" and the chat finder (`ctrl+g`) show how many steps of its plan each chat has
+  done ("Working 3/7"), and Home hears it when it asks how its tasks are going.
 - Chat: a command that only does the work of a file tool (`cat` on a file, `sed -i`, `echo`, `tee` or a heredoc into
   one, a script inside the command) is refused, and the assistant is told which tool to use.
 - Chat: Changes also shows the files a command changed, in a git repository.

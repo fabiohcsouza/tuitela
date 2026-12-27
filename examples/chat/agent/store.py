@@ -287,11 +287,26 @@ def how_it_ended(session_id: str) -> str:
         return "interrupted or open in another window: it goes on there, or when the app opens again"
     try:
         path = archived_path(session_id) if archived else session_path(session_id)
-        entries = [e for e in json.loads(path.read_text(encoding="utf-8"))["entries"] if e["role"] != "info"]
+        data = json.loads(path.read_text(encoding="utf-8"))
+        entries = [e for e in data["entries"] if e["role"] != "info"]
         last = (entries[-1]["role"], " ".join(entries[-1]["text"].split())[:ENDING_SHOWN]) if entries else ("", "")
+        done = steps_done([step.get("status") for step in data.get("plan", [])])
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return "closed, and its file cannot be read"
-    where = "archived" if archived else "closed"
+    return with_steps(done, _ending("archived" if archived else "closed", last))
+
+
+def steps_done(states: list[str | None]) -> str:
+    """"3/7", of the steps of a plan; empty without one."""
+    return f"{states.count('completed')}/{len(states)}" if states else ""
+
+
+def with_steps(done: str, line: str) -> str:
+    """How a chat goes, for another agent. First, so that a long line does not cut it."""
+    return f"{done} steps done; {line}" if done else line
+
+
+def _ending(where: str, last: tuple[str, str]) -> str:
     if last[0] == "assistant":
         return f"{where}. The last it said: {last[1]}"
     if last[0] != "error":

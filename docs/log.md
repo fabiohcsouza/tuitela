@@ -3,6 +3,13 @@
 One entry per work session, newest first. What each release changed for users is in the
 [changelog](../CHANGELOG.md).
 
+## 2026-12-26 (the progress of each chat in the lists)
+
+- Did: the state of a chat comes with the steps done of its plan ("Working 3/7") in the list, in "Handed out" and in the
+  chat finder. `task_status` says it too, also of a closed chat, from its file. Before, the plan showed only in the
+  chat that wrote it.
+- Checked: `task check` in parts; and the chat in a terminal (tmux) over a scripted model.
+
 ## 2026-12-26 (the shell is not a file tool; the files a command changed)
 
 - Did: `agent/instead.py` refuses, before any question, a command that only does what a file tool does (`cat` on a file,

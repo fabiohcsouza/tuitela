@@ -7,7 +7,8 @@ import time
 
 from ..agent.guardrails import masked
 from ..agent.mail import report
-from ..agent.store import CUT
+from ..agent.store import CUT, with_steps
+from .plan import progress
 from .state import FAILED, GOING, MINUTE, NEEDS_INPUT, WAITS, Chat, Entry, Talk, lasted
 
 FROM_APP = "(Written by the app, not by the agent of this chat.)"
@@ -35,12 +36,17 @@ def answer_for(m: Chat, t: Talk, how: str):
 
 
 def state_text(t: Talk) -> str:
-    """The status; for an agent at work without a sign for long, for how many minutes."""
-    return f"Quiet {int(t.quiet) // MINUTE}m" if t.quiet else t.status
+    """The status, or for how many minutes an agent at work gave no sign, and the steps done of its plan."""
+    state = f"Quiet {int(t.quiet) // MINUTE}m" if t.quiet else t.status
+    return f"{state} {progress(t)}".rstrip()
 
 
 def how_it_goes(t: Talk) -> str:
     """One line for the agent that gave it the task."""
+    return with_steps(progress(t), _going(t))
+
+
+def _going(t: Talk) -> str:
     if t.status == NEEDS_INPUT:
         return f"waits for the user: {t.asks[0][1].title}"[:LINE_SHOWN]
     if t.busy:

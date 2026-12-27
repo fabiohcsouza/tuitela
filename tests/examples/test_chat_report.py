@@ -16,7 +16,7 @@ from chat.agent.home import HOME, LookAtTasks, load_home, tasks_tool
 from chat.agent.mail import Mailed, Reported
 from chat.agent.mailbox import Mailbox
 from chat.agent.store import how_it_ended, load_session
-from chat.agent.stream import STOPPED, Delta, Done, Failed
+from chat.agent.stream import STOPPED, Delta, Done, Failed, Planned
 from chat.ui import closing
 from chat.ui.home import at_home, home_talk
 from chat.ui.report import CUT, how_it_goes, state_text
@@ -24,6 +24,7 @@ from chat.ui.state import QUIET_AFTER, Chat, Entry, Talk
 from chat.ui.update import update
 from chat.ui.view import view
 from pydantic_ai.models.test import TestModel
+from pydantic_ai_harness.planning import PlanItem, TaskStatus
 
 from tuitela import App
 from tuitela.testing import Tester
@@ -151,6 +152,39 @@ def test_how_it_goes(fields, says):
 def test_how_a_closed_one_ended_is_in_its_file(entries, says):
     store.save_session("s9", "m", entries, (), root="/")()
     assert how_it_ended("s9") == says
+
+
+def steps(*states: str) -> tuple[PlanItem, ...]:
+    return tuple(PlanItem(id=str(i), content=f"step {i}", status=TaskStatus(s)) for i, s in enumerate(states))
+
+
+def test_the_lists_of_chats_say_how_many_steps_are_done():
+    t = handed(plan=steps("completed", "completed", "in_progress"))
+    assert t.screen().count("Working 2/3") == 2  # at the left, and in "Handed out"
+    t.send(Planned(RUN, steps("completed", "completed", "completed")))
+    assert t.screen().count("Working 3/3") == 2 and "2/3" not in t.screen()
+    t.press("ctrl+g")
+    assert "Working 3/3 ·" in t.screen()
+
+
+def test_the_steps_show_in_the_finder_beside_a_long_name():
+    t = handed(title="fix the login of the people who came back", plan=steps("completed", "pending"))
+    before = t.screen().count("Working 1/2")
+    assert t.press("ctrl+g").screen().count("Working 1/2") == before + 1
+
+
+@pytest.mark.parametrize(("fields", "says"), [
+    ({}, "1/2 steps done; working for 0s"),
+    ({"busy": False}, "1/2 steps done; ended. The last it said: half of it"),
+])
+def test_home_hears_how_many_steps_are_done(fields, says):
+    assert how_it_goes(chat(handed(plan=steps("completed", "pending"), **fields))) == says
+
+
+def test_the_steps_of_a_closed_one_are_in_its_file():
+    store.save_session("s9", "m", [{"role": "assistant", "text": "half"}], (), root="/",
+                       plan=steps("completed", "blocked", "cancelled"))()
+    assert how_it_ended("s9") == "1/3 steps done; closed. The last it said: half"
 
 
 def test_a_file_that_is_gone_says_so():
