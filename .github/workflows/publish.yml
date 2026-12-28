@@ -54,6 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write  # to start docs.yml
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -67,3 +68,9 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           awk -v v="$version" '$0 ~ "^## \\[?"v {p=1; next} /^## / && p {exit} p' CHANGELOG.md > notes.md
           gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file notes.md
+      # The site built on the merge shows the release before this one. Not a `release` trigger: that one runs on the
+      # tag, which the github-pages environment rejects.
+      - name: build the site again, with this release in its header
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs.yml --ref main
