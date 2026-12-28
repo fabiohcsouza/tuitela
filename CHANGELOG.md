@@ -5,6 +5,12 @@ change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.14] - 2026-12-27
+
+### Changed
+- The documentation site is built again after each release, so its header shows the new version, and it uses
+  zensical-folio 0.0.10. The code of the package is the same as in 0.3.13.
+
 ## [0.3.13] - 2026-12-27
 
 ### Security
