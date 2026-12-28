@@ -5,6 +5,9 @@ change in any minor version.
 
 ## [Unreleased]
 
+### Fixed
+- Chat: a command left in the background ends with the app also when the app is killed with `kill -9`.
+
 ## [0.3.14] - 2026-12-27
 
 ### Changed

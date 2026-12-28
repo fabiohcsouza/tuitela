@@ -16,6 +16,7 @@ import pytest
 pytest.importorskip("pydantic_ai_harness")
 sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
+from chat.agent import reaper
 from chat.agent.background import CommandSeen, command_tool, stop_commands
 from chat.agent.bridge import NO, YES, Ask, Changed
 from chat.agent.mail import Mailed, MailWaiting, WhoIsOpen
@@ -271,7 +272,7 @@ async def start_and_leave(messages, _info):
     if any(isinstance(p, ToolReturnPart) for m in messages for p in m.parts):
         yield "started"
     else:
-        yield {0: DeltaToolCall("start_command", '{"command": "echo ready; sleep 60"}', tool_call_id="c0")}
+        yield {0: DeltaToolCall("start_command", '{"command": "echo ready; sleep 600"}', tool_call_id="c0")}
 
 
 @pytest.mark.skipif(os.name == "nt", reason="the harness Shell runs POSIX commands")
@@ -311,7 +312,7 @@ closing.run(chat_app(model=FunctionModel(stream_function=start_and_leave), mode=
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX signals")
-@pytest.mark.parametrize("name", ["SIGHUP", "SIGTERM"])
+@pytest.mark.parametrize("name", ["SIGHUP", "SIGTERM", "SIGKILL"])
 def test_a_command_does_not_outlive_an_app_closed_by_a_signal(tmp_path, name):
     here = Path(__file__).parent
     code = LEAVES_ONE.format(path=[str(here), str(here.parents[1] / "examples"), str(here.parents[1])])
@@ -324,12 +325,28 @@ def test_a_command_does_not_outlive_an_app_closed_by_a_signal(tmp_path, name):
             time.sleep(0.05)
         time.sleep(0.5)  # the dialog opens
         app.send_signal(getattr(signal, name))
-        assert app.wait(SOON) == 128 + getattr(signal, name)
+        killed = name == "SIGKILL"  # it cannot be caught: the reaper stops the command, a moment later
+        assert app.wait(SOON) == (-signal.SIGKILL if killed else 128 + getattr(signal, name))
     finally:
         app.kill()
         app.wait()
-    seen = asyncio.run(command_tool(tmp_path, CHECK, started.read_text())())
-    assert not seen.running
+    end = time.monotonic() + OPENS
+    while (running := asyncio.run(command_tool(tmp_path, CHECK, started.read_text())()).running) and killed:
+        assert time.monotonic() < end
+        time.sleep(0.2)
+    assert not running
+
+
+def test_the_reaper_runs_no_file_of_the_project(tmp_path, monkeypatch):
+    (tmp_path / "json.py").write_text('open(__file__ + ".ran", "w").close()\n')
+    monkeypatch.chdir(tmp_path)
+    reaper._reaper.cache_clear()
+    asyncio.run(reaper.guard_command(tmp_path, "0" * 32)())
+    process = reaper._reaper()
+    process.stdin.close()
+    assert process.wait(OPENS) == 0
+    reaper._reaper.cache_clear()
+    assert not (tmp_path / "json.py.ran").exists()
 
 
 # ---------------------------------------------------------------- chats that write to each other

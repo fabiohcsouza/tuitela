@@ -99,7 +99,7 @@ def test_the_step_in_progress_shows_its_time_and_the_box_leaves_with_the_answer(
 
 
 def test_an_answer_says_who_wrote_it_and_how_fast(monkeypatch):
-    now = time.monotonic()
+    now = 1000.0  # a whole number: from the real clock, +3 is not always 3.0
     monkeypatch.setattr(time, "monotonic", lambda: now)
     t = opened().type("go").press("enter")
     run = t.model.run

@@ -20,6 +20,7 @@ from ..agent.machine import Machine, ServerStopped
 from ..agent.mail import Mailed, MailWaiting, Reported, WhoIsOpen, look_at_mail
 from ..agent.models import ModelsFailed, ModelsLoaded
 from ..agent.project import look
+from ..agent.reaper import guard_command
 from ..agent.resume import OpenLoaded, OpenSeen
 from ..agent.skills import called
 from ..agent.store import Archived, NotSaved, SessionFailed, SessionLoaded, save_prompt
@@ -268,11 +269,14 @@ def on_said(m: Chat, msg):
 
 @update.on(ToolResult)
 def on_tool_result(m: Chat, msg: ToolResult) -> Chat:
-    i = call_of(m.entries, msg)
+    i, before, cmds = call_of(m.entries, msg), m.commands, []
     if i is not None:
         m = follow_command(m, m.entries[i], msg.content)
+        cmds = [guard_command(c.root, c.id) for c in m.commands if c not in before]
     m = m.set(entries=joined(m.entries, msg))
-    return (m, autosave(m)) if m.shelved else m
+    if m.shelved:
+        cmds.append(autosave(m))
+    return (m, cmds) if cmds else m
 
 
 def turn_over(m: Chat, msg: Done | Failed):
