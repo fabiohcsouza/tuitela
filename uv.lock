@@ -2744,7 +2744,7 @@ wheels = [
 
 [[package]]
 name = "tuitela"
-version = "0.3.14"
+version = "0.3.15"
 source = { editable = "." }
 
 [package.dev-dependencies]

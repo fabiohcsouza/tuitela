@@ -8,7 +8,10 @@ import pytest
 
 ROOT = Path(__file__).parents[2]
 PAGES = ROOT / "docs" / "examples"
-EXAMPLES = sorted(p for p in (ROOT / "examples").iterdir() if p.name != "tours" and (p.is_dir() or p.suffix == ".py"))
+NOT_EXAMPLES = ("tours", "__pycache__")
+EXAMPLES = sorted(
+    p for p in (ROOT / "examples").iterdir() if p.name not in NOT_EXAMPLES and (p.is_dir() or p.suffix == ".py")
+)
 NAMES = [p.stem for p in EXAMPLES]
 PAGE_LINES = (15, 35)  # a page says what it shows, how to run it and its keys: short, and with all three
 LINK = re.compile(r"(!?)\[[^\]]*\]\(([^)#]+)(?:#[^)]*)?\)")

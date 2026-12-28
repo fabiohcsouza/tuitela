@@ -5,8 +5,13 @@ change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.15] - 2026-12-28
+
 ### Fixed
 - Chat: a command left in the background ends with the app also when the app is killed with `kill -9`.
+
+### Changed
+- The documentation site uses zensical-folio 0.0.11.
 
 ## [0.3.14] - 2026-12-27
 
